@@ -51,6 +51,8 @@ import {
   resolvePlayerSeasonProfile,
   filterProfileByDivergence,
   buildAiContextInjection,
+  togglePersonGenderBend,
+  findPersonInDb,
 } from '../engine/live_db.js';
 import {
   readProtagonistContext,
@@ -727,6 +729,14 @@ export class EsportsMatchApp {
         this.series.fearlessUsedIds.push(s.champId);
       }
     }
+    const loserSide = this.sim.winner === 'BLUE' ? 'RED' : 'BLUE';
+    const topLoser = [...(this.sim.teams[loserSide]?.players || [])].sort((a, b) => (b.ovr || 0) - (a.ovr || 0))[0];
+    this.defeatGbConfig = {
+      simSeed: this.sim.seed,
+      enabled: String(this.ctx.genderBendMode || '').includes('战败'),
+      targetIgn: topLoser?.ign || '',
+      duration: 'temp',
+    };
     this.matchDirective = compileMatchDirective({
       sim: this.sim,
       bp: this.bp,
@@ -734,6 +744,7 @@ export class EsportsMatchApp {
       seasonInfo: this.seasons[this.config.seasonId],
       extraNote: this.matchExtraNote,
       genderBendMode: this.ctx.genderBendMode || '关闭',
+      defeatGbConfig: this.defeatGbConfig,
     });
     soundEngine.playPhysicalImpact(true);
     setTimeout(() => {
@@ -917,9 +928,14 @@ export class EsportsMatchApp {
     let detailHtml = '<div style="color:#8d9aab;padding:24px;text-align:center;">点击左侧任意人物或俱乐部查看完整活档案与逐赛季十维</div>';
 
     if (this.dbTab === 'PEOPLE') {
+      const gbMap = this.overlay?.genderBentPeople || {};
       const items = Object.entries(peopleObj)
-        .filter(([, p]) => {
-          if (this.dbTypeFilter !== 'ALL' && !(p.types || []).includes(this.dbTypeFilter)) return false;
+        .filter(([k, p]) => {
+          if (this.dbTypeFilter === 'GB') {
+            if (!gbMap[k.toLowerCase()]) return false;
+          } else if (this.dbTypeFilter !== 'ALL' && !(p.types || []).includes(this.dbTypeFilter)) {
+            return false;
+          }
           if (!q) return true;
           return (
             String(p.id || '').toLowerCase().includes(q) ||
@@ -937,9 +953,11 @@ export class EsportsMatchApp {
         .map(([k, p]) => {
           const active = k === this.dbSelectedKey;
           const ch = this.overlay?.playerChanges?.[k];
+          const isGb = Boolean(gbMap[k.toLowerCase()]);
           return `<div data-act="db-select" data-key="${esc(k)}" style="padding:7px 10px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.06);background:${active ? 'rgba(200,170,110,0.22)' : 'transparent'};display:flex;justify-content:space-between;align-items:center;">
             <div>
               <strong style="color:${active ? '#ffd875' : '#e6d5b2'};">${esc(p.id)}</strong>
+              ${isGb ? `<span style="color:#f472b6;font-size:11px;margin-left:4px;" title="已单独设定为性转">⚧</span>` : ''}
               ${p.name ? `<span style="color:#8d9aab;font-size:11px;margin-left:5px;">${esc(p.name)}</span>` : ''}
             </div>
             <span style="font-size:10.5px;color:#7ce6ff;">${esc((p.types || []).join('/'))}${ch?.ovrDelta ? ` (${ch.ovrDelta > 0 ? '+' : ''}${ch.ovrDelta})` : ''}</span>
@@ -964,13 +982,17 @@ export class EsportsMatchApp {
           majorEvents: ch.majorEvents || [],
         });
         const sigText = (prof.signatures || []).map((s) => `${s.name}(${s.prof})`).join(' · ') || '无记录';
+        const isSelGb = Boolean(this.overlay?.genderBentPeople?.[this.dbSelectedKey.toLowerCase()]);
         detailHtml = `
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
             <div>
               <strong style="font-size:18px;color:#ffd875;">${esc(sel.id)}</strong>
               <span style="color:#b2bfd0;margin-left:8px;">${esc(sel.name || '')} · ${esc((sel.types || []).join('/'))} · ${esc(sel.birth || '')}</span>
             </div>
-            ${prof.foundInDb ? `<span style="padding:3px 10px;border:1px solid #dfc184;border-radius:4px;color:#ffd875;font-weight:900;">${esc(this.config.seasonId)} OVR ${prof.ovr}</span>` : ''}
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button class="em-btn ${isSelGb ? 'em-btn-gold' : ''}" style="padding:3px 10px;font-size:11.5px;${isSelGb ? 'background:linear-gradient(180deg,#ec4899,#9d174d);color:#fff;border-color:#fbcfe8;' : ''}" data-act="db-toggle-gb" data-key="${esc(this.dbSelectedKey)}">${isSelGb ? '⚧ 已性转（点此恢复）' : '⚧ 单独性转此人'}</button>
+              ${prof.foundInDb ? `<span style="padding:3px 10px;border:1px solid #dfc184;border-radius:4px;color:#ffd875;font-weight:900;">${esc(this.config.seasonId)} OVR ${prof.ovr}</span>` : ''}
+            </div>
           </div>
           ${
             (sel.types || []).includes('选手')
@@ -1031,7 +1053,10 @@ export class EsportsMatchApp {
           <input type="text" id="em-db-search" class="em-textarea" style="width:260px;padding:5px 10px;" value="${esc(this.dbSearch)}" placeholder="搜 ID / 真名 / 外号 / 黑称 / 队名..." />
           ${
             this.dbTab === 'PEOPLE'
-              ? ['ALL', '选手', '教练', '解说', '女'].map((t) => `<button class="em-btn ${this.dbTypeFilter === t ? 'em-btn-blue' : ''}" data-act="db-type" data-type="${t}">${t === 'ALL' ? '全部' : t === '女' ? '女主持/嘉宾' : t}</button>`).join('')
+              ? (() => {
+                  const gbCount = Object.keys(this.overlay?.genderBentPeople || {}).length;
+                  return ['ALL', '选手', '教练', '解说', '女', 'GB'].map((t) => `<button class="em-btn ${this.dbTypeFilter === t ? 'em-btn-blue' : ''}" data-act="db-type" data-type="${t}">${t === 'ALL' ? '全部' : t === '女' ? '女主持/嘉宾' : t === 'GB' ? `⚧ 已性转(${gbCount})` : t}</button>`).join('');
+                })()
               : ''
           }
           <span style="margin-left:auto;font-size:11px;color:#9ba7b8;">👁️ 本轮已静默注入 AI：人物[${esc(injPeople)}] · 俱乐部[${esc(injClubs)}]</span>
@@ -1662,6 +1687,18 @@ export class EsportsMatchApp {
     const seriesOver = this.series.scoreBlue >= maxWins || this.series.scoreRed >= maxWins;
     const mvpSplash = mvp?.champId ? `background-image:url('${SPLASH_CDN}${encodeURIComponent(mvp.champId)}_0.jpg')` : '';
 
+    const loserSide = sim.winner === 'BLUE' ? 'RED' : 'BLUE';
+    const loserPlayers = sim.teams[loserSide]?.players || [];
+    if (!this.defeatGbConfig || this.defeatGbConfig.simSeed !== sim.seed) {
+      const topLoser = [...loserPlayers].sort((a, b) => (b.ovr || 0) - (a.ovr || 0))[0];
+      this.defeatGbConfig = {
+        simSeed: sim.seed,
+        enabled: String(this.ctx.genderBendMode || '').includes('战败'),
+        targetIgn: topLoser?.ign || '',
+        duration: 'temp',
+      };
+    }
+
     return `
       <div style="position:relative;padding:18px 20px;border:1.5px solid #dfc184;background-size:cover;background-position:center 20%;margin-bottom:10px;${mvpSplash}">
         <div style="position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;background:rgba(5,11,22,0.78);padding:12px 16px;">
@@ -1676,6 +1713,25 @@ export class EsportsMatchApp {
         </div>
       </div>
       <div class="em-center-stage">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;padding:7px 10px;border-radius:5px;border:1px solid rgba(236,72,153,0.35);background:rgba(236,72,153,0.08);font-size:12px;">
+          <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:#fbcfe8;font-weight:800;">
+            <input type="checkbox" id="em-defeat-gb-chk" ${this.defeatGbConfig.enabled ? 'checked' : ''} />
+            ⚡ 本局触发战败性转惩罚
+          </label>
+          ${
+            this.defeatGbConfig.enabled
+              ? `<span style="color:#9ba7b8;">惩罚目标：</span>
+                 <select id="em-defeat-gb-target" class="em-textarea" style="width:auto;padding:3px 8px;font-size:11.5px;">
+                   ${loserPlayers.map((p) => `<option value="${esc(p.ign)}" ${p.ign === this.defeatGbConfig.targetIgn ? 'selected' : ''}>[${p.roleCn}] ${esc(p.ign)} (${esc(p.champName)})</option>`).join('')}
+                 </select>
+                 <span style="color:#9ba7b8;">期限：</span>
+                 <select id="em-defeat-gb-duration" class="em-textarea" style="width:auto;padding:3px 8px;font-size:11.5px;">
+                   <option value="temp" ${this.defeatGbConfig.duration === 'temp' ? 'selected' : ''}>限时契约（7天/复仇解除，防泛滥）</option>
+                   <option value="permanent" ${this.defeatGbConfig.duration === 'permanent' ? 'selected' : ''}>长期性转（自动记入活资料库）</option>
+                 </select>`
+              : `<span style="color:#8d9aab;font-size:11px;">（不勾选则本局按原版性别正常结算，防止打久了变全员性转）</span>`
+          }
+        </div>
         <div style="display:flex;gap:8px;margin-bottom:8px;">
           <input type="text" id="em-match-extra" class="em-textarea" style="padding:6px 10px;" value="${esc(this.matchExtraNote)}" placeholder="可选：补充赛后采访、更衣室剧情或热搜词条" />
           <button class="em-btn" data-act="rebuild-match-report">刷新战报</button>
@@ -1690,6 +1746,35 @@ export class EsportsMatchApp {
   }
 
   bindEvents() {
+    const gbChk = this.shellEl.querySelector('#em-defeat-gb-chk');
+    if (gbChk) {
+      gbChk.addEventListener('change', (e) => {
+        if (!this.defeatGbConfig) return;
+        this.defeatGbConfig.enabled = Boolean(e.target.checked);
+        this.matchExtraNote = this.shellEl.querySelector('#em-match-extra')?.value || this.matchExtraNote;
+        this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig });
+        this.render();
+      });
+    }
+    const gbTarget = this.shellEl.querySelector('#em-defeat-gb-target');
+    if (gbTarget) {
+      gbTarget.addEventListener('change', (e) => {
+        if (!this.defeatGbConfig) return;
+        this.defeatGbConfig.targetIgn = e.target.value;
+        this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig });
+        this.render();
+      });
+    }
+    const gbDur = this.shellEl.querySelector('#em-defeat-gb-duration');
+    if (gbDur) {
+      gbDur.addEventListener('change', (e) => {
+        if (!this.defeatGbConfig) return;
+        this.defeatGbConfig.duration = e.target.value;
+        this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig });
+        this.render();
+      });
+    }
+
     this.shellEl.querySelectorAll('[data-cfg]').forEach((el) => {
       el.addEventListener('change', (e) => {
         const key = el.getAttribute('data-cfg');
@@ -1776,6 +1861,17 @@ export class EsportsMatchApp {
         if (act === 'db-tab') { this.dbTab = el.getAttribute('data-tab'); this.dbSelectedKey = null; return this.render(); }
         if (act === 'db-type') { this.dbTypeFilter = el.getAttribute('data-type'); this.dbSelectedKey = null; return this.render(); }
         if (act === 'db-select') { this.dbSelectedKey = el.getAttribute('data-key'); return this.render(); }
+        if (act === 'db-toggle-gb') {
+          const key = el.getAttribute('data-key');
+          if (key) {
+            const on = togglePersonGenderBend(this.overlay, key);
+            saveArchiveOverlay(this.overlay);
+            this.refreshLiveDbInjection();
+            const p = this.esportsDb?.people?.[key];
+            this.toast(on ? `⚧ 已将 ${p?.id || key} 设为单独性转（其余角色保持原版性别）` : `已恢复 ${p?.id || key} 的原版性别`);
+          }
+          return this.render();
+        }
         if (act === 'db-major-event') {
           const key = el.getAttribute('data-key');
           const delta = Number(el.getAttribute('data-delta')) || 0;
@@ -1995,7 +2091,7 @@ export class EsportsMatchApp {
         if (act === 'to-match-report') return this.enterMatchReportStage();
         if (act === 'rebuild-match-report') {
           this.matchExtraNote = this.shellEl.querySelector('#em-match-extra')?.value || '';
-          this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭' });
+          this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig });
           return this.render();
         }
         if (act === 'copy-match-report') {
@@ -2003,6 +2099,14 @@ export class EsportsMatchApp {
           return this.toast(r.ok ? '第 2 轮赛后战报已复制！' : '复制失败');
         }
         if (act === 'send-match-report') {
+          if (this.defeatGbConfig?.enabled && this.defeatGbConfig.duration === 'permanent' && this.defeatGbConfig.targetIgn) {
+            const hit = findPersonInDb(this.esportsDb, this.liveDbIndex, this.defeatGbConfig.targetIgn, this.overlay);
+            if (hit?.key) {
+              togglePersonGenderBend(this.overlay, hit.key, true);
+              saveArchiveOverlay(this.overlay);
+              this.refreshLiveDbInjection();
+            }
+          }
           const r = await sendDirectiveToSillyTavern(this.shellEl.querySelector('#em-match-directive-box')?.value || this.matchDirective, buildMvuSyncPatch(this.sim));
           this.toast(r.message);
           if (r.ok) this.close();

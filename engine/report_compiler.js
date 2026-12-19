@@ -79,7 +79,7 @@ export function compileBpDirective({
 /**
  * 第 2 轮：比赛进程与赛后结算导演指令
  */
-export function compileMatchDirective({ sim, bp, championsById, seasonInfo = null, extraNote = '', genderBendMode = '关闭' }) {
+export function compileMatchDirective({ sim, bp, championsById, seasonInfo = null, extraNote = '', genderBendMode = '关闭', defeatGbConfig = null }) {
   const m = sim.matchMeta;
   const mech = sim.mechanics;
   const blue = sim.teams.BLUE;
@@ -140,10 +140,16 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     `- 赛后请同时输出 \`<hupu_rating>\`（**虎扑老哥语料**：重操作/数据/金句玩梗/神评风格）和 \`<tieba_rating>\`（**抗压背锅吧老哥语料**：尖锐拷打/分锅/黑称/串子/逆天锐评风格），两者均须严格使用竖线方括号格式（\`[赛事|...]\`、\`[对阵|${sim.teams.BLUE.tag}|${sim.teams.RED.tag}]\`、\`[比分|${sim.winner === 'BLUE' ? '1|0' : '0|1'}]\`、\`[MVP|...]\` 及 \`[蓝上|ID|英雄|评分|短评|K/D/A|伤害|补刀|承伤|经济|参团率]\` 共10行，严禁自创 XML 子标签，严禁与上方 KDA/胜负矛盾）。`,
   ];
 
-  if (String(genderBendMode || '').includes('战败')) {
+  const defeatGbEnabled = defeatGbConfig ? Boolean(defeatGbConfig.enabled) : String(genderBendMode || '').includes('战败');
+  if (defeatGbEnabled) {
     const loserTeam = sim.winner === 'BLUE' ? red : blue;
-    const loserTarget = [...loserTeam.players].sort((a, b) => (b.ovr || 0) - (a.ovr || 0))[0];
-    lines.push(`- **⚡ 战败性转惩罚已触发**：本局 **${loserTag}** 落败（主角方${userWon ? '获胜' : '落败'}）！请按【战败性转惩罚】规则，在赛后剧情中触发败方核心（优先 **${loserTarget?.ign || loserTag}** 或败方关键选手）的性转转化与赛后战败惩罚桥段（保留其原性格与反差羞耻感，并可同步写入世界.蝴蝶效应/关系记录）。`);
+    const defaultTarget = [...loserTeam.players].sort((a, b) => (b.ovr || 0) - (a.ovr || 0))[0];
+    const targetIgn = defeatGbConfig?.targetIgn || defaultTarget?.ign || loserTag;
+    const isPermanent = defeatGbConfig?.duration === 'permanent';
+    const durText = isPermanent
+      ? '【长期契约】持续保持性转状态（后续可在活资料库随时手动恢复），并在 世界.蝴蝶效应 或 关系 中留档'
+      : '【限时惩罚契约】仅持续赛后 7 天或直至对方下次复仇获胜即自动解除（避免全联盟泛滥成全员性转）';
+    lines.push(`- **⚡ 战败性转惩罚已触发（指定目标：${targetIgn}）**：本局 **${loserTag}** 落败（主角方${userWon ? '获胜' : '落败'}）！请按【战败性转惩罚】规则，仅针对 **${targetIgn}** 触发战败性转转化与赛后战败惩罚桥段（其余未点名选手保持原性别）；${durText}。`);
   }
 
   if (extraNote && extraNote.trim()) {

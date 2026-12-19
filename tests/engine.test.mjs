@@ -11,7 +11,7 @@ import { compileBpDirective, compileMatchDirective, buildMvuSyncPatch } from '..
 import { getDefaultLoadout } from '../engine/loadout_data.js';
 import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
 import { parseLiveRosterOverrides, parseHeroProficiencyMap } from '../ui/st_bridge.js';
-import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer } from '../engine/live_db.js';
+import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend } from '../engine/live_db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const champions = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/champions.json'), 'utf8'));
@@ -517,4 +517,20 @@ test('英雄熟练度6档系数、英雄池数值解析与大心脏机制接入'
   sim.winner = 'BLUE';
   const dirDefeat = compileMatchDirective({ sim, bp: null, championsById, genderBendMode: '战败性转惩罚' });
   assert.ok(dirDefeat.includes('战败性转惩罚已触发'), 'Match report must trigger defeat gender-bend punishment when mode is enabled');
+
+  // 6. 单人指定性转开关 + 赛后自选勾选与限时契约
+  const ovCustom = { startYear: 2018, playerChanges: {}, customPeople: {}, archiveEvents: [], genderBentPeople: {} };
+  assert.equal(togglePersonGenderBend(ovCustom, 'faker'), true);
+  const injSingle = buildAiContextInjection({
+    db, index: idx, overlay: ovCustom,
+    recentText: 'Faker 和 Uzi 在后台碰面了',
+    blueTag: 'RNG', redTag: 'T1', seasonId: 'S8', currentYear: 2018, ntlMode: '自然暗流', genderBendMode: '关闭',
+  });
+  assert.ok(injSingle.text.includes('[单独指定性转名单（仅限以下人物）]') && injSingle.text.includes('Faker') && !injSingle.text.includes('- Uzi：'), 'Only Faker should be gender-bent');
+  assert.ok(injSingle.matchedPartners.includes('奥咪咪'), 'Uzi is NOT gender-bent so 奥咪咪 partner link must remain intact');
+
+  const dirSelectiveOff = compileMatchDirective({ sim, bp: null, championsById, genderBendMode: '战败性转惩罚', defeatGbConfig: { enabled: false } });
+  assert.ok(!dirSelectiveOff.includes('战败性转惩罚已触发'), 'Unchecking defeatGbConfig must suppress defeat gender-bend');
+  const dirSelectiveTemp = compileMatchDirective({ sim, bp: null, championsById, defeatGbConfig: { enabled: true, targetIgn: 'Faker', duration: 'temp' } });
+  assert.ok(dirSelectiveTemp.includes('指定目标：Faker') && dirSelectiveTemp.includes('限时惩罚契约'));
 });

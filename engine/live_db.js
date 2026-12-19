@@ -308,6 +308,21 @@ const GENDER_BEND_PERSONAS = {
 };
 
 /**
+ * 切换某位选手在当前存档中的“单独指定性转”状态
+ */
+export function togglePersonGenderBend(overlay, personKey, forceVal = undefined) {
+  if (!overlay || !personKey) return false;
+  if (!overlay.genderBentPeople || typeof overlay.genderBentPeople !== 'object') {
+    overlay.genderBentPeople = {};
+  }
+  const k = String(personKey).toLowerCase();
+  const next = forceVal === undefined ? !overlay.genderBentPeople[k] : Boolean(forceVal);
+  if (next) overlay.genderBentPeople[k] = true;
+  else delete overlay.genderBentPeople[k];
+  return next;
+}
+
+/**
  * 查找某位选手的专属反差性转人设标签
  */
 export function getGenderBendPersona(personKey) {
@@ -452,15 +467,19 @@ export function buildAiContextInjection({
     lines.push(`[人物·${p.id}${p.name ? `(${p.name})` : ''}]\n${compact}`);
   }
 
-  // 自动关联伴侣注入（非“纯电竞”模式，且非“选手全员性转/全员性别反转”模式时启用，避免与美少女选手人设穿帮）
+  // 自动关联伴侣注入（非“纯电竞”模式，且非“选手全员性转/全员性别反转”模式时启用；若某单个选手已被单独指定性转，仅屏蔽该单人的伴侣）
   const matchedPartners = [];
   const modeStr = String(ntlMode || '自然暗流');
   const gbStr = String(genderBendMode || '关闭');
   const isGlobalGenderBend = gbStr.includes('全员性转') || gbStr.includes('性别反转');
   const isDefeatGb = gbStr.includes('战败');
+  const customGbMap = overlay?.genderBentPeople && typeof overlay.genderBentPeople === 'object' ? overlay.genderBentPeople : {};
+  const isCustomGb = (k) => Boolean(customGbMap[String(k || '').toLowerCase()]);
+
   if (!modeStr.includes('纯电竞') && !isGlobalGenderBend) {
     const partnerKeys = [];
     for (const key of pickedPeopleKeys) {
+      if (isCustomGb(key)) continue;
       for (const pk of findPartnerKeysForPerson(db, key)) {
         if (!pickedPeopleKeys.includes(pk) && !partnerKeys.includes(pk) && partnerKeys.length < 2) {
           partnerKeys.push(pk);
@@ -498,6 +517,17 @@ export function buildAiContextInjection({
   } else if (!modeStr.includes('纯电竞') && (matchedPartners.length > 0 || broadcast?.host)) {
     lines.push(`[私生活导演提示（自然暗流）] 上述关联伴侣与现场女主持可在探班、庆功宴、客场酒店或后台采访自然出场；若主角主动试探或对方感情出现裂痕，可顺理成章展开暧昧与暗线。`);
   }
+  // 单独指定性转名单（来自资料库“⚧ 单独性转”或长期战败契约；即使全局性转关闭也精准生效，其他未点名角色严格保持原版性别）
+  const matchedCustomGb = pickedPeopleKeys.filter((k) => isCustomGb(k));
+  if (!isGlobalGenderBend && matchedCustomGb.length > 0) {
+    const customLines = matchedCustomGb.map((k) => {
+      const p = db.people[k];
+      const persona = getGenderBendPersona(k) || '保留原游戏 ID、性格、打法与黑话，外貌、声线与气质自然转化为反差电竞美少女';
+      return `- ${p?.id || k}：${persona}`;
+    });
+    lines.push(`[单独指定性转名单（仅限以下人物）] 以下人物在本存档中已设定为性转女性形态，其余所有未点名选手/人物严格保持原版现实性别：\n${customLines.join('\n')}`);
+  }
+
   if (isGlobalGenderBend || isDefeatGb) {
     const gbLines = [];
     for (const key of pickedPeopleKeys) {
