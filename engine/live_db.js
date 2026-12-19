@@ -29,18 +29,37 @@ function hashDateStr(str) {
   return h >>> 0;
 }
 
+const LCK_BROADCAST_BY_ERA = [
+  { maxS: 4, cast: ['全镛埈(咆哮帝)', '金东俊', '姜民', 'CloudTemplar'], hosts: ['赵恩娜', '权怡瑟', '赵恩静'] },
+  { maxS: 7, cast: ['全镛埈(咆哮帝)', '金东俊', 'CloudTemplar'], hosts: ['赵恩静', '权怡瑟', '李贤京', '文圭丽'] },
+  { maxS: 10, cast: ['全镛埈(咆哮帝)', 'CloudTemplar', '金东俊'], hosts: ['金敏娜', '朴志宣', '尹秀彬'] },
+  { maxS: 13, cast: ['全镛埈(咆哮帝)', 'CloudTemplar', 'Pony'], hosts: ['尹秀彬', '裴惠智', '李政贤'] },
+  { maxS: 99, cast: ['全镛埈(咆哮帝)', 'CloudTemplar', 'Pony'], hosts: ['尹秀彬', '裴惠智', '李恩彬', '李政贤'] },
+];
+
 /**
- * S1–S16 全赛季确定性当日排班器：根据“赛季 + 日期”从当季真实在岗名单中稳定排出 2 位官方解说 + 1 位采访主持
+ * S1–S16 全赛季确定性当日排班器：根据“赛季 + 日期 + 赛区”从当季真实在岗名单中稳定排出 2 位官方解说 + 1 位采访主持
  */
-export function pickDailyBroadcastTeam(seasonObj, dateStr = '') {
-  const cast = Array.isArray(seasonObj?.cast) && seasonObj.cast.length ? seasonObj.cast : ['米勒', '管泽元'];
-  const hosts = Array.isArray(seasonObj?.hosts) ? seasonObj.hosts : [];
-  const seed = hashDateStr(`${seasonObj?.name || 'S15'}|${dateStr || '2025-03-15'}`);
+export function pickDailyBroadcastTeam(seasonObj, dateStr = '', region = 'LPL') {
+  const reg = String(region || 'LPL').toUpperCase();
+  const isLck = reg === 'LCK' || reg === 'OGN';
+  const sNum = Number(String(seasonObj?.id || seasonObj?.name || 'S15').replace(/\D/g, '')) || 15;
+  let cast;
+  let hosts;
+  if (isLck) {
+    const era = LCK_BROADCAST_BY_ERA.find((e) => sNum <= e.maxS) || LCK_BROADCAST_BY_ERA[LCK_BROADCAST_BY_ERA.length - 1];
+    cast = era.cast;
+    hosts = era.hosts;
+  } else {
+    cast = Array.isArray(seasonObj?.cast) && seasonObj.cast.length ? seasonObj.cast : ['米勒', '管泽元'];
+    hosts = Array.isArray(seasonObj?.hosts) ? seasonObj.hosts : [];
+  }
+  const seed = hashDateStr(`${reg}|${seasonObj?.name || 'S15'}|${dateStr || '2025-03-15'}`);
   const c1 = cast[seed % cast.length];
   const c2 = cast.length > 1 ? cast[(seed + 1 + (seed % Math.max(1, cast.length - 1))) % cast.length] : '';
   const casters = c2 && c2 !== c1 ? [c1, c2] : [c1];
   const host = hosts.length ? hosts[(seed >>> 3) % hosts.length] : '';
-  return { casters, host };
+  return { casters, host, region: isLck ? (sNum <= 4 ? 'OGN' : 'LCK') : 'LPL' };
 }
 
 /**
@@ -338,14 +357,74 @@ const PARTNER_LINKS = {
   rookie: ['小钰'],
   泽元: ['余霜'],
   管泽元: ['余霜'],
-  ning: ['李礼'],
+  ning: ['李礼', '徐蜜乐'],
   mystic: ['兮兮'],
   white: ['uu妹'],
   pdd: ['沈灵敏'],
   ambition: ['孟洁'],
   doublelift: ['leena_xu'],
   perkz: ['lola'],
+  // 5 对库里已有但未关联的伴侣
+  bang: ['朴志宣'],
+  weixiao: ['苏小妍'],
+  微笑: ['苏小妍'],
+  leyan: ['周淑怡'],
+  娃娃: ['宝宝'],
+  记得: ['骆歆'],
+  // 新增核实公开亲属与伴侣
+  oner: ['文慧真'],
+  gumayusi: ['mongi'],
+  misaya: ['戚蓝伊'],
+  若风: ['戚蓝伊'],
+  letme: ['墨子'],
+  mlxg: ['紫琪'],
+  imp: ['井田烧肉'],
+  san: ['树奈奈'],
+  小伞: ['树奈奈'],
+  zztai: ['蜜蜂仔'],
+  姿态: ['蜜蜂仔'],
+  langx: ['天气姐'],
+  westdoor: ['薇薇'],
+  toyz: ['篠崎泫'],
+  sneaky: ['esther_lynn'],
+  dyrus: ['emiru'],
+  diamondprox: ['darina'],
 };
+
+const STREAMER_TRIGGER_RE = /直播|开播|连麦|查房|双排|二台|嘉年华|休赛期|商单|女主播|水友赛|娱乐赛/;
+
+/**
+ * 仅在近期对话出现直播/查房/二台/休赛期等关键词时，按当前赛季精确挑选 1–2 位活跃女主播（平时 0 Token 消耗）
+ */
+export function pickActiveFemaleStreamers(db, seasonId = 'S15', recentText = '', dateStr = '') {
+  if (!db?.people || !STREAMER_TRIGGER_RE.test(String(recentText || ''))) return [];
+  const sNum = Number(String(seasonId).replace(/\D/g, '')) || 15;
+  const preferLol = /二台|双排|水友赛|娱乐赛|峡谷|解说/.test(String(recentText || ''));
+  const pool = [];
+  for (const [key, p] of Object.entries(db.people)) {
+    if (!Array.isArray(p.types) || !p.types.includes('主播')) continue;
+    const range = Array.isArray(p.activeSeasons) && p.activeSeasons.length === 2 ? p.activeSeasons : [1, 16];
+    if (sNum < range[0] || sNum > range[1]) continue;
+    pool.push({ key, person: p });
+  }
+  if (!pool.length) return [];
+  const lolPool = pool.filter((x) => x.person.streamerTier === 'LOL垂直/二台');
+  const entPool = pool.filter((x) => x.person.streamerTier !== 'LOL垂直/二台');
+  const seed = hashDateStr(`STREAMER|${seasonId}|${dateStr || ''}|${String(recentText).slice(-24)}`);
+  const out = [];
+  if (preferLol && lolPool.length) {
+    out.push(lolPool[seed % lolPool.length]);
+    if (lolPool.length > 1) {
+      const second = lolPool[(seed + 3) % lolPool.length];
+      if (second.key !== out[0].key) out.push(second);
+    }
+  } else {
+    if (lolPool.length) out.push(lolPool[seed % lolPool.length]);
+    if (entPool.length) out.push(entPool[(seed >>> 2) % entPool.length]);
+    if (!out.length) out.push(pool[seed % pool.length]);
+  }
+  return out.slice(0, 2);
+}
 
 /**
  * 查找某位选手/解说在活数据库中的关联伴侣 key 列表
@@ -370,6 +449,7 @@ export function buildAiContextInjection({
   bluePlayers = [],
   redPlayers = [],
   seasonId = 'S15',
+  region = 'LPL',
   seasonObj = null,
   dateStr = '',
   currentYear = 2025,
@@ -381,7 +461,7 @@ export function buildAiContextInjection({
   if (!db || !db.people) return { text: '', matchedPeople: [], matchedClubs: [], broadcast: null, eventTimer: null };
   const startYear = Number(overlay?.startYear) || currentYear;
   const textLower = String(recentText || '').toLowerCase();
-  const broadcast = seasonObj ? pickDailyBroadcastTeam(seasonObj, dateStr) : null;
+  const broadcast = seasonObj ? pickDailyBroadcastTeam(seasonObj, dateStr, region) : null;
   const eventTimer = evaluateCareerEventTimer(overlay, dateStr, 4);
 
   // 1. 优先收集最近 2 轮正文里明确提到的人物（支持 ID/真名/外号/黑称），再纳入今日值班采访主持，再补齐当前比赛核心选手
@@ -507,7 +587,18 @@ export function buildAiContextInjection({
   }
 
   if (broadcast) {
-    lines.push(`[今日场馆值班排班（${dateStr || seasonId}）] 官方解说席：${broadcast.casters.join('、')}${broadcast.host ? ` ｜ 赛后采访/现场主持：${broadcast.host}（比赛日或后台通道可自然产生交集互动）` : ''}`);
+    const regTag = broadcast.region && broadcast.region !== 'LPL' ? `${broadcast.region} 场馆` : '场馆';
+    lines.push(`[今日${regTag}值班排班（${dateStr || seasonId}）] 官方解说席：${broadcast.casters.join('、')}${broadcast.host ? ` ｜ 赛后采访/现场主持：${broadcast.host}（比赛日或后台通道可自然产生交集互动）` : ''}`);
+  }
+  const activeStreamers = pickActiveFemaleStreamers(db, seasonId, recentText, dateStr);
+  const matchedStreamers = [];
+  if (activeStreamers.length) {
+    const sLines = activeStreamers.map(({ person: sp }) => {
+      matchedStreamers.push(sp.id);
+      const compact = String(sp.summary || '').replace(/\r?\n/g, '；');
+      return `- ${sp.id}（${sp.platform || '直播平台'}｜${sp.streamerTier || '主播'}）：${compact.length > 140 ? compact.slice(0, 140) + '…' : compact}`;
+    });
+    lines.push(`[当季活跃女主播参考（${seasonId} · 仅直播/二台/查房/休赛期触发）]\n${sLines.join('\n')}`);
   }
   if (eventTimer?.shouldTrigger && eventTimer.promptLine) {
     lines.push(eventTimer.promptLine);
@@ -554,6 +645,7 @@ export function buildAiContextInjection({
     text: lines.join('\n'),
     matchedPeople,
     matchedPartners,
+    matchedStreamers,
     matchedClubs,
     broadcast,
     eventTimer,

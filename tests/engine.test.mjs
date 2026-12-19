@@ -11,7 +11,7 @@ import { compileBpDirective, compileMatchDirective, buildMvuSyncPatch } from '..
 import { getDefaultLoadout } from '../engine/loadout_data.js';
 import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
 import { parseLiveRosterOverrides, parseHeroProficiencyMap } from '../ui/st_bridge.js';
-import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend } from '../engine/live_db.js';
+import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers } from '../engine/live_db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const champions = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/champions.json'), 'utf8'));
@@ -371,7 +371,7 @@ test('S1-S16 全面防时空错乱校验：英雄上线年份 + 节点机制文�
 test('V2.0 全联盟活数据库：逐赛季真实十维、双轨历史分歧点隔离与正文 AI 静默注入', () => {
   const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
   const idx = buildLiveDbIndex(db);
-  assert.equal(db.peopleCount, 840);
+  assert.equal(db.peopleCount, 914);
   assert.equal(db.clubCount, 87);
   assert.deepEqual(db.people.homme.types, ['选手', '教练'], 'Homme must merge player+coach profiles');
   assert.equal(championsById.Fiddlesticks.releaseSeason, 1, 'Fiddlesticks must be S1');
@@ -533,4 +533,44 @@ test('英雄熟练度6档系数、英雄池数值解析与大心脏机制接入'
   assert.ok(!dirSelectiveOff.includes('战败性转惩罚已触发'), 'Unchecking defeatGbConfig must suppress defeat gender-bend');
   const dirSelectiveTemp = compileMatchDirective({ sim, bp: null, championsById, defeatGbConfig: { enabled: true, targetIgn: 'Faker', duration: 'temp' } });
   assert.ok(dirSelectiveTemp.includes('指定目标：Faker') && dirSelectiveTemp.includes('限时惩罚契约'));
+});
+
+test('LCK/OGN 排班 + 扩容亲属伴侣关联 + 按赛季过滤女主播触发', () => {
+  const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
+  const idx = buildLiveDbIndex(db);
+  assert.ok(db.peopleCount >= 900, 'Expanded DB should have >= 900 people');
+
+  // 1. LCK & OGN 赛区专属解说与主持排班
+  const lckCast = pickDailyBroadcastTeam({ id: 'S15', name: 'S15' }, '2025-04-12', 'LCK');
+  assert.equal(lckCast.region, 'LCK');
+  assert.ok(lckCast.casters.some((c) => /全镛埈|CloudTemplar|Pony/.test(c)), 'S15 LCK must pick Korean casters');
+  const ognCast = pickDailyBroadcastTeam({ id: 'S4', name: 'S4' }, '2014-07-20', 'OGN');
+  assert.equal(ognCast.region, 'OGN');
+  assert.ok(['赵恩娜', '权怡瑟', '赵恩静'].includes(ognCast.host), 'S4 OGN must pick era-accurate OGN host');
+
+  // 2. 新增亲属/伴侣与 5 对已有伴侣关联校验
+  assert.ok(findPartnerKeysForPerson(db, 'oner').includes('文慧真'));
+  assert.ok(findPartnerKeysForPerson(db, 'gumayusi').includes('mongi'));
+  assert.ok(findPartnerKeysForPerson(db, 'bang').includes('朴志宣'));
+  assert.ok(findPartnerKeysForPerson(db, 'letme').includes('墨子'));
+
+  // 3. 女主播关键词触发：正常比赛日 0 触发；聊到直播/查房/二台时按赛季精准过滤（不时空错乱）
+  assert.deepEqual(pickActiveFemaleStreamers(db, 'S15', '这波大龙团战打得太漂亮了', '2025-05-01'), []);
+  const s4Streamers = pickActiveFemaleStreamers(db, 'S4', '休赛期下播后去查房看女主播', '2014-08-01');
+  assert.ok(s4Streamers.length >= 1, 'S4 streaming chat must pick active S4 female streamers');
+  assert.ok(s4Streamers.every(({ person }) => person.activeSeasons[0] <= 4 && person.activeSeasons[1] >= 4), 'S4 must NOT include future streamers like 林七七');
+
+  const s15Streamers = pickActiveFemaleStreamers(db, 'S15', '赛后去二台看直播连麦', '2025-05-01');
+  assert.ok(s15Streamers.length >= 1, 'S15 streaming chat must pick active S15 female streamers');
+  assert.ok(s15Streamers.every(({ person }) => person.activeSeasons[0] <= 15 && person.activeSeasons[1] >= 15), 'S15 must NOT include S4-S8 banned/retired streamers');
+
+  const injLck = buildAiContextInjection({
+    db, index: idx, overlay: { startYear: 2025, playerChanges: {}, customPeople: {}, archiveEvents: [] },
+    recentText: 'Oner 打完比赛后晚上开播查房',
+    blueTag: 'T1', redTag: 'GEN', seasonId: 'S15', region: 'LCK',
+    seasonObj: { id: 'S15', name: 'S15' }, dateStr: '2025-05-01', currentYear: 2025,
+  });
+  assert.ok(injLck.text.includes('LCK 场馆值班排班'), 'LCK injection must label LCK broadcast');
+  assert.ok(injLck.matchedPartners.includes('文慧真'), 'Oner must auto-link sister 文慧真');
+  assert.ok(injLck.matchedStreamers.length >= 1 && injLck.text.includes('[当季活跃女主播参考'), 'Streaming keyword must inject active female streamers');
 });

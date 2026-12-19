@@ -137,6 +137,8 @@ export function readProtagonistContext() {
       return {
         fromLiveCard: true,
         seasonId: String(sd.世界.赛季ID || 'S15').toUpperCase(),
+        region: String(sd.世界.赛区重心 || 'LPL').toUpperCase(),
+        nationality: String(sd.主角.国籍 || '中国本土'),
         date: String(sd.世界.日期 || '2025-03-15'),
         ign: String(sd.主角.游戏ID || sd.主角.姓名 || 'NewPlayer'),
         role,
@@ -160,6 +162,8 @@ export function readProtagonistContext() {
   return {
     fromLiveCard: false,
     seasonId: 'S15',
+    region: 'LPL',
+    nationality: '中国本土',
     date: '2025-03-15',
     ign: 'Starlight',
     role: 'MID',

@@ -161,6 +161,7 @@ export class EsportsMatchApp {
       bluePlayers,
       redPlayers,
       seasonId: this.config.seasonId,
+      region: this.ctx.region || 'LPL',
       seasonObj: this.seasons[this.config.seasonId] || null,
       dateStr: this.config.date,
       currentYear: curYear,
@@ -1055,7 +1056,7 @@ export class EsportsMatchApp {
             this.dbTab === 'PEOPLE'
               ? (() => {
                   const gbCount = Object.keys(this.overlay?.genderBentPeople || {}).length;
-                  return ['ALL', '选手', '教练', '解说', '女', 'GB'].map((t) => `<button class="em-btn ${this.dbTypeFilter === t ? 'em-btn-blue' : ''}" data-act="db-type" data-type="${t}">${t === 'ALL' ? '全部' : t === '女' ? '女主持/嘉宾' : t === 'GB' ? `⚧ 已性转(${gbCount})` : t}</button>`).join('');
+                  return ['ALL', '选手', '教练', '解说', '主播', '女', 'GB'].map((t) => `<button class="em-btn ${this.dbTypeFilter === t ? 'em-btn-blue' : ''}" data-act="db-type" data-type="${t}">${t === 'ALL' ? '全部' : t === '女' ? '女主持/嘉宾' : t === 'GB' ? `⚧ 已性转(${gbCount})` : t}</button>`).join('');
                 })()
               : ''
           }
