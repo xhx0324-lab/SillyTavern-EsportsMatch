@@ -227,23 +227,33 @@ export function pickAiBpMove(bp, champions, { protagonistSignatures = [], opCham
 
   // PICK：先找当前队伍还缺哪些位置
   const emptyRoles = bp.picks[step.side].filter((s) => !s.champId).map((s) => s.role);
-  const roleMatches = pool.filter((c) => c.roles.some((r) => emptyRoles.includes(r)));
+  // 优先只从“主分路（roles[0]）精确命中空位”的常规职业英雄里选，避免选出离谱客串阵容
+  const primaryMatches = pool.filter((c) => emptyRoles.includes(c.roles[0]));
+  const roleMatches = primaryMatches.length ? primaryMatches : pool.filter((c) => c.roles.some((r) => emptyRoles.includes(r)));
   const candidates = roleMatches.length ? roleMatches : pool;
 
-  // 优先抢当季版本 OP 英雄
+  // 若是我方选人且包含主角绝活/招牌英雄，优先抢主角拿手英雄（更贴合实战）
+  if (step.side === bp.userSide && protagonistSignatures.length) {
+    const sigMatches = candidates.filter((c) => protagonistSignatures.includes(c.name) || protagonistSignatures.includes(c.id));
+    if (sigMatches.length && rng() < 0.65) {
+      return sigMatches[Math.floor(rng() * sigMatches.length)].id;
+    }
+  }
+
+  // 高优先级抢当季版本 OP 英雄（提高职业赛场阵容合理性）
   const opRoleMatches = candidates.filter((c) => opSet.has(c.id));
-  if (opRoleMatches.length && rng() < 0.6) {
+  if (opRoleMatches.length && rng() < 0.78) {
     return opRoleMatches[Math.floor(rng() * opRoleMatches.length)].id;
   }
 
-  // 若队伍缺开团前排，倾向于补开团英雄
+  // 若队伍缺开团/前排，后几手强力倾向补开团或战士前排
   const pickedArchs = bp.picks[step.side]
     .filter((s) => s.champId)
     .map((s) => champions.find((c) => c.id === s.champId)?.archetype);
-  if (!pickedArchs.includes('engage')) {
-    const engagers = candidates.filter((c) => c.archetype === 'engage');
-    if (engagers.length && rng() < 0.55) {
-      return engagers[Math.floor(rng() * engagers.length)].id;
+  if (!pickedArchs.includes('engage') && !pickedArchs.includes('bruiser')) {
+    const front = candidates.filter((c) => c.archetype === 'engage' || c.archetype === 'bruiser');
+    if (front.length && rng() < 0.72) {
+      return front[Math.floor(rng() * front.length)].id;
     }
   }
   return candidates[Math.floor(rng() * candidates.length)].id;

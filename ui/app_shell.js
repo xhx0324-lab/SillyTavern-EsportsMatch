@@ -221,12 +221,10 @@ export class EsportsMatchApp {
     this.launcherEl = document.createElement('button');
     this.launcherEl.type = 'button';
     this.launcherEl.className = 'em-launcher';
-    this.launcherEl.innerHTML = `<span>⚔️</span><span>赛场 BP · 比赛模拟器</span>`;
-    this.launcherEl.addEventListener('click', () => {
-      soundEngine.playClick();
-      this.open();
-    });
+    this.launcherEl.title = '点击打开赛场模拟器 · 按住可自由拖动位置';
+    this.launcherEl.innerHTML = `<span class="em-launcher-ico">⚔️</span><span class="em-launcher-txt">赛场模拟</span>`;
     this.mountRoot.appendChild(this.launcherEl);
+    this.bindDraggableLauncher();
 
     this.overlayEl = document.createElement('div');
     this.overlayEl.className = 'em-overlay';
@@ -253,6 +251,92 @@ export class EsportsMatchApp {
     });
     this.mountRoot.appendChild(this.bgmInput);
     this.render();
+  }
+
+  /**
+   * 悬浮启动按钮支持鼠标/触屏自由拖动并自动记住位置（避开右下角发送消息按钮）
+   */
+  bindDraggableLauncher() {
+    const btn = this.launcherEl;
+    if (!btn) return;
+    const POS_KEY = 'em_launcher_pos_v1';
+
+    const clampPos = (left, top) => {
+      const w = btn.offsetWidth || 96;
+      const h = btn.offsetHeight || 36;
+      const vw = window.innerWidth || 390;
+      const vh = window.innerHeight || 844;
+      return {
+        left: Math.max(6, Math.min(Math.max(6, vw - w - 6), Math.round(left))),
+        top: Math.max(6, Math.min(Math.max(6, vh - h - 6), Math.round(top))),
+      };
+    };
+
+    const applySaved = () => {
+      try {
+        const raw = localStorage.getItem(POS_KEY);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (Number.isFinite(p?.left) && Number.isFinite(p?.top)) {
+          const c = clampPos(p.left, p.top);
+          btn.style.left = `${c.left}px`;
+          btn.style.top = `${c.top}px`;
+          btn.style.right = 'auto';
+          btn.style.bottom = 'auto';
+        }
+      } catch (_) {}
+    };
+    setTimeout(applySaved, 0);
+    window.addEventListener('resize', applySaved);
+
+    let drag = null;
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      const rect = btn.getBoundingClientRect();
+      drag = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        baseLeft: rect.left,
+        baseTop: rect.top,
+        moved: false,
+      };
+      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+
+    btn.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+      if (!drag.moved) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
+        drag.moved = true;
+        btn.classList.add('em-dragging');
+      }
+      if (e.cancelable) e.preventDefault();
+      const c = clampPos(drag.baseLeft + dx, drag.baseTop + dy);
+      btn.style.left = `${c.left}px`;
+      btn.style.top = `${c.top}px`;
+      btn.style.right = 'auto';
+      btn.style.bottom = 'auto';
+    });
+
+    const finishDrag = (e) => {
+      if (!drag || (e && e.pointerId !== undefined && e.pointerId !== drag.id)) return;
+      const wasMoved = drag.moved;
+      try { btn.releasePointerCapture(drag.id); } catch (_) {}
+      drag = null;
+      btn.classList.remove('em-dragging');
+      if (wasMoved) {
+        const rect = btn.getBoundingClientRect();
+        try { localStorage.setItem(POS_KEY, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) })); } catch (_) {}
+      } else {
+        soundEngine.playClick();
+        this.open();
+      }
+    };
+    btn.addEventListener('pointerup', finishDrag);
+    btn.addEventListener('pointercancel', finishDrag);
   }
 
   emAsset(rel) {
@@ -454,6 +538,8 @@ export class EsportsMatchApp {
   }
 
   startBpStage() {
+    this.bpSnapshotBeforeAuto = null;
+    this.bpAutoPendingConfirm = false;
     const mech = resolveSeasonMechanics(this.config.seasonId, this.config.date);
     const bluePlayers = this.getTeamPlayers(this.config.blueTeamTag, 'BLUE');
     const redPlayers = this.getTeamPlayers(this.config.redTeamTag, 'RED');
@@ -1161,13 +1247,28 @@ export class EsportsMatchApp {
     const lo = this.loadouts[userSide][activeRole];
     const spellIcon = (id) => SUMMONER_SPELLS.find((s) => s.id === id)?.icon || SUMMONER_SPELLS[0].icon;
 
+    const autoConfirmBar = this.bpAutoPendingConfirm
+      ? `
+        <div class="em-auto-bp-bar">
+          <div style="font-size:12px;color:#fff3d4;font-weight:800;">⚡ AI 一键 BP 阵容已生成 — 满意这套阵容吗？</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="em-btn em-btn-gold" data-act="bp-auto-confirm">✅ 确认这套阵容</button>
+            <button class="em-btn em-btn-blue" data-act="bp-auto-reroll">🎲 换一套</button>
+            <button class="em-btn" data-act="bp-auto-revert">↩️ 回退到一键前</button>
+          </div>
+        </div>
+      `
+      : '';
+
     const topPlayerBar = `
+      ${autoConfirmBar}
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <div>
           <span style="font-size:15px;font-weight:900;color:#dfc184;">✦ 赛前整备</span>
           <span style="font-size:11.5px;color:#8d9aab;margin-left:8px;">${mech.seasonNum >= 8 ? `${mech.seasonId} 符文重铸 · 五系主副符文 + 独立三行属性碎片` : `${mech.seasonId} 经典天赋基石 + 老版符文页镶嵌`}</span>
         </div>
         <div style="display:flex;gap:6px;">
+          ${this.bpSnapshotBeforeAuto && !this.bpAutoPendingConfirm ? `<button class="em-btn" data-act="bp-auto-revert">↩️ 回退 BP</button>` : ''}
           <button class="em-btn" data-act="reset-loadout">恢复推荐</button>
         </div>
       </div>
@@ -1731,19 +1832,44 @@ export class EsportsMatchApp {
           }
           return;
         }
-        if (act === 'bp-auto-finish') {
+        if (act === 'bp-auto-finish' || act === 'bp-auto-reroll') {
+          if (act === 'bp-auto-finish') {
+            this.bpSnapshotBeforeAuto = JSON.parse(JSON.stringify(this.bp));
+          } else if (this.bpSnapshotBeforeAuto) {
+            this.bp = JSON.parse(JSON.stringify(this.bpSnapshotBeforeAuto));
+            this.loadouts = { BLUE: {}, RED: {} };
+          }
           let lastStep = null, lastMove = null;
           while (!this.bp.finished) {
             const move = pickAiBpMove(this.bp, this.champions, {
-            protagonistSignatures: this.getCombinedTargetSignatures(),
-            opChampIds: this.seasonMeta[this.config.seasonId] || [],
-          });
+              protagonistSignatures: this.getCombinedTargetSignatures(),
+              opChampIds: this.seasonMeta[this.config.seasonId] || [],
+            });
             if (!move) break;
             const res = applyBpAction(this.bp, move, this.championsById);
             if (res.ok) { lastStep = res.step; lastMove = move; }
           }
           if (lastStep && lastMove) this.handleBpStepSideEffects(lastStep, lastMove);
+          this.bpAutoPendingConfirm = true;
           this.ensureDefaultLoadouts();
+          this.toast(act === 'bp-auto-reroll' ? '🎲 已重新生成一套 AI 阵容！不满意可继续换或回退' : '⚡ 已生成 AI 一键阵容，请在顶部确认、换一套或回退');
+          return this.render();
+        }
+        if (act === 'bp-auto-confirm') {
+          this.bpAutoPendingConfirm = false;
+          soundEngine.playClick();
+          this.toast('✅ 已确认本套 BP 阵容，可以微调符文或开打！');
+          return this.render();
+        }
+        if (act === 'bp-auto-revert') {
+          if (this.bpSnapshotBeforeAuto) {
+            this.bp = JSON.parse(JSON.stringify(this.bpSnapshotBeforeAuto));
+            this.bpSnapshotBeforeAuto = null;
+            this.bpAutoPendingConfirm = false;
+            this.loadouts = { BLUE: {}, RED: {} };
+            soundEngine.playClick();
+            this.toast('↩️ 已回退到一键 BP 之前的手动选人进度');
+          }
           return this.render();
         }
         if (act === 'select-prep-role') {
