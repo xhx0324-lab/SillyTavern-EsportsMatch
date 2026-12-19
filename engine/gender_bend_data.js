@@ -569,8 +569,93 @@ function stableHash(str) {
   return h >>> 0;
 }
 
+const STAR_GB_MEASUREMENTS = {
+  faker: '168cm ｜ 84-58-87 cm（B+杯 · 清瘦挺拔学姐身材）',
+  chovy: '175cm ｜ 86-59-90 cm（C杯 · 逆天长腿冰山御姐）',
+  deft: '164cm ｜ 82-57-85 cm（B杯 · 纤细小白花学姐）',
+  keria: '156cm ｜ 80-55-83 cm（B杯 · 娇小玲珑小恶魔软妹）',
+  gumayusi: '170cm ｜ 90-61-92 cm（D杯 · 丰润健美霸气酷姐）',
+  zeus: '166cm ｜ 85-58-88 cm（C杯 · 乖巧反差女高中生体态）',
+  oner: '171cm ｜ 88-59-90 cm（C+杯 · 紧致马甲线运动系帅姐）',
+  showmaker: '160cm ｜ 83-57-86 cm（B+杯 · 灵动娇俏颜艺少女）',
+  canyon: '168cm ｜ 89-61-91 cm（D杯 · 丰盈柔和北极熊御姐）',
+  ruler: '169cm ｜ 88-60-90 cm（C+杯 · 沉稳大气女王身段）',
+  viper: '168cm ｜ 86-58-88 cm（C杯 · 优雅清冷贵族大小姐）',
+  peanut: '163cm ｜ 83-56-86 cm（B+杯 · 精致初恋系白月光）',
+  beryl: '165cm ｜ 88-60-90 cm（D杯 · 慵懒二次元宅女反差身材）',
+  bdd: '166cm ｜ 85-58-88 cm（C杯 · 温润书卷气学姐）',
+  smeb: '171cm ｜ 89-60-91 cm（D杯 · 明艳高挑初代女王）',
+  mata: '168cm ｜ 87-59-89 cm（C+杯 · 干练冷峻女军师）',
+  bang: '164cm ｜ 86-58-88 cm（C杯 · 精致傲娇大小姐）',
+  imp: '161cm ｜ 85-57-86 cm（C杯 · 娇俏小恶魔辣妹）',
+  kanavi: '169cm ｜ 87-59-89 cm（C+杯 · 凌厉飒爽野核御姐）',
+  tarzan: '167cm ｜ 84-58-87 cm（B+杯 · 清透森林系少女）',
+  aiming: '165cm ｜ 86-58-88 cm（C杯 · 甜酷活力少女）',
+  kiin: '169cm ｜ 87-59-89 cm（C+杯 · 淡颜冰山学姐）',
+  lehends: '164cm ｜ 85-58-87 cm（C杯 · 古灵精怪元气少女）',
+  zika: '171cm ｜ 87-59-90 cm（C+杯 · 高挑利落运动酷妹）',
+  uzi: '162cm ｜ 91-61-91 cm（D+杯 · 微丰傲娇暴躁小辣椒）',
+  theshy: '176cm ｜ 87-58-90 cm（C+杯 · 176 逆天大长腿温柔疯批御姐）',
+  jackeylove: '168cm ｜ 88-58-89 cm（D杯 · 顶级建模神颜臭屁大小姐）',
+  bin: '172cm ｜ 89-60-91 cm（D杯 · 阳光高挑武侠辣妹）',
+  knight: '165cm ｜ 83-57-86 cm（B+杯 · 清瘦害羞邻家天才少女）',
+  rookie: '164cm ｜ 87-59-89 cm（C+杯 · 温柔知性兜底大姐姐）',
+  doinb: '163cm ｜ 85-58-87 cm（C杯 · 灵动元气话痨小太阳）',
+  clearlove: '169cm ｜ 86-59-88 cm（C杯 · 冷峻干练传奇学姐）',
+  clearlove7: '169cm ｜ 86-59-88 cm（C杯 · 冷峻干练传奇学姐）',
+  scout: '166cm ｜ 85-58-87 cm（C杯 · 清冷自律优等生学姐）',
+  xiaohu: '167cm ｜ 88-59-90 cm（D杯 · 松弛狡黠御姐队长）',
+  ming: '161cm ｜ 84-57-86 cm（B+杯 · 甜美交际花软妹）',
+  meiko: '166cm ｜ 85-58-88 cm（C杯 · 温润江南大管家学姐）',
+  tian: '165cm ｜ 82-56-85 cm（B杯 · 清瘦破碎感文艺少女）',
+  '369': '167cm ｜ 89-60-91 cm（D杯 · 丰润直爽元气甜妹）',
+  elk: '166cm ｜ 86-58-88 cm（C杯 · 冷静锋利短发酷妹）',
+  on: '169cm ｜ 85-57-88 cm（C杯 · 纤细猫系潮酷辣妹）',
+  wei: '164cm ｜ 86-58-88 cm（C杯 · 温和可靠甜美短发学姐）',
+  xun: '165cm ｜ 85-58-87 cm（C杯 · 阳光元气女猎手）',
+  gala: '167cm ｜ 86-58-88 cm（C杯 · 高冷孤傲女枪神）',
+  jiejie: '170cm ｜ 86-58-89 cm（C杯 · 清隽英气骑士美人）',
+  flandre: '166cm ｜ 85-58-87 cm（C杯 · 鬼马二次元酷妹）',
+  ning: '170cm ｜ 91-60-92 cm（D+杯 · 美艳张扬野性辣妹女王）',
+  baolan: '164cm ｜ 82-56-85 cm（B杯 · 纤细文艺清秀少女）',
+  mlxg: '165cm ｜ 83-56-86 cm（B+杯 · 纤瘦暴烈绝食系辣妹）',
+  letme: '167cm ｜ 87-59-89 cm（C+杯 · 温婉众生平等大姐姐）',
+  karsa: '166cm ｜ 86-58-88 cm（C杯 · 精致台湾腔二次元美少女）',
+  crisp: '170cm ｜ 88-58-90 cm（D杯 · 冷艳建模级超模美人）',
+  lwx: '169cm ｜ 87-59-89 cm（C+杯 · 高挑冷吐槽酷飒御姐）',
+  creme: '165cm ｜ 85-57-87 cm（C杯 · 锐利甜酷刺客辣妹）',
+  shanks: '164cm ｜ 84-58-86 cm（B+杯 · 热血元气短发甜妹）',
+  light: '166cm ｜ 84-58-87 cm（B+杯 · 文静冰山优等生）',
+  ale: '169cm ｜ 89-59-90 cm（D杯 · 明艳锐利操作辣妹）',
+  breathe: '168cm ｜ 87-59-89 cm（C+杯 · 端庄坚韧抗压御姐）',
+  leave: '163cm ｜ 84-57-86 cm（B+杯 · 灵气甜酷少女）',
+  weixiao: '168cm ｜ 87-59-89 cm（C+杯 · 端庄古典初代战神女王）',
+  misaya: '166cm ｜ 85-58-88 cm（C杯 · 书卷气知性学姐）',
+  gogoing: '171cm ｜ 92-61-93 cm（D+杯 · 霸气丰润黑暗势力大姐头）',
+  cool: '167cm ｜ 86-58-88 cm（C杯 · 孤傲冷艳古典刺客美人）',
+  dandy: '169cm ｜ 88-58-90 cm（D杯 · 冷艳无双野区女皇）',
+  pawn: '162cm ｜ 88-60-89 cm（D杯 · 淡定圆润学霸佛祖少女）',
+  caps: '166cm ｜ 85-58-88 cm（C杯 · 灵动北欧精灵少女）',
+  perkz: '169cm ｜ 89-60-92 cm（D杯 · 明艳欧陆傲娇大小姐）',
+  rekkles: '172cm ｜ 87-58-91 cm（C+杯 · 雕塑级北欧冰霜超模美人）',
+  jankos: '171cm ｜ 90-61-93 cm（D杯 · 高挑东欧搞笑御姐）',
+  doublelift: '168cm ｜ 90-60-92 cm（D杯 · 美艳毒舌北美大姐大）',
+  bjergsen: '171cm ｜ 87-59-90 cm（C+杯 · 高挑自律北美冰山女帝）',
+  sneaky: '160cm ｜ 84-56-86 cm（B+杯 · 绝美二次元 Cosplay 甜妹）',
+  maple: '164cm ｜ 84-57-86 cm（B+杯 · 温润台湾腔甜美学姐）',
+  westdoor: '166cm ｜ 85-58-87 cm（C杯 · 冷艳执拗刺客女侠）',
+};
+
+const ROLE_GB_MEASUREMENTS = {
+  TOP: ['172cm ｜ 89-60-91 cm（D杯）', '170cm ｜ 87-59-89 cm（C+杯）', '168cm ｜ 86-59-88 cm（C杯）'],
+  JUG: ['169cm ｜ 87-58-89 cm（C+杯）', '166cm ｜ 85-58-87 cm（C杯）', '165cm ｜ 88-58-89 cm（D杯）'],
+  MID: ['167cm ｜ 85-58-88 cm（C杯）', '164cm ｜ 83-57-86 cm（B+杯）', '168cm ｜ 88-58-89 cm（D杯）'],
+  ADC: ['163cm ｜ 86-57-87 cm（C+杯）', '166cm ｜ 85-58-88 cm（C杯）', '162cm ｜ 84-56-86 cm（B+杯）'],
+  SUP: ['165cm ｜ 86-58-88 cm（C杯）', '158cm ｜ 82-56-84 cm（B杯）', '168cm ｜ 89-59-90 cm（D杯）'],
+};
+
 /**
- * 为任意选手/人物生成丰满的四维性转档案（60+ 明星直出定制；其余普通选手基于 位置 + 十维最高项 + 绝活英雄 确定性生成）
+ * 为任意选手/人物生成丰满的四维性转档案（70+ 明星直出定制；其余普通选手基于 位置 + 十维最高项 + 绝活英雄 确定性生成）
  */
 export function buildGenderBendProfile(personKey, personObj = null, prof = null) {
   const k = String(personKey || personObj?.id || '').toLowerCase();
@@ -578,6 +663,7 @@ export function buildGenderBendProfile(personKey, personObj = null, prof = null)
   if (star) {
     return {
       isHandcrafted: true,
+      measurements: STAR_GB_MEASUREMENTS[k] || '166cm ｜ 86-58-88 cm（C杯）',
       ...star,
     };
   }
@@ -588,8 +674,10 @@ export function buildGenderBendProfile(personKey, personObj = null, prof = null)
     ? rawRole
     : rawRole.includes('上') ? 'TOP' : rawRole.includes('野') ? 'JUG' : rawRole.includes('射') || rawRole.includes('AD') ? 'ADC' : rawRole.includes('辅') ? 'SUP' : 'MID';
   const roleList = ROLE_GB_TEMPLATES[roleKey] || ROLE_GB_TEMPLATES.MID;
+  const measList = ROLE_GB_MEASUREMENTS[roleKey] || ROLE_GB_MEASUREMENTS.MID;
   const seed = stableHash(k || personObj?.name || 'player');
   const tpl = roleList[seed % roleList.length];
+  const measurements = measList[(seed >>> 3) % measList.length];
 
   // 从十维里找出该选手最强项，决定“赛场反差萌点”
   const ability = prof?.ability || {};
@@ -618,6 +706,7 @@ export function buildGenderBendProfile(personKey, personObj = null, prof = null)
 
   return {
     isHandcrafted: false,
+    measurements,
     title: tpl.title,
     appearance: tpl.appearance,
     voice: tpl.voice,

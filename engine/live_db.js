@@ -349,7 +349,7 @@ export function togglePersonGenderBend(overlay, personKey, forceVal = undefined)
 export function getGenderBendPersona(personKey, personObj = null, prof = null) {
   if (!personKey && !personObj) return '';
   const gp = buildGenderBendProfile(personKey, personObj, prof);
-  return `${gp.title}（外貌：${gp.appearance}；气质：${gp.voice}；反差：${gp.contrast}）`;
+  return `${gp.title}（身高三围：${gp.measurements}；外貌：${gp.appearance}；气质：${gp.voice}；反差：${gp.contrast}）`;
 }
 
 const PARTNER_LINKS = {

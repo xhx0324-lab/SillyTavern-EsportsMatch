@@ -1006,7 +1006,8 @@ export class EsportsMatchApp {
                   <strong style="color:#fbcfe8;">⚧ 性转女性形态：${esc(gbProf.title)}</strong>
                   <span style="font-size:10.5px;padding:1px 7px;border-radius:999px;background:rgba(244,114,182,0.22);color:#fce7f3;border:1px solid rgba(244,114,182,0.45);">${gbProf.isHandcrafted ? '✨ 明星专属定制' : '⚙️ 十维/位置数据生成'} · 已同步注入 AI</span>
                 </div>
-                <div style="color:#f8fafc;"><strong style="color:#f9a8d4;">外貌与穿搭：</strong>${esc(gbProf.appearance)}</div>
+                <div style="color:#f8fafc;"><strong style="color:#f9a8d4;">身高与三围：</strong>${esc(gbProf.measurements)}</div>
+                <div style="color:#f8fafc;margin-top:3px;"><strong style="color:#f9a8d4;">外貌与穿搭：</strong>${esc(gbProf.appearance)}</div>
                 <div style="color:#f8fafc;margin-top:3px;"><strong style="color:#f9a8d4;">声线与气质：</strong>${esc(gbProf.voice)}</div>
                 <div style="color:#f8fafc;margin-top:3px;"><strong style="color:#f9a8d4;">赛场反差萌点：</strong>${esc(gbProf.contrast)}</div>
                 <div style="color:#fde68a;margin-top:3px;"><strong style="color:#f9a8d4;">社区/虎扑热梗：</strong>${esc(gbProf.meme)}</div>
