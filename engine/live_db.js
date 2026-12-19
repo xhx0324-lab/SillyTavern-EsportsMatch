@@ -392,27 +392,56 @@ const PARTNER_LINKS = {
 };
 
 const STREAMER_TRIGGER_RE = /直播|开播|连麦|查房|双排|二台|嘉年华|休赛期|商单|女主播|水友赛|娱乐赛/;
+const CELEBRITY_TRIGGER_RE = /开幕式|主题曲|商拍|广告|综艺|庆功宴|酒会|联谊|女团|明星|艺人|爱豆|应援|颁奖|红毯|发布会/;
 
 /**
- * 仅在近期对话出现直播/查房/二台/休赛期等关键词时，按当前赛季精确挑选 1–2 位活跃女主播（平时 0 Token 消耗）
+ * 地点优先的跨国人物池判定：人在哪国就刷哪国的人（如 LPL 队伍飞首尔打世界赛 -> 刷韩国池；LCK 队伍飞上海 -> 刷中国池）
  */
-export function pickActiveFemaleStreamers(db, seasonId = 'S15', recentText = '', dateStr = '') {
+export function resolveLocationCountry(location = '', region = 'LPL') {
+  const loc = String(location || '');
+  if (/首尔|釜山|仁川|光州|大邱|韩国|江南|钟路|LoL\s*Park|LCK|OGN/i.test(loc)) return 'KR';
+  if (/上海|北京|成都|深圳|武汉|杭州|广州|苏州|西安|南京|重庆|中国|虹桥|LPL/i.test(loc)) return 'CN';
+  if (/伦敦|巴黎|柏林|马德里|洛杉矶|纽约|旧金山|亚特兰大|温哥华|多伦多|雷克雅未克|欧美|欧洲|北美/i.test(loc)) return 'INTL';
+  const reg = String(region || 'LPL').toUpperCase();
+  return reg === 'LCK' || reg === 'OGN' ? 'KR' : 'CN';
+}
+
+/**
+ * 仅在近期对话出现直播/查房/二台/休赛期等关键词时，按“当前所在国家 + 当前赛季”精准挑选 1–2 位活跃女主播（平时 0 Token 消耗）
+ */
+export function pickActiveFemaleStreamers(db, seasonId = 'S15', recentText = '', dateStr = '', { location = '', region = 'LPL' } = {}) {
   if (!db?.people || !STREAMER_TRIGGER_RE.test(String(recentText || ''))) return [];
   const sNum = Number(String(seasonId).replace(/\D/g, '')) || 15;
+  const targetCountry = resolveLocationCountry(location, region);
   const preferLol = /二台|双排|水友赛|娱乐赛|峡谷|解说/.test(String(recentText || ''));
-  const pool = [];
+  const allPool = [];
   for (const [key, p] of Object.entries(db.people)) {
     if (!Array.isArray(p.types) || !p.types.includes('主播')) continue;
     const range = Array.isArray(p.activeSeasons) && p.activeSeasons.length === 2 ? p.activeSeasons : [1, 16];
     if (sNum < range[0] || sNum > range[1]) continue;
-    pool.push({ key, person: p });
+    allPool.push({ key, person: p, country: p.country || 'CN' });
   }
-  if (!pool.length) return [];
+  if (!allPool.length) return [];
+
+  let pool;
+  if (targetCountry === 'INTL') {
+    pool = allPool;
+  } else {
+    const matched = allPool.filter((x) => x.country === targetCountry);
+    pool = matched.length ? matched : allPool;
+  }
+
   const lolPool = pool.filter((x) => x.person.streamerTier === 'LOL垂直/二台');
   const entPool = pool.filter((x) => x.person.streamerTier !== 'LOL垂直/二台');
-  const seed = hashDateStr(`STREAMER|${seasonId}|${dateStr || ''}|${String(recentText).slice(-24)}`);
+  const seed = hashDateStr(`STREAMER|${targetCountry}|${seasonId}|${dateStr || ''}|${String(recentText).slice(-24)}`);
   const out = [];
-  if (preferLol && lolPool.length) {
+  if (targetCountry === 'INTL') {
+    const homeCountry = String(region || 'LPL').toUpperCase() === 'LCK' || String(region || 'LPL').toUpperCase() === 'OGN' ? 'KR' : 'CN';
+    const homePool = allPool.filter((x) => x.country === homeCountry);
+    const foreignPool = allPool.filter((x) => x.country !== homeCountry);
+    if (homePool.length) out.push(homePool[seed % homePool.length]);
+    if (foreignPool.length) out.push(foreignPool[(seed >>> 2) % foreignPool.length]);
+  } else if (preferLol && lolPool.length) {
     out.push(lolPool[seed % lolPool.length]);
     if (lolPool.length > 1) {
       const second = lolPool[(seed + 3) % lolPool.length];
@@ -422,6 +451,30 @@ export function pickActiveFemaleStreamers(db, seasonId = 'S15', recentText = '',
     if (lolPool.length) out.push(lolPool[seed % lolPool.length]);
     if (entPool.length) out.push(entPool[(seed >>> 2) % entPool.length]);
     if (!out.length) out.push(pool[seed % pool.length]);
+  }
+  return out.slice(0, 2);
+}
+
+/**
+ * 仅在近期对话出现开幕式/商拍/综艺/庆功宴/女团/明星等关键词时，按当前赛季挑选 1–2 位活跃女团/艺人（平时 0 Token 消耗）
+ */
+export function pickActiveCelebrities(db, seasonId = 'S15', recentText = '', dateStr = '', { location = '', region = 'LPL' } = {}) {
+  if (!db?.people || !CELEBRITY_TRIGGER_RE.test(String(recentText || ''))) return [];
+  const sNum = Number(String(seasonId).replace(/\D/g, '')) || 15;
+  const targetCountry = resolveLocationCountry(location, region);
+  const pool = [];
+  for (const [key, p] of Object.entries(db.people)) {
+    if (!Array.isArray(p.types) || !p.types.includes('艺人')) continue;
+    const range = Array.isArray(p.activeSeasons) && p.activeSeasons.length === 2 ? p.activeSeasons : [1, 16];
+    if (sNum < range[0] || sNum > range[1]) continue;
+    pool.push({ key, person: p });
+  }
+  if (!pool.length) return [];
+  const seed = hashDateStr(`CELEB|${targetCountry}|${seasonId}|${dateStr || ''}|${String(recentText).slice(-24)}`);
+  const out = [pool[seed % pool.length]];
+  if (pool.length > 1) {
+    const second = pool[(seed + 5) % pool.length];
+    if (second.key !== out[0].key) out.push(second);
   }
   return out.slice(0, 2);
 }
@@ -450,6 +503,7 @@ export function buildAiContextInjection({
   redPlayers = [],
   seasonId = 'S15',
   region = 'LPL',
+  location = '',
   seasonObj = null,
   dateStr = '',
   currentYear = 2025,
@@ -590,15 +644,27 @@ export function buildAiContextInjection({
     const regTag = broadcast.region && broadcast.region !== 'LPL' ? `${broadcast.region} 场馆` : '场馆';
     lines.push(`[今日${regTag}值班排班（${dateStr || seasonId}）] 官方解说席：${broadcast.casters.join('、')}${broadcast.host ? ` ｜ 赛后采访/现场主持：${broadcast.host}（比赛日或后台通道可自然产生交集互动）` : ''}`);
   }
-  const activeStreamers = pickActiveFemaleStreamers(db, seasonId, recentText, dateStr);
+  const activeStreamers = pickActiveFemaleStreamers(db, seasonId, recentText, dateStr, { location, region });
   const matchedStreamers = [];
   if (activeStreamers.length) {
+    const locCountry = resolveLocationCountry(location, region);
+    const locTag = locCountry === 'KR' ? '韩国' : locCountry === 'INTL' ? '国际赛跨国' : '国内';
     const sLines = activeStreamers.map(({ person: sp }) => {
       matchedStreamers.push(sp.id);
       const compact = String(sp.summary || '').replace(/\r?\n/g, '；');
       return `- ${sp.id}（${sp.platform || '直播平台'}｜${sp.streamerTier || '主播'}）：${compact.length > 140 ? compact.slice(0, 140) + '…' : compact}`;
     });
-    lines.push(`[当季活跃女主播参考（${seasonId} · 仅直播/二台/查房/休赛期触发）]\n${sLines.join('\n')}`);
+    lines.push(`[当季活跃女主播参考（${seasonId} · ${locTag}池 · 仅直播/二台/查房/休赛期触发）]\n${sLines.join('\n')}`);
+  }
+  const activeCelebs = pickActiveCelebrities(db, seasonId, recentText, dateStr, { location, region });
+  const matchedCelebrities = [];
+  if (activeCelebs.length) {
+    const cLines = activeCelebs.map(({ person: cp }) => {
+      matchedCelebrities.push(cp.id);
+      const compact = String(cp.summary || '').replace(/\r?\n/g, '；');
+      return `- ${cp.id}（${cp.platform || '女团/艺人'}）：${compact.length > 150 ? compact.slice(0, 150) + '…' : compact}`;
+    });
+    lines.push(`[当季活跃女团/女明星参考（${seasonId} · 仅开幕式/商拍/综艺/酒会/应援触发）]\n${cLines.join('\n')}`);
   }
   if (eventTimer?.shouldTrigger && eventTimer.promptLine) {
     lines.push(eventTimer.promptLine);
@@ -646,6 +712,7 @@ export function buildAiContextInjection({
     matchedPeople,
     matchedPartners,
     matchedStreamers,
+    matchedCelebrities,
     matchedClubs,
     broadcast,
     eventTimer,

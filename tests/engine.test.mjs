@@ -11,7 +11,7 @@ import { compileBpDirective, compileMatchDirective, buildMvuSyncPatch } from '..
 import { getDefaultLoadout } from '../engine/loadout_data.js';
 import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
 import { parseLiveRosterOverrides, parseHeroProficiencyMap } from '../ui/st_bridge.js';
-import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers } from '../engine/live_db.js';
+import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers, pickActiveCelebrities, resolveLocationCountry } from '../engine/live_db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const champions = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/champions.json'), 'utf8'));
@@ -371,7 +371,7 @@ test('S1-S16 全面防时空错乱校验：英雄上线年份 + 节点机制文�
 test('V2.0 全联盟活数据库：逐赛季真实十维、双轨历史分歧点隔离与正文 AI 静默注入', () => {
   const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
   const idx = buildLiveDbIndex(db);
-  assert.equal(db.peopleCount, 914);
+  assert.equal(db.peopleCount, 944);
   assert.equal(db.clubCount, 87);
   assert.deepEqual(db.people.homme.types, ['选手', '教练'], 'Homme must merge player+coach profiles');
   assert.equal(championsById.Fiddlesticks.releaseSeason, 1, 'Fiddlesticks must be S1');
@@ -573,4 +573,25 @@ test('LCK/OGN 排班 + 扩容亲属伴侣关联 + 按赛季过滤女主播触发
   assert.ok(injLck.text.includes('LCK 场馆值班排班'), 'LCK injection must label LCK broadcast');
   assert.ok(injLck.matchedPartners.includes('文慧真'), 'Oner must auto-link sister 文慧真');
   assert.ok(injLck.matchedStreamers.length >= 1 && injLck.text.includes('[当季活跃女主播参考'), 'Streaming keyword must inject active female streamers');
+
+  // 4. 跨国地点优先分流 + 韩国女团/女明星触发（平时 0 消耗，开幕式/酒会按年代触发）
+  assert.equal(resolveLocationCountry('首尔', 'LPL'), 'KR', 'LPL team in Seoul must use KR pool');
+  assert.equal(resolveLocationCountry('上海', 'LCK'), 'CN', 'LCK team in Shanghai must use CN pool');
+  assert.equal(resolveLocationCountry('伦敦', 'LPL'), 'INTL', 'London Worlds must use INTL mixed pool');
+
+  const lplInSeoul = pickActiveFemaleStreamers(db, 'S15', '在首尔打完世界赛晚上开播查房', '2025-10-15', { location: '首尔', region: 'LPL' });
+  assert.ok(lplInSeoul.length >= 1 && lplInSeoul.every((x) => x.country === 'KR'), 'LPL player in Seoul must get Korean streamers');
+  const lckInShanghai = pickActiveFemaleStreamers(db, 'S15', '来上海打比赛晚上开播连麦', '2025-10-15', { location: '上海', region: 'LCK' });
+  assert.ok(lckInShanghai.length >= 1 && lckInShanghai.every((x) => x.country === 'CN'), 'LCK player in Shanghai must get Chinese streamers');
+
+  assert.deepEqual(pickActiveCelebrities(db, 'S15', '训练赛打得不错', '2025-10-15'), []);
+  const s3Celebs = pickActiveCelebrities(db, 'S3', '世界赛开幕式与庆功宴酒会', '2013-10-05', { location: '首尔', region: 'OGN' });
+  assert.ok(s3Celebs.length >= 1 && s3Celebs.every(({ person }) => person.activeSeasons[0] <= 3), 'S3 must only pick S2-S3 active idols like IU/林允儿/裴秀智');
+  const injCeleb = buildAiContextInjection({
+    db, index: idx, overlay: { startYear: 2025, playerChanges: {}, customPeople: {}, archiveEvents: [] },
+    recentText: '世界赛开幕式后参加财阀品牌酒会遇到女团嘉宾',
+    blueTag: 'BLG', redTag: 'T1', seasonId: 'S15', region: 'LPL', location: '首尔',
+    seasonObj: { id: 'S15', name: 'S15' }, dateStr: '2025-10-20', currentYear: 2025,
+  });
+  assert.ok(injCeleb.matchedCelebrities.length >= 1 && injCeleb.text.includes('[当季活跃女团/女明星参考'), 'Opening ceremony/gala keyword must inject active idols');
 });
