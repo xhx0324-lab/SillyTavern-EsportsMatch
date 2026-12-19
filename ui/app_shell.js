@@ -53,6 +53,7 @@ import {
   buildAiContextInjection,
   togglePersonGenderBend,
   findPersonInDb,
+  buildGenderBendProfile,
 } from '../engine/live_db.js';
 import {
   readProtagonistContext,
@@ -985,6 +986,33 @@ export class EsportsMatchApp {
         });
         const sigText = (prof.signatures || []).map((s) => `${s.name}(${s.prof})`).join(' · ') || '无记录';
         const isSelGb = Boolean(this.overlay?.genderBentPeople?.[this.dbSelectedKey.toLowerCase()]);
+        const gbModeStr = String(this.ctx?.genderBendMode || '关闭');
+        const isSelFemale = (sel.types || []).includes('女');
+        const isGlobalGbForThis =
+          (gbModeStr.includes('选手全员性转') && (sel.types || []).includes('选手') && !isSelFemale) ||
+          gbModeStr.includes('性别反转');
+        const showGbCard = isSelGb || isGlobalGbForThis;
+        const gbProf = showGbCard ? buildGenderBendProfile(this.dbSelectedKey, sel, prof) : null;
+        const gbCardHtml = showGbCard
+          ? isSelFemale && gbModeStr.includes('性别反转')
+            ? `<div style="margin-bottom:8px;padding:9px 10px;background:linear-gradient(135deg,rgba(56,189,248,0.14),rgba(99,102,241,0.10));border:1px solid rgba(125,211,252,0.45);border-radius:6px;font-size:11.5px;line-height:1.55;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                  <strong style="color:#7dd3fc;">♂ 全员性别反转 · 帅气男性形态（已同步注入 AI）</strong>
+                </div>
+                <div style="color:#e2e8f0;">保留原 ID、职业身份、性格与专业功底，外貌、声线与气质自然反转为高颜值帅气男主持/男主播形态。</div>
+              </div>`
+            : `<div style="margin-bottom:8px;padding:9px 10px;background:linear-gradient(135deg,rgba(236,72,153,0.16),rgba(157,23,77,0.12));border:1px solid rgba(244,114,182,0.5);border-radius:6px;font-size:11.5px;line-height:1.58;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:5px;">
+                  <strong style="color:#fbcfe8;">⚧ 性转女性形态：${esc(gbProf.title)}</strong>
+                  <span style="font-size:10.5px;padding:1px 7px;border-radius:999px;background:rgba(244,114,182,0.22);color:#fce7f3;border:1px solid rgba(244,114,182,0.45);">${gbProf.isHandcrafted ? '✨ 明星专属定制' : '⚙️ 十维/位置数据生成'} · 已同步注入 AI</span>
+                </div>
+                <div style="color:#f8fafc;"><strong style="color:#f9a8d4;">外貌与穿搭：</strong>${esc(gbProf.appearance)}</div>
+                <div style="color:#f8fafc;margin-top:3px;"><strong style="color:#f9a8d4;">声线与气质：</strong>${esc(gbProf.voice)}</div>
+                <div style="color:#f8fafc;margin-top:3px;"><strong style="color:#f9a8d4;">赛场反差萌点：</strong>${esc(gbProf.contrast)}</div>
+                <div style="color:#fde68a;margin-top:3px;"><strong style="color:#f9a8d4;">社区/虎扑热梗：</strong>${esc(gbProf.meme)}</div>
+                <div style="color:#cbd5e1;font-size:10.5px;margin-top:4px;opacity:0.9;">※ 已自动屏蔽原男版伴侣关联，完整保留原 ID、逐赛季十维实力与打法黑话。</div>
+              </div>`
+          : '';
         detailHtml = `
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
             <div>
@@ -1014,6 +1042,7 @@ export class EsportsMatchApp {
                 </div>`
               : ''
           }
+          ${gbCardHtml}
           <div style="font-size:12px;color:#dce5f2;white-space:pre-wrap;line-height:1.55;max-height:240px;overflow-y:auto;padding:8px;background:rgba(0,0,0,0.35);border-radius:4px;">${esc(filteredBio)}</div>
         `;
       }

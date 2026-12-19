@@ -9,6 +9,8 @@
  */
 
 import { ABILITY_DIMS, buildRosterStats, calcOvr } from './match_rules.js';
+import { buildGenderBendProfile, STAR_GENDER_BEND_PROFILES } from './gender_bend_data.js';
+export { buildGenderBendProfile, STAR_GENDER_BEND_PROFILES };
 
 export function createEmptyOverlay(startYear = 2025) {
   return {
@@ -342,12 +344,12 @@ export function togglePersonGenderBend(overlay, personKey, forceVal = undefined)
 }
 
 /**
- * 查找某位选手的专属反差性转人设标签
+ * 查找某位选手的专属反差性转人设标签（支持 70+ 明星手写定制 + 普通选手数据驱动自动生成）
  */
-export function getGenderBendPersona(personKey) {
-  if (!personKey) return '';
-  const k = String(personKey).toLowerCase();
-  return GENDER_BEND_PERSONAS[k] || '';
+export function getGenderBendPersona(personKey, personObj = null, prof = null) {
+  if (!personKey && !personObj) return '';
+  const gp = buildGenderBendProfile(personKey, personObj, prof);
+  return `${gp.title}（外貌：${gp.appearance}；气质：${gp.voice}；反差：${gp.contrast}）`;
 }
 
 const PARTNER_LINKS = {
@@ -679,7 +681,7 @@ export function buildAiContextInjection({
   if (!isGlobalGenderBend && matchedCustomGb.length > 0) {
     const customLines = matchedCustomGb.map((k) => {
       const p = db.people[k];
-      const persona = getGenderBendPersona(k) || '保留原游戏 ID、性格、打法与黑话，外貌、声线与气质自然转化为反差电竞美少女';
+      const persona = getGenderBendPersona(k, p) || '保留原游戏 ID、性格、打法与黑话，外貌、声线与气质自然转化为反差电竞美少女';
       return `- ${p?.id || k}：${persona}`;
     });
     lines.push(`[单独指定性转名单（仅限以下人物）] 以下人物在本存档中已设定为性转女性形态，其余所有未点名选手/人物严格保持原版现实性别：\n${customLines.join('\n')}`);
@@ -688,9 +690,9 @@ export function buildAiContextInjection({
   if (isGlobalGenderBend || isDefeatGb) {
     const gbLines = [];
     for (const key of pickedPeopleKeys) {
-      const persona = getGenderBendPersona(key);
+      const p = db.people[key];
+      const persona = getGenderBendPersona(key, p);
       if (persona) {
-        const p = db.people[key];
         gbLines.push(`- ${p?.id || key}：${persona}`);
       }
     }

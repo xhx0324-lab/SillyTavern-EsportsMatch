@@ -11,7 +11,7 @@ import { compileBpDirective, compileMatchDirective, buildMvuSyncPatch } from '..
 import { getDefaultLoadout } from '../engine/loadout_data.js';
 import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
 import { parseLiveRosterOverrides, parseHeroProficiencyMap } from '../ui/st_bridge.js';
-import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers, pickActiveCelebrities, resolveLocationCountry } from '../engine/live_db.js';
+import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers, pickActiveCelebrities, resolveLocationCountry, buildGenderBendProfile } from '../engine/live_db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const champions = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/champions.json'), 'utf8'));
@@ -594,4 +594,19 @@ test('LCK/OGN 排班 + 扩容亲属伴侣关联 + 按赛季过滤女主播触发
     seasonObj: { id: 'S15', name: 'S15' }, dateStr: '2025-10-20', currentYear: 2025,
   });
   assert.ok(injCeleb.matchedCelebrities.length >= 1 && injCeleb.text.includes('[当季活跃女团/女明星参考'), 'Opening ceremony/gala keyword must inject active idols');
+
+  // 5. 70+ 明星定制性转档案 + 普通选手数据驱动自动生成校验
+  const fakerGb = buildGenderBendProfile('faker', db.people.faker);
+  assert.equal(fakerGb.isHandcrafted, true);
+  assert.ok(fakerGb.appearance.includes('黑框') && fakerGb.contrast.includes('可乐'));
+
+  const berylGb = buildGenderBendProfile('beryl', db.people.beryl);
+  assert.equal(berylGb.isHandcrafted, true);
+  assert.ok(berylGb.title.includes('二次元'));
+
+  const autoGb1 = buildGenderBendProfile('test_rookie_jug', { id: 'TestRookie', role: 'JUG', signatures: [{ name: '盲僧' }] }, { ability: { 进攻: 92, 防守: 75, 操作: 90 } });
+  const autoGb2 = buildGenderBendProfile('test_rookie_jug', { id: 'TestRookie', role: 'JUG', signatures: [{ name: '盲僧' }] }, { ability: { 进攻: 92, 防守: 75, 操作: 90 } });
+  assert.equal(autoGb1.isHandcrafted, false);
+  assert.deepEqual(autoGb1, autoGb2, 'Auto-generated gender-bend profile must be 100% deterministic');
+  assert.ok(autoGb1.contrast.includes('盲僧') && autoGb1.contrast.includes('进攻'));
 });
