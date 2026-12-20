@@ -194,6 +194,14 @@ export function swapPickRoles(bp, side, roleA, roleB) {
   return true;
 }
 
+// 偏门/娱乐/非主流常规赛英雄（AI BP 除非版本 OP 或选手绝活，否则极低优先级，杜绝莫名选出死歌打野等奇葩阵容）
+const NICHE_OFFMETA_IDS = new Set([
+  'Karthus', 'Shaco', 'Teemo', 'MasterYi', 'Singed', 'Tryndamere', 'Yorick', 'Nasus',
+  'Warwick', 'Amumu', 'Rammus', 'Nunu', 'Evelynn', 'Fiddlesticks', 'Kayn', 'Briar',
+  'Fizz', 'Katarina', 'Lux', 'Brand', 'Velkoz', 'Xerath', 'Heimerdinger', 'Malzahar',
+  'Quinn', 'Illaoi', 'Garen', 'Darius', 'Mordekaiser', 'DrMundo', 'Twitch', 'Vayne',
+]);
+
 /**
  * 智能 AI 教练推荐下一步 Ban 或 Pick
  */
@@ -227,9 +235,14 @@ export function pickAiBpMove(bp, champions, { protagonistSignatures = [], opCham
 
   // PICK：先找当前队伍还缺哪些位置
   const emptyRoles = bp.picks[step.side].filter((s) => !s.champId).map((s) => s.role);
-  // 优先只从“主分路（roles[0]）精确命中空位”的常规职业英雄里选，避免选出离谱客串阵容
+  // 优先只从“主分路（roles[0]）精确命中空位”的常规职业英雄里选，并过滤偏门娱乐英雄，避免选出死歌打野等离谱阵容
   const primaryMatches = pool.filter((c) => emptyRoles.includes(c.roles[0]));
-  const roleMatches = primaryMatches.length ? primaryMatches : pool.filter((c) => c.roles.some((r) => emptyRoles.includes(r)));
+  const proPrimary = primaryMatches.filter((c) => !NICHE_OFFMETA_IDS.has(c.id) || opSet.has(c.id));
+  const roleMatches = proPrimary.length
+    ? proPrimary
+    : primaryMatches.length
+      ? primaryMatches
+      : pool.filter((c) => c.roles.some((r) => emptyRoles.includes(r)));
   const candidates = roleMatches.length ? roleMatches : pool;
 
   // 若是我方选人且包含主角绝活/招牌英雄，优先抢主角拿手英雄（更贴合实战）

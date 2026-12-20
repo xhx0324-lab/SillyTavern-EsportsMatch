@@ -610,3 +610,51 @@ test('LCK/OGN 排班 + 扩容亲属伴侣关联 + 按赛季过滤女主播触发
   assert.deepEqual(autoGb1, autoGb2, 'Auto-generated gender-bend profile must be 100% deterministic');
   assert.ok(autoGb1.contrast.includes('盲僧') && autoGb1.contrast.includes('进攻'));
 });
+
+test('V2.2 玩家反馈专项回归：无敌流统治力 + 败方低分曲线 + 过滤偏门BP + S12夏转Bin + 二路B站指令', () => {
+  // 1. S12 夏季赛 BLG 上单必须为 Bin，RNG 上单为 Breathe
+  const s12Blg = seasons.S12.teams.find((t) => t.tag === 'BLG');
+  const s12Rng = seasons.S12.teams.find((t) => t.tag === 'RNG');
+  assert.equal(s12Blg.summerRoster.TOP, 'Bin');
+  assert.equal(s12Rng.summerRoster.TOP, 'Breathe');
+
+  // 2. 无敌流 100 OVR 主角统治力 & 败方真实低评分曲线
+  const mech = resolveSeasonMechanics('S14', '2024-08-10');
+  const mkP = (tag, role, ovr, isProtag = false) => ({
+    role, ign: `${tag}_${role}`, fullName: `${tag} ${role}`, ovr, condition: 95, proficiency: 95,
+    isProtagonist: isProtag, ability: { 进攻: ovr, 防守: ovr, 发育: ovr, 团战: ovr, 支援: ovr, 操作: ovr, 反应: ovr, 意识: ovr, 沟通: ovr, 适应: ovr },
+    champId: role === 'TOP' ? 'Aatrox' : role === 'JUG' ? 'Vi' : role === 'MID' ? 'Ahri' : role === 'ADC' ? 'Kaisa' : 'Nautilus',
+    champName: role === 'TOP' ? '亚托克斯' : role === 'JUG' ? '蔚' : role === 'MID' ? '阿狸' : role === 'ADC' ? '卡莎' : '诺提勒斯',
+    champArchetype: 'balanced',
+  });
+  const bluePlayers = ROLES.map((r) => mkP('LNG', r, r === 'MID' ? 100 : 82, r === 'MID'));
+  const redPlayers = ROLES.map((r) => mkP('BLG', r, 88, false));
+  const sim = createSimState({
+    matchMeta: { tournament: 'LPL 夏季赛', round: '第 1 局', bo: 'BO3', blueTag: 'LNG', redTag: 'BLG' },
+    mechanics: mech, userSide: 'BLUE', userRole: 'MID',
+    bluePlayers,
+    redPlayers,
+    championsById,
+    seed: 20240810,
+  });
+  while (!sim.finished) {
+    stepSimNode(sim, sim.nodes[sim.nodeIndex].choices[0].id);
+  }
+  assert.equal(sim.winner, 'BLUE', '100 OVR 无敌流 protagonist must lead team to victory');
+  const protag = sim.teams.BLUE.players.find((p) => p.isProtagonist);
+  assert.ok(protag.k >= 8 && protag.d <= 2, `无敌流 protagonist must have dominant KDA, got ${protag.k}/${protag.d}/${protag.a}`);
+  const loserRatings = sim.teams.RED.players.map((p) => p.rating);
+  assert.ok(Math.min(...loserRatings) <= 3.5, `Worst loser rating must reflect real Hupu low score (<= 3.5), got ${loserRatings.join(',')}`);
+
+  // 3. AI BP 过滤非主流死歌打野（除非版本 OP）
+  const bp = createBpState({ seasonId: 'S14', date: '2024-08-10', userSide: 'BLUE' });
+  for (let i = 0; i < 20; i++) {
+    const move = pickAiBpMove(bp, champions, { opChampIds: ['Vi', 'Sejuani', 'Ahri', 'Kaisa', 'Aatrox'], rng: () => (i * 0.17) % 1 });
+    assert.notEqual(move, 'Karthus', 'AI BP should not randomly pick off-meta Karthus jungle when not OP');
+    if (move) applyBpAction(bp, move, championsById);
+  }
+
+  // 4. 赛后战报指令必须包含真实败方评分红线 + 人气二路与B站复盘要求
+  const dir = compileMatchDirective({ sim, bp: null, championsById });
+  assert.ok(dir.includes('真实评分尺度红线') && dir.includes('人气二路直播间实时反应') && dir.includes('B站赛后爆款复盘'));
+});

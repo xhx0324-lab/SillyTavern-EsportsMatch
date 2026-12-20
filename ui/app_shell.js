@@ -485,7 +485,9 @@ export class EsportsMatchApp {
         ign = liveTransferMap[role];
         source = 'butterfly';
       } else {
-        ign = teamObj.roster?.[role] || `${role}选手`;
+        const curMonth = Number(String(this.config.date || '').slice(5, 7)) || 1;
+        const activeRoster = curMonth >= 6 && teamObj.summerRoster ? teamObj.summerRoster : teamObj.roster;
+        ign = activeRoster?.[role] || `${role}选手`;
       }
       let ability;
       let ovr;

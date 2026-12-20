@@ -323,6 +323,7 @@ export function getProficiencyFactor(prof) {
 
 function teamEffectivePower(team, mods = {}, nodeIndex = 0) {
   let sum = 0;
+  let superstarBonus = 0;
   for (const p of team.players) {
     const stateFactor = 0.85 + 0.15 * (p.condition / 100);
     const profFactor = getProficiencyFactor(p.proficiency);
@@ -334,8 +335,24 @@ function teamEffectivePower(team, mods = {}, nodeIndex = 0) {
     const clutchEdge = nodeIndex >= 3 && p.clutchBonus ? Number(p.clutchBonus) * 18 : 0;
     const goldEdge = Math.max(-6, Math.min(8, (p.gold - 3000) / 1800));
     sum += p.ovr * stateFactor * profFactor + modBonus + clutchEdge + goldEdge;
+    // 超级巨星 / 无敌流单核统治力：94+ OVR 开始产生额外单核托底，99-100 无敌流实现真正降维打击
+    if (p.ovr >= 94) {
+      superstarBonus += Math.pow(p.ovr - 93, 1.45) * (p.isProtagonist ? 1.65 : 0.65);
+    }
   }
-  return sum / 5;
+  return sum / 5 + superstarBonus;
+}
+
+function pickWeightedPlayer(players, weightFn, rng) {
+  if (!players.length) return null;
+  const weights = players.map((p) => Math.max(0.01, Number(weightFn(p)) || 0.01));
+  const total = weights.reduce((a, b) => a + b, 0);
+  let r = rng() * total;
+  for (let i = 0; i < players.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return players[i];
+  }
+  return players[players.length - 1];
 }
 
 export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
@@ -369,9 +386,12 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     seasonNum: sim.mechanics?.seasonNum,
   });
 
+  const userProtag = userTeam.players.find((p) => p.isProtagonist);
+  const isInvincibleProtag = Boolean(userProtag && userProtag.ovr >= 97);
   const userPower = teamEffectivePower(userTeam, choice.mods, sim.nodeIndex) + userTactic.bonus;
   const enemyPower = teamEffectivePower(enemyTeam, enemyChoice.mods, sim.nodeIndex) + enemyTactic.bonus;
-  const roll = (rng() - 0.5) * 14 * (choice.variance || 1.0);
+  let roll = (rng() - 0.5) * 14 * (choice.variance || 1.0);
+  if (isInvincibleProtag && roll < 0) roll *= 0.2;
   const diff = userPower - enemyPower + roll;
 
   const roundWinnerSide = diff >= 0 ? sim.userSide : enemySide;
@@ -402,8 +422,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     });
   }
 
-  const winnerKills = outcomeTier === 'CRUSH' ? 4 : outcomeTier === 'WIN' ? 3 : 2;
-  const loserKills = outcomeTier === 'CRUSH' ? 1 : outcomeTier === 'WIN' ? 1 : 2;
+  const winnerKills = outcomeTier === 'CRUSH' ? (isInvincibleProtag && roundWinnerSide === sim.userSide ? 5 : 4) : outcomeTier === 'WIN' ? 3 : 2;
+  const loserKills = outcomeTier === 'CRUSH' ? (isInvincibleProtag && roundWinnerSide === sim.userSide ? 0 : 1) : outcomeTier === 'WIN' ? 1 : 2;
 
   const killLines = [];
   const killCountByPlayer = new Map();
@@ -412,11 +432,33 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const registerKills = (atkTeam, defTeam, count, recordHighlight) => {
     for (let i = 0; i < count; i++) {
       const killerPool = atkTeam.players.filter((p) => p.role !== 'SUP');
-      const killer = (i > 0 && highlightKiller && atkTeam === wTeam && rng() < 0.45)
+      const useMomentum = i > 0 && highlightKiller && atkTeam === wTeam && (highlightKiller.isProtagonist || highlightKiller.ovr >= 88) && rng() < 0.22;
+      const killer = useMomentum
         ? highlightKiller
-        : (killerPool[Math.floor(rng() * killerPool.length)] || atkTeam.players[0]);
+        : pickWeightedPlayer(
+            killerPool.length ? killerPool : atkTeam.players,
+            (p) => {
+              const carryStat = ((Number(p.ability?.进攻) || p.ovr) + (Number(p.ability?.操作) || p.ovr)) / 2;
+              let w = Math.pow(Math.max(1, (p.ovr - 68) / 8), 2.5) * (0.55 + carryStat / 120);
+              if (p.role === 'MID' || p.role === 'ADC') w *= 1.15;
+              if (p.isProtagonist) w *= p.ovr >= 97 ? 4.2 : 1.55;
+              return w;
+            },
+            rng
+          ) || atkTeam.players[0];
       const aliveDefs = defTeam.players.filter((p) => p.alive);
-      const victim = (aliveDefs.length ? aliveDefs : defTeam.players)[Math.floor(rng() * (aliveDefs.length || defTeam.players.length))];
+      const victimPool = aliveDefs.length ? aliveDefs : defTeam.players;
+      const victim = pickWeightedPlayer(
+        victimPool,
+        (p) => {
+          const survStat = ((Number(p.ability?.防守) || p.ovr) + (Number(p.ability?.意识) || p.ovr)) / 2;
+          let w = Math.pow(Math.max(0.45, (108 - (p.ovr * 0.7 + survStat * 0.3)) / 14), 2.2);
+          if (p.role === 'SUP' || p.champArchetype === 'engage') w *= 1.25;
+          if (p.isProtagonist) w *= p.ovr >= 97 ? 0.05 : p.ovr >= 90 ? 0.6 : 0.85;
+          return w;
+        },
+        rng
+      ) || victimPool[0];
 
       killer.k += 1;
       killer.streak += 1;
@@ -814,8 +856,14 @@ function finalizeSim(sim, winnerSide) {
       const kda = (p.k + p.a * 0.75) / Math.max(1, p.d);
       const kp = Math.min(100, Math.round(((p.k + p.a) / tKills) * 100));
       p.kp = kp;
-      const base = side === winnerSide ? 7.2 : 5.4;
-      const score = Math.min(10.0, Math.max(3.5, Number((base + Math.min(2.6, kda * 0.35) + (kp - 50) * 0.012).toFixed(1))));
+      let score;
+      if (side === winnerSide) {
+        score = Math.min(10.0, Math.max(6.2, Number((7.4 + Math.min(2.5, kda * 0.36) + (kp - 50) * 0.014).toFixed(1))));
+      } else {
+        // 真实虎扑败方评分曲线：除极少数尽力局院长可拿 5.5-7.6 外，常规落败 2.2-3.8，最大战犯 1.1-2.1
+        const deathPenalty = Math.max(0, p.d - 2) * 0.32;
+        score = Math.min(7.6, Math.max(1.1, Number((2.2 + Math.min(4.8, kda * 0.62) + (kp - 50) * 0.016 - deathPenalty).toFixed(1))));
+      }
       p.rating = score;
       if (side === winnerSide && score > bestScore) {
         bestScore = score;

@@ -138,6 +138,8 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     `- 围绕关键转折团战与主角（${ROLE_CN[sim.userRole] || sim.userRole}）第一视角操作描写，不要流水账复读全部数字。`,
     `- 解说席参考（${castHint}），正文无需再输出 \`<live_panel>\`、\`<bp_board>\`、\`<map_tracker>\`、\`<game_scoreboard>\`、\`<mvp_board>\`、\`<announcement>\`。`,
     `- 赛后请同时输出 \`<hupu_rating>\`（**虎扑老哥语料**：重操作/数据/金句玩梗/神评风格）和 \`<tieba_rating>\`（**抗压背锅吧老哥语料**：尖锐拷打/分锅/黑称/串子/逆天锐评风格），两者均须严格使用竖线方括号格式（\`[赛事|...]\`、\`[对阵|${sim.teams.BLUE.tag}|${sim.teams.RED.tag}]\`、\`[比分|${sim.winner === 'BLUE' ? '1|0' : '0|1'}]\`、\`[MVP|...]\` 及 \`[蓝上|ID|英雄|评分|短评|K/D/A|伤害|补刀|承伤|经济|参团率]\` 共10行，严禁自创 XML 子标签，严禁与上方 KDA/胜负矛盾）。`,
+    `- **真实评分尺度红线**：胜方常规 7.5–9.9 分；**败方严禁端水打 5–6 分**——虎扑败方除 1 名真正“尽力局院长”可给 5.5–7.6 外，其余正常落败打 **2.2–3.6 分**，最大战犯直接打 **1.1–2.1 分**；贴吧抗压背锅吧更尖锐，败方战犯直接 **0.5–1.9 分** 并允许自然使用电竞圈常见黑称、分锅与冥场面玩梗清算！`,
+    `- **赛后人气二路解说 & B站吹逼/清算切片（拒绝打完比赛直接跳日常）**：在两张评分之后，请用 1–2 段生动描写【人气二路直播间实时反应】（按 ${mech.seasonId} 时代自然选取当季活跃二路如姿态/水晶哥/严君泽/Doinb/Uzi/宁王/德云色等抱头惊呼、复盘狂吹或拷打战犯的台词）+【B站赛后爆款复盘/吹逼视频】（列出 2–3 条高播放量切片标题与高赞神评，如逐帧解析主角神级操作或全网清算败方战犯）。`,
   ];
 
   const defeatGbEnabled = defeatGbConfig ? Boolean(defeatGbConfig.enabled) : String(genderBendMode || '').includes('战败');

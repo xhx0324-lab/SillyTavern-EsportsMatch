@@ -4088,6 +4088,13 @@
           "MID": "Knight",
           "ADC": "JackeyLove",
           "SUP": "Zhuo"
+        },
+        "summerRoster": {
+          "TOP": "Wayward",
+          "JUG": "Tian",
+          "MID": "Knight",
+          "ADC": "JackeyLove",
+          "SUP": "Mark"
         }
       },
       {
@@ -4110,6 +4117,13 @@
         "result": "MSI 冠军",
         "roster": {
           "TOP": "Bin",
+          "JUG": "Wei",
+          "MID": "Xiaohu",
+          "ADC": "GALA",
+          "SUP": "Ming"
+        },
+        "summerRoster": {
+          "TOP": "Breathe",
           "JUG": "Wei",
           "MID": "Xiaohu",
           "ADC": "GALA",
@@ -4151,6 +4165,13 @@
           "TOP": "Breathe",
           "JUG": "Weiwei",
           "MID": "FoFo",
+          "ADC": "Doggo",
+          "SUP": "Crisp"
+        },
+        "summerRoster": {
+          "TOP": "Bin",
+          "JUG": "Weiwei",
+          "MID": "Icon",
           "ADC": "Doggo",
           "SUP": "Crisp"
         }
@@ -4591,6 +4612,13 @@
           "MID": "Scout",
           "ADC": "LP",
           "SUP": "Hang"
+        },
+        "summerRoster": {
+          "TOP": "Zika",
+          "JUG": "Tarzan",
+          "MID": "Scout",
+          "ADC": "GALA",
+          "SUP": "Hang"
         }
       },
       {
@@ -4601,6 +4629,13 @@
         "roster": {
           "TOP": "TheShy",
           "JUG": "Karsa",
+          "MID": "Xiaohu",
+          "ADC": "Light",
+          "SUP": "Crisp"
+        },
+        "summerRoster": {
+          "TOP": "TheShy",
+          "JUG": "Weiwei",
           "MID": "Xiaohu",
           "ADC": "Light",
           "SUP": "Crisp"
@@ -4629,6 +4664,13 @@
           "JUG": "Jiejie",
           "MID": "FoFo",
           "ADC": "Leave",
+          "SUP": "Meiko"
+        },
+        "summerRoster": {
+          "TOP": "Ale",
+          "JUG": "Jiejie",
+          "MID": "FoFo",
+          "ADC": "Uzi",
           "SUP": "Meiko"
         }
       },
@@ -5047,6 +5089,13 @@
           "MID": "Knight",
           "ADC": "Elk",
           "SUP": "ON"
+        },
+        "summerRoster": {
+          "TOP": "Bin",
+          "JUG": "Wei",
+          "MID": "Knight",
+          "ADC": "Elk",
+          "SUP": "ON"
         }
       },
       {
@@ -5083,6 +5132,13 @@
         "roster": {
           "TOP": "Zdz",
           "JUG": "Xiaohao",
+          "MID": "Xiaohu",
+          "ADC": "Light",
+          "SUP": "Crisp"
+        },
+        "summerRoster": {
+          "TOP": "Breathe",
+          "JUG": "Tarzan",
           "MID": "Xiaohu",
           "ADC": "Light",
           "SUP": "Crisp"
