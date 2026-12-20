@@ -1013,7 +1013,7 @@ export class EsportsMatchApp {
                 <div style="color:#f8fafc;margin-top:3px;"><strong style="color:#f9a8d4;">声线与气质：</strong>${esc(gbProf.voice)}</div>
                 <div style="color:#f8fafc;margin-top:3px;"><strong style="color:#f9a8d4;">赛场反差萌点：</strong>${esc(gbProf.contrast)}</div>
                 <div style="color:#fde68a;margin-top:3px;"><strong style="color:#f9a8d4;">社区/虎扑热梗：</strong>${esc(gbProf.meme)}</div>
-                <div style="color:#cbd5e1;font-size:10.5px;margin-top:4px;opacity:0.9;">※ 已自动屏蔽原男版伴侣关联，完整保留原 ID、逐赛季十维实力与打法黑话。</div>
+                <div style="color:#cbd5e1;font-size:10.5px;margin-top:4px;opacity:0.9;">※ 原配伴侣完整保留并自动转为【百合伴侣】关系，亲属关系全部保留；完整保留原 ID、逐赛季十维实力与打法黑话。</div>
               </div>`
           : '';
         detailHtml = `
@@ -1089,7 +1089,7 @@ export class EsportsMatchApp {
             this.dbTab === 'PEOPLE'
               ? (() => {
                   const gbCount = Object.keys(this.overlay?.genderBentPeople || {}).length;
-                  return ['ALL', '选手', '教练', '解说', '主播', '艺人', '女', 'GB'].map((t) => `<button class="em-btn ${this.dbTypeFilter === t ? 'em-btn-blue' : ''}" data-act="db-type" data-type="${t}">${t === 'ALL' ? '全部' : t === '女' ? '女主持/嘉宾' : t === 'GB' ? `⚧ 已性转(${gbCount})` : t}</button>`).join('');
+                  return ['ALL', '选手', '教练', '解说', '主播', '艺人', '亲属', '女', 'GB'].map((t) => `<button class="em-btn ${this.dbTypeFilter === t ? 'em-btn-blue' : ''}" data-act="db-type" data-type="${t}">${t === 'ALL' ? '全部' : t === '女' ? '女主持/嘉宾' : t === 'GB' ? `⚧ 已性转(${gbCount})` : t}</button>`).join('');
                 })()
               : ''
           }

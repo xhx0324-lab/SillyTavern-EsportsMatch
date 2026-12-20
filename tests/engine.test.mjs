@@ -371,7 +371,7 @@ test('S1-S16 全面防时空错乱校验：英雄上线年份 + 节点机制文�
 test('V2.0 全联盟活数据库：逐赛季真实十维、双轨历史分歧点隔离与正文 AI 静默注入', () => {
   const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
   const idx = buildLiveDbIndex(db);
-  assert.equal(db.peopleCount, 944);
+  assert.equal(db.peopleCount, 954);
   assert.equal(db.clubCount, 87);
   assert.deepEqual(db.people.homme.types, ['选手', '教练'], 'Homme must merge player+coach profiles');
   assert.equal(championsById.Fiddlesticks.releaseSeason, 1, 'Fiddlesticks must be S1');
@@ -502,8 +502,8 @@ test('英雄熟练度6档系数、英雄池数值解析与大心脏机制接入'
     recentText: 'Faker 和 Uzi 在后台碰面了',
     blueTag: 'RNG', redTag: 'T1', seasonId: 'S8', currentYear: 2018, ntlMode: 'NTL驱动', genderBendMode: '选手全员性转',
   });
-  assert.deepEqual(injGbAll.matchedPartners, [], '选手全员性转 must suppress male-player partner auto-links');
-  assert.ok(injGbAll.text.includes('性转平行宇宙：选手全员性转') && injGbAll.text.includes('大魔王学姐'));
+  assert.ok(injGbAll.matchedPartners.includes('奥咪咪'), '选手全员性转 must KEEP partners as yuri couples');
+  assert.ok(injGbAll.text.includes('百合伴侣') && injGbAll.text.includes('性转平行宇宙：选手全员性转') && injGbAll.text.includes('大魔王学姐'));
 
   const injGbDefeat = buildAiContextInjection({
     db, index: idx, overlay: { startYear: 2018, playerChanges: {}, customPeople: {}, archiveEvents: [] },
@@ -657,4 +657,19 @@ test('V2.2 玩家反馈专项回归：无敌流统治力 + 败方低分曲线 + 
   // 4. 赛后战报指令必须包含真实败方评分红线 + 人气二路与B站复盘要求
   const dir = compileMatchDirective({ sim, bp: null, championsById });
   assert.ok(dir.includes('真实评分尺度红线') && dir.includes('人气二路直播间实时反应') && dir.includes('B站赛后爆款复盘'));
+
+  // 5. 新增 10 位选手高颜值母亲/姐姐 + 性转后百合伴侣与亲属双保留校验
+  const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
+  const idx = buildLiveDbIndex(db);
+  assert.ok(findPartnerKeysForPerson(db, 'peyz').includes('peyz妈妈') && findPartnerKeysForPerson(db, 'peyz').includes('peyz姐姐'));
+  assert.ok(findPartnerKeysForPerson(db, 'chovy').includes('chovy妈妈'));
+  const ovGbPeyz = { startYear: 2025, playerChanges: {}, customPeople: {}, archiveEvents: [], genderBentPeople: { peyz: true, uzi: true } };
+  const injYuriRel = buildAiContextInjection({
+    db, index: idx, overlay: ovGbPeyz,
+    recentText: 'Peyz 和 Uzi 赛后在休息室聊天',
+    blueTag: 'GEN', redTag: 'RNG', seasonId: 'S15', region: 'LCK', location: '首尔',
+    seasonObj: { id: 'S15', name: 'S15' }, dateStr: '2025-05-01', currentYear: 2025, ntlMode: '自然暗流', genderBendMode: '关闭',
+  });
+  assert.ok(injYuriRel.matchedPartners.includes('Peyz妈妈') && injYuriRel.text.includes('关联亲属（性转亦完全保留）'), 'Relatives must be preserved when player is gender-bent');
+  assert.ok(injYuriRel.matchedPartners.includes('奥咪咪') && injYuriRel.text.includes('百合伴侣'), 'Partner must be preserved as yuri partner when player is gender-bent');
 });

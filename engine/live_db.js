@@ -391,6 +391,16 @@ const PARTNER_LINKS = {
   sneaky: ['esther_lynn'],
   dyrus: ['emiru'],
   diamondprox: ['darina'],
+  // 选手高颜值母亲与姐姐（亲属关系无论是否性转均完整保留）
+  peyz: ['peyz妈妈', 'peyz姐姐'],
+  chovy: ['chovy妈妈'],
+  ruler: ['ruler妈妈'],
+  viper: ['viper妈妈'],
+  lwx: ['lwx姐姐'],
+  theshy: ['theshy妈妈'],
+  deft: ['deft妈妈'],
+  keria: ['keria妈妈'],
+  zeus: ['zeus妈妈'],
 };
 
 const STREAMER_TRIGGER_RE = /直播|开播|连麦|查房|双排|二台|嘉年华|休赛期|商单|女主播|水友赛|娱乐赛/;
@@ -603,32 +613,45 @@ export function buildAiContextInjection({
     lines.push(`[人物·${p.id}${p.name ? `(${p.name})` : ''}]\n${compact}`);
   }
 
-  // 自动关联伴侣注入（非“纯电竞”模式，且非“选手全员性转/全员性别反转”模式时启用；若某单个选手已被单独指定性转，仅屏蔽该单人的伴侣）
+  // 自动关联伴侣与亲属注入（非“纯电竞”模式启用：亲属全部保留；选手性转时原配伴侣依然保留并转为【百合伴侣】）
   const matchedPartners = [];
   const modeStr = String(ntlMode || '自然暗流');
   const gbStr = String(genderBendMode || '关闭');
   const isGlobalGenderBend = gbStr.includes('全员性转') || gbStr.includes('性别反转');
+  const isAllPlayersGb = gbStr.includes('选手全员性转');
+  const isAllReverseGb = gbStr.includes('性别反转');
   const isDefeatGb = gbStr.includes('战败');
   const customGbMap = overlay?.genderBentPeople && typeof overlay.genderBentPeople === 'object' ? overlay.genderBentPeople : {};
   const isCustomGb = (k) => Boolean(customGbMap[String(k || '').toLowerCase()]);
 
-  if (!modeStr.includes('纯电竞') && !isGlobalGenderBend) {
-    const partnerKeys = [];
+  if (!modeStr.includes('纯电竞')) {
+    const linkedEntries = [];
+    const seenLinkKeys = new Set();
     for (const key of pickedPeopleKeys) {
-      if (isCustomGb(key)) continue;
+      const ownerGenderBent = isAllPlayersGb || isCustomGb(key);
       for (const pk of findPartnerKeysForPerson(db, key)) {
-        if (!pickedPeopleKeys.includes(pk) && !partnerKeys.includes(pk) && partnerKeys.length < 2) {
-          partnerKeys.push(pk);
+        if (!pickedPeopleKeys.includes(pk) && !seenLinkKeys.has(pk) && linkedEntries.length < 3) {
+          seenLinkKeys.add(pk);
+          linkedEntries.push({ pk, ownerKey: key, ownerGenderBent });
         }
       }
     }
-    for (const pk of partnerKeys) {
+    for (const { pk, ownerGenderBent } of linkedEntries) {
       const pp = db.people[pk];
       if (!pp) continue;
       matchedPartners.push(pp.id);
       const filtered = filterProfileByDivergence(pp.summary, { startYear, currentYear });
       const compact = filtered.length > 260 ? filtered.slice(0, 260) + '…' : filtered;
-      lines.push(`[关联伴侣·${pp.id}${pp.name ? `(${pp.name})` : ''}｜${pp.role || ''}]\n${compact}`);
+      const isRelative = pp.relationKind === 'relative' || (Array.isArray(pp.types) && pp.types.includes('亲属'));
+      let tagLabel = '关联伴侣';
+      if (isRelative) {
+        tagLabel = '关联亲属（性转亦完全保留）';
+      } else if (isAllReverseGb) {
+        tagLabel = '反转伴侣';
+      } else if (ownerGenderBent) {
+        tagLabel = '百合伴侣（选手性转后保留为女女伴侣）';
+      }
+      lines.push(`[${tagLabel}·${pp.id}${pp.name ? `(${pp.name})` : ''}｜${pp.role || ''}]\n${compact}`);
     }
   }
 
@@ -697,7 +720,7 @@ export function buildAiContextInjection({
       }
     }
     if (gbStr.includes('选手全员性转')) {
-      lines.push(`[性转平行宇宙：选手全员性转] 本存档所有男职业选手均已性转为女性（保留原 ID、打法、黑话、性格与十维实力，转化为反差美少女外貌、声线与气质；女主持/女解说保持原样；虎扑/贴吧评语可自然融入颜值/反差热梗）。${gbLines.length ? '\n本轮涉及选手性转人设参考：\n' + gbLines.join('\n') : ''}`);
+      lines.push(`[性转平行宇宙：选手全员性转] 本存档所有男职业选手均已性转为女性（保留原 ID、打法、黑话、性格与十维实力，转化为反差美少女外貌、声线与气质；女主持/女解说保持原样；原配女性伴侣依然完整保留并转为百合/女女伴侣关系，选手亲属关系全部保留不变；虎扑/贴吧评语可自然融入颜值/反差热梗）。${gbLines.length ? '\n本轮涉及选手性转人设参考：\n' + gbLines.join('\n') : ''}`);
     } else if (gbStr.includes('性别反转')) {
       lines.push(`[性转平行宇宙：全员性别反转] 本存档所有男选手/男解说/男教练均性转为女性，原女主持/女解说反转为帅气男性（保留原 ID、性格、打法与黑话）。${gbLines.length ? '\n本轮涉及选手性转人设参考：\n' + gbLines.join('\n') : ''}`);
     } else if (isDefeatGb) {
