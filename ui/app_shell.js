@@ -418,8 +418,31 @@ export class EsportsMatchApp {
     this.overlayEl = null;
   }
 
+  syncMobileViewport() {
+    if (!this.overlayEl || !this.shellEl) return;
+    if (window.innerWidth > 900) {
+      this.overlayEl.style.top = '';
+      this.overlayEl.style.height = '';
+      this.shellEl.style.height = '';
+      this.shellEl.style.maxHeight = '';
+      return;
+    }
+    const vv = window.visualViewport;
+    const top = vv ? Math.max(0, Math.round(vv.offsetTop || 0)) : 0;
+    const h = vv && vv.height > 200 ? Math.round(vv.height) : Math.round(window.innerHeight || 0);
+    this.overlayEl.style.top = `${top}px`;
+    if (h > 200) {
+      this.overlayEl.style.height = `${h}px`;
+      this.shellEl.style.height = '100%';
+      this.shellEl.style.maxHeight = '100%';
+    }
+  }
+
   open() {
     this.isOpen = true;
+    if (window.innerWidth <= 900 && document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
+      try { document.activeElement.blur(); } catch (_) {}
+    }
     const fresh = readProtagonistContext();
     if (fresh.fromLiveCard && this.stage === 'SETUP') {
       this.ctx = fresh;
@@ -435,6 +458,14 @@ export class EsportsMatchApp {
       }
     }
     this.overlayEl?.classList.add('em-open');
+    this.syncMobileViewport();
+    if (!this._mobileVpBound) {
+      this._mobileVpBound = true;
+      const onVp = () => { if (this.isOpen) this.syncMobileViewport(); };
+      window.addEventListener('resize', onVp);
+      window.visualViewport?.addEventListener?.('resize', onVp);
+      window.visualViewport?.addEventListener?.('scroll', onVp);
+    }
     this.render();
   }
 
