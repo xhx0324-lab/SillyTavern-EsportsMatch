@@ -44,6 +44,10 @@ export async function bootEsportsMatch({ autoOpen = false } = {}) {
   });
   appInstance.mount();
   appInstance.initLiveDbAutoInjection();
+  if (typeof window !== 'undefined') {
+    window.ESPORTS_MATCH_DB = esportsDb;
+    window.ESPORTS_MATCH_SEASONS = seasons;
+  }
 
   // 挂载到 SillyTavern 扩展菜单
   const extMenu = document.querySelector('#extensionsMenu');

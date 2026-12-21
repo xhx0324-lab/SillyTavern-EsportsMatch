@@ -54,6 +54,9 @@ import {
   togglePersonGenderBend,
   findPersonInDb,
   buildGenderBendProfile,
+  saveCustomPerson,
+  deleteCustomPerson,
+  buildCustomPersonAiPrompt,
 } from '../engine/live_db.js';
 import {
   readProtagonistContext,
@@ -64,6 +67,8 @@ import {
   getRecentChatText,
   applyLiveDbExtensionPrompt,
   subscribeStLiveDbHook,
+  detectSideFromChatText,
+  generateWithMainApi,
 } from './st_bridge.js';
 
 const SPLASH_CDN = 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/';
@@ -419,6 +424,15 @@ export class EsportsMatchApp {
     if (fresh.fromLiveCard && this.stage === 'SETUP') {
       this.ctx = fresh;
       this.config = this.buildDefaultConfig(fresh);
+      const uTag = this.config.userSide === 'BLUE' ? this.config.blueTeamTag : this.config.redTeamTag;
+      const eTag = this.config.userSide === 'BLUE' ? this.config.redTeamTag : this.config.blueTeamTag;
+      const detected = detectSideFromChatText(getRecentChatText(2), uTag, eTag);
+      if (detected && detected !== this.config.userSide) {
+        this.config.userSide = detected;
+        this.config.blueTeamTag = detected === 'BLUE' ? uTag : eTag;
+        this.config.redTeamTag = detected === 'BLUE' ? eTag : uTag;
+        this.sideSelectionNote = `根据正文自动识别：主角方 ${uTag} 位于${detected === 'BLUE' ? '蓝色方' : '红色方'}`;
+      }
     }
     this.overlayEl?.classList.add('em-open');
     this.render();
@@ -653,6 +667,7 @@ export class EsportsMatchApp {
       championsById: this.championsById,
       seasonInfo: this.seasons[this.config.seasonId],
       extraNote: this.bpExtraNote,
+      sideSelectionNote: this.sideSelectionNote || '',
     });
     this.stage = 'BP_REPORT';
     soundEngine.playClick();
@@ -663,8 +678,8 @@ export class EsportsMatchApp {
     if (!this.bp?.finished) return;
     const allIds = [...this.bp.picks.BLUE, ...this.bp.picks.RED].map((s) => s.champId).filter(Boolean);
     this.toast('正在拉取本局 10 位英雄官方 Q/W/E/R 真实技能图标与中文技能名…');
-    this.spellsByChampId = await preloadMatchSpells(allIds);
     const mech = resolveSeasonMechanics(this.config.seasonId, this.config.date);
+    this.spellsByChampId = await preloadMatchSpells(allIds, mech.seasonNum);
     const mapPickPlayers = (slots) =>
       slots.map((s) => {
         const c = this.championsById[s.champId];
@@ -923,7 +938,8 @@ export class EsportsMatchApp {
   }
 
   renderDbPanelOverlay() {
-    const peopleObj = this.esportsDb?.people || {};
+    const customObj = this.overlay?.customPeople || {};
+    const peopleObj = { ...(this.esportsDb?.people || {}), ...customObj };
     const clubsObj = this.esportsDb?.clubs || {};
     const curYear = Number(String(this.config.date || '').slice(0, 4)) || 2025;
     const startYear = Number(this.overlay?.startYear) || curYear;
@@ -1023,6 +1039,7 @@ export class EsportsMatchApp {
               <span style="color:#b2bfd0;margin-left:8px;">${esc(sel.name || '')} · ${esc((sel.types || []).join('/'))} · ${esc(sel.birth || '')}</span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
+              ${sel.isCustom ? `<button class="em-btn" style="padding:3px 10px;font-size:11.5px;border-color:#ef4444;color:#fca5a5;background:rgba(239,68,68,0.14);" data-act="db-delete-custom" data-key="${esc(this.dbSelectedKey)}">🗑️ 删除自定义人物</button>` : ''}
               <button class="em-btn ${isSelGb ? 'em-btn-gold' : ''}" style="padding:3px 10px;font-size:11.5px;${isSelGb ? 'background:linear-gradient(180deg,#ec4899,#9d174d);color:#fff;border-color:#fbcfe8;' : ''}" data-act="db-toggle-gb" data-key="${esc(this.dbSelectedKey)}">${isSelGb ? '⚧ 已性转（点此恢复）' : '⚧ 单独性转此人'}</button>
               ${prof.foundInDb ? `<span style="padding:3px 10px;border:1px solid #dfc184;border-radius:4px;color:#ffd875;font-weight:900;">${esc(this.config.seasonId)} OVR ${prof.ovr}</span>` : ''}
             </div>
@@ -1075,9 +1092,10 @@ export class EsportsMatchApp {
       <div style="position:absolute;inset:0;z-index:88;background:rgba(3,8,18,0.96);display:flex;flex-direction:column;padding:14px;box-sizing:border-box;">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(200,170,110,0.4);padding-bottom:8px;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
           <div style="display:flex;align-items:center;gap:8px;">
-            <strong style="color:#ffd875;font-size:16px;">📚 全联盟活资料库（840 人物 · 87 俱乐部）</strong>
+            <strong style="color:#ffd875;font-size:16px;">📚 全联盟活资料库（${Object.keys(peopleObj).length} 人物 · ${Object.keys(clubsObj).length} 俱乐部）</strong>
             <button class="em-btn ${this.dbTab === 'PEOPLE' ? 'em-btn-gold' : ''}" data-act="db-tab" data-tab="PEOPLE">人物档案</button>
             <button class="em-btn ${this.dbTab === 'CLUBS' ? 'em-btn-gold' : ''}" data-act="db-tab" data-tab="CLUBS">俱乐部档案</button>
+            <button class="em-btn em-btn-blue" data-act="db-open-create">➕ 新增人物</button>
             <span style="font-size:11px;color:#8ceaff;">🦋 历史分歧点：${startYear} 年（自动屏蔽 ≥${startYear} 原历史赛果）</span>
           </div>
           <button class="em-btn" data-act="toggle-db-panel">✕ 关闭资料库</button>
@@ -1098,8 +1116,68 @@ export class EsportsMatchApp {
 
         <div class="em-db-split" style="display:grid;grid-template-columns:250px 1fr;gap:12px;flex:1;min-height:0;">
           <div style="border:1px solid rgba(200,170,110,0.3);border-radius:4px;overflow-y:auto;background:rgba(6,14,28,0.85);">${listHtml}</div>
-          <div style="border:1px solid rgba(200,170,110,0.3);border-radius:4px;padding:12px;overflow-y:auto;background:rgba(6,14,28,0.85);">${detailHtml}</div>
+          <div style="border:1px solid rgba(200,170,110,0.3);border-radius:4px;padding:12px;overflow-y:auto;background:rgba(6,14,28,0.85);">${this.dbCreateOpen ? this.renderCreatePersonForm() : detailHtml}</div>
         </div>
+      </div>
+    `;
+  }
+
+  captureCustomPersonDraft() {
+    const val = (id) => {
+      const el = this.shellEl?.querySelector(`#${id}`);
+      return el ? el.value : '';
+    };
+    this.dbCreateDraft = {
+      id: val('em-cp-id').trim(),
+      name: val('em-cp-name').trim(),
+      gender: val('em-cp-gender') || '女',
+      category: val('em-cp-cat') || '艺人',
+      customCategory: val('em-cp-custom-cat').trim(),
+      role: val('em-cp-role').trim(),
+      ovr: Number(val('em-cp-ovr')) || 82,
+      measurements: val('em-cp-meas').trim(),
+      aliases: val('em-cp-aliases').trim(),
+      linkedTo: val('em-cp-link').trim(),
+      relationType: val('em-cp-rel') || '亲属',
+      triggerKeywords: val('em-cp-kw').trim(),
+      summary: val('em-cp-summary'),
+    };
+  }
+
+  renderCreatePersonForm() {
+    const d = this.dbCreateDraft || { id: '', name: '', gender: '女', category: '艺人', customCategory: '', role: '', ovr: 82, measurements: '', aliases: '', linkedTo: '', relationType: '亲属', triggerKeywords: '', summary: '' };
+    const cats = ['选手', '教练', '解说', '主播', '艺人', '亲属', '俱乐部高层', '自定义职业'];
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="color:#7ce6ff;font-size:15px;">➕ 新增资料库人物（4 套自适应模板 · 可极简/全手写/主 API 补全）</strong>
+        <button class="em-btn" data-act="db-cancel-create">↩ 返回查看档案</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:12px;">
+        <div><label style="color:#9ba7b8;">ID / 称呼（必填）</label><input id="em-cp-id" class="em-textarea" style="padding:5px 8px;" value="${esc(d.id)}" placeholder="如：林允儿 / 某财阀千金 / 新人ID" /></div>
+        <div><label style="color:#9ba7b8;">真实姓名（选填）</label><input id="em-cp-name" class="em-textarea" style="padding:5px 8px;" value="${esc(d.name)}" placeholder="可留空默认同 ID" /></div>
+        <div><label style="color:#9ba7b8;">性别</label><select id="em-cp-gender" class="em-textarea" style="padding:5px 8px;"><option value="女" ${d.gender === '女' ? 'selected' : ''}>女</option><option value="男" ${d.gender === '男' ? 'selected' : ''}>男</option></select></div>
+        <div><label style="color:#9ba7b8;">职业 / 身份分类（自动切换模板）</label><select id="em-cp-cat" class="em-textarea" style="padding:5px 8px;">${cats.map((c) => `<option value="${c}" ${d.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+        <div><label style="color:#9ba7b8;">若选「自定义职业」请手填</label><input id="em-cp-custom-cat" class="em-textarea" style="padding:5px 8px;" value="${esc(d.customCategory)}" placeholder="如：华语女歌手 / 演员 / 队医 / 总裁" /></div>
+        <div><label style="color:#9ba7b8;">细分位置 / 头衔（选填）</label><input id="em-cp-role" class="em-textarea" style="padding:5px 8px;" value="${esc(d.role)}" placeholder="选手填 TOP/JUG/MID/ADC/SUP；非选手填头衔" /></div>
+        <div><label style="color:#9ba7b8;">别名 / 外号（选填，斜杠分隔）</label><input id="em-cp-aliases" class="em-textarea" style="padding:5px 8px;" value="${esc(d.aliases)}" placeholder="如：女神 / 小公主" /></div>
+        <div><label style="color:#9ba7b8;">身高与三围（选填）</label><input id="em-cp-meas" class="em-textarea" style="padding:5px 8px;" value="${esc(d.measurements)}" placeholder="如：168cm ｜ 88-58-90 cm（D杯）" /></div>
+        <div><label style="color:#9ba7b8;">关联人物（选填 · 自动触发联动）</label><input id="em-cp-link" class="em-textarea" style="padding:5px 8px;" value="${esc(d.linkedTo)}" placeholder="如：Faker / 主角 / BLG" /></div>
+        <div><label style="color:#9ba7b8;">关系类型 / 触发关键词（选填）</label>
+          <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:4px;">
+            <select id="em-cp-rel" class="em-textarea" style="padding:5px;">${['亲属', '伴侣', '挚友', '宿敌', '商务金主', '其他'].map((r) => `<option value="${r}" ${d.relationType === r ? 'selected' : ''}>${r}</option>`).join('')}</select>
+            <input id="em-cp-kw" class="em-textarea" style="padding:5px 6px;" value="${esc(d.triggerKeywords)}" placeholder="关键词：演唱会/酒会" />
+          </div>
+        </div>
+        <div style="display:none;"><input id="em-cp-ovr" value="${esc(d.ovr)}" /></div>
+      </div>
+      <div style="margin-top:8px;font-size:12px;">
+        <label style="color:#9ba7b8;">人物完整档案（可只写一句话草稿后点下方【主 API 一键补全】，也可完全自己手写）：</label>
+        <textarea id="em-cp-summary" class="em-textarea" style="height:135px;margin-top:4px;padding:7px 9px;font-size:12px;line-height:1.5;" placeholder="例如：清冷毒舌的华语新生代影后，暗恋主角多年，常戴口罩低调来上海虹桥主场看比赛...">${esc(d.summary)}</textarea>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
+        <button class="em-btn em-btn-blue" data-act="db-ai-fill-custom" ${this.dbCreateBusy ? 'disabled' : ''}>${this.dbCreateBusy ? '⏳ 主 API 生成中...' : '✨ 调用酒馆主 API 懒人补全'}</button>
+        <button class="em-btn em-btn-gold" data-act="db-save-custom">💾 保存到当前存档资料库</button>
+        <span style="font-size:11px;color:#9ba7b8;">※ 补全后会填回上方输入框，你可继续修改再保存；保存后随时可在详情页删除。</span>
       </div>
     `;
   }
@@ -1657,6 +1735,15 @@ export class EsportsMatchApp {
           </div>
         </div>
 
+        ${
+          sim.lastTacticDuel
+            ? `<div style="margin-bottom:6px;padding:6px 12px;border-radius:4px;font-size:12px;font-weight:800;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;border:1px solid ${sim.lastTacticDuel.verdict === 'COUNTER' ? 'rgba(52,211,153,0.55)' : sim.lastTacticDuel.verdict === 'COUNTERED' ? 'rgba(248,113,113,0.55)' : 'rgba(223,193,132,0.4)'};background:${sim.lastTacticDuel.verdict === 'COUNTER' ? 'rgba(16,185,129,0.16)' : sim.lastTacticDuel.verdict === 'COUNTERED' ? 'rgba(239,68,68,0.16)' : 'rgba(200,170,110,0.12)'};color:${sim.lastTacticDuel.verdict === 'COUNTER' ? '#6ee7b7' : sim.lastTacticDuel.verdict === 'COUNTERED' ? '#fca5a5' : '#ffd875'};">
+                <span>${esc(sim.lastTacticDuel.summary)}</span>
+                <span style="font-size:11px;opacity:0.85;">战术克制链实时生效</span>
+              </div>`
+            : ''
+        }
+
         <div class="em-battle-stage-wide">
           ${renderMainCanvas()}
           ${drawerHtml}
@@ -1738,10 +1825,17 @@ export class EsportsMatchApp {
         <div style="position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;background:rgba(5,11,22,0.78);padding:12px 16px;">
           <div>
             <div style="font-size:20px;font-weight:900;color:#fff5dc;">🏆 ${esc(winTag)} 赢得第 ${this.series.gameNum} 局胜利！（${this.series.scoreBlue} : ${this.series.scoreRed}）</div>
-            ${mvp ? `<div style="font-size:13.5px;color:#ffd875;margin-top:4px;font-weight:700;">本局 MVP：${esc(mvp.fullName)}（${esc(mvp.roleCn)} · ${esc(mvp.champName)}）｜KDA ${esc(mvp.kda)}｜评分 ${mvp.rating}</div>` : ''}
+            ${mvp ? `<div style="font-size:13px;color:#ffd875;margin-top:4px;font-weight:700;">👑 本局 MVP：${esc(mvp.fullName)}（${esc(mvp.roleCn)} · ${esc(mvp.champName)}）｜KDA ${esc(mvp.kda)}｜伤占 ${mvp.dmgShare ?? 0}%｜视野 ${mvp.vision ?? 0}｜官方分 ${mvp.rating}</div>` : ''}
+            ${sim.svp ? `<div style="font-size:12px;color:#93c5fd;margin-top:2px;font-weight:600;">🛡️ 败方 SVP：${esc(sim.svp.fullName)}（${esc(sim.svp.roleCn)} · ${esc(sim.svp.champName)}）｜KDA ${esc(sim.svp.kda)}｜视野 ${sim.svp.vision ?? 0}｜官方分 ${sim.svp.rating}</div>` : ''}
           </div>
-          <div style="display:flex;gap:8px;">
-            ${!seriesOver ? `<button class="em-btn em-btn-blue" data-act="next-game">进入第 ${this.series.gameNum + 1} 局（全局锁池）</button>` : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            ${!seriesOver
+              ? (sim.winner !== this.config.userSide
+                ? `<span style="font-size:11.5px;color:#7ce6ff;font-weight:700;">败方选边权：</span>
+                   <button class="em-btn em-btn-blue" data-act="next-game-side" data-side="BLUE">🟦 第 ${this.series.gameNum + 1} 局选蓝方</button>
+                   <button class="em-btn" style="border-color:#ef4444;color:#fca5a5;" data-act="next-game-side" data-side="RED">🟥 第 ${this.series.gameNum + 1} 局选红方</button>`
+                : `<button class="em-btn em-btn-blue" data-act="next-game">进入第 ${this.series.gameNum + 1} 局（败方AI选边 · 全局锁池）</button>`)
+              : ''}
             <button class="em-btn" data-act="new-series">开启新系列赛</button>
           </div>
         </div>
@@ -1894,7 +1988,76 @@ export class EsportsMatchApp {
         }
         if (act === 'db-tab') { this.dbTab = el.getAttribute('data-tab'); this.dbSelectedKey = null; return this.render(); }
         if (act === 'db-type') { this.dbTypeFilter = el.getAttribute('data-type'); this.dbSelectedKey = null; return this.render(); }
-        if (act === 'db-select') { this.dbSelectedKey = el.getAttribute('data-key'); return this.render(); }
+        if (act === 'db-select') { this.dbCreateOpen = false; this.dbSelectedKey = el.getAttribute('data-key'); return this.render(); }
+        if (act === 'db-open-create') {
+          this.dbTab = 'PEOPLE';
+          this.dbCreateOpen = true;
+          this.dbCreateDraft = this.dbCreateDraft || { id: '', name: '', gender: '女', category: '艺人', customCategory: '', role: '', ovr: 82, measurements: '', aliases: '', linkedTo: '', relationType: '亲属', triggerKeywords: '', summary: '' };
+          return this.render();
+        }
+        if (act === 'db-cancel-create') { this.dbCreateOpen = false; return this.render(); }
+        if (act === 'db-ai-fill-custom') {
+          this.captureCustomPersonDraft();
+          const draft = this.dbCreateDraft || {};
+          if (!draft.id && !draft.name) { this.toast('请先至少填写名字或 ID', true); return; }
+          if (this.dbCreateBusy) return;
+          this.dbCreateBusy = true;
+          this.toast('✨ 正在调用酒馆主 API 生成丰满人物档案，请稍候...');
+          this.render();
+          const cat = draft.category === '自定义职业' ? (draft.customCategory || '跨行业人士') : draft.category;
+          const prompt = buildCustomPersonAiPrompt({ ...draft, category: cat });
+          generateWithMainApi(prompt).then((res) => {
+            this.dbCreateBusy = false;
+            if (res.ok && res.text) {
+              this.dbCreateDraft.summary = res.text;
+              this.toast('✅ 主 API 已补全完整档案！你可以继续修改后点保存');
+            } else {
+              this.toast('❌ 调用失败：' + (res.error || '未知错误'), true);
+            }
+            this.render();
+          });
+          return;
+        }
+        if (act === 'db-save-custom') {
+          this.captureCustomPersonDraft();
+          const draft = this.dbCreateDraft || {};
+          if (!draft.id && !draft.name) { this.toast('请至少填写 ID 或姓名', true); return; }
+          const cat = draft.category === '自定义职业' ? (draft.customCategory || '自定义') : draft.category;
+          const types = [cat];
+          if (draft.gender === '女' && !types.includes('女')) types.unshift('女');
+          const savedKey = saveCustomPerson(this.overlay, {
+            id: draft.id || draft.name,
+            name: draft.name || draft.id,
+            gender: draft.gender,
+            category: cat,
+            types,
+            role: draft.role || cat,
+            ovr: Number(draft.ovr) || 82,
+            measurements: draft.measurements,
+            aliases: draft.aliases,
+            linkedTo: draft.linkedTo,
+            relationType: draft.relationType,
+            triggerKeywords: draft.triggerKeywords,
+            summary: draft.summary || `基本信息:\n  姓名: ${draft.name || draft.id}\n  身份定位: ${cat}${draft.measurements ? `\n  身高与三围: ${draft.measurements}` : ''}`,
+          });
+          saveArchiveOverlay(this.overlay);
+          this.refreshLiveDbInjection();
+          this.dbCreateOpen = false;
+          this.dbCreateDraft = null;
+          this.dbSelectedKey = savedKey;
+          this.toast(`✅ 已新增自定义人物【${draft.id || draft.name}】并写入当前存档资料库！`);
+          return this.render();
+        }
+        if (act === 'db-delete-custom') {
+          const key = el.getAttribute('data-key');
+          if (key && deleteCustomPerson(this.overlay, key)) {
+            saveArchiveOverlay(this.overlay);
+            this.refreshLiveDbInjection();
+            this.dbSelectedKey = null;
+            this.toast('🗑️ 已删除该自定义人物');
+          }
+          return this.render();
+        }
         if (act === 'db-toggle-gb') {
           const key = el.getAttribute('data-key');
           if (key) {
@@ -2146,7 +2309,28 @@ export class EsportsMatchApp {
           if (r.ok) this.close();
           return;
         }
-        if (act === 'next-game') { this.series.gameNum += 1; this.bpExtraNote = ''; this.matchExtraNote = ''; return this.startBpStage(); }
+        if (act === 'next-game' || act === 'next-game-side') {
+          this.series.gameNum += 1;
+          this.bpExtraNote = '';
+          this.matchExtraNote = '';
+          const userTeamTag = this.config.userSide === 'BLUE' ? this.config.blueTeamTag : this.config.redTeamTag;
+          const enemyTeamTag = this.config.userSide === 'BLUE' ? this.config.redTeamTag : this.config.blueTeamTag;
+          let nextUserSide = this.config.userSide;
+          if (act === 'next-game-side') {
+            nextUserSide = el.getAttribute('data-side') === 'RED' ? 'RED' : 'BLUE';
+            this.sideSelectionNote = `上局败方 ${userTeamTag}（主角方）行使优先选边权，第 ${this.series.gameNum} 局主动选择了${nextUserSide === 'BLUE' ? '蓝色方（先选优势）' : '红色方（Counter 康特位）'}`;
+          } else {
+            // 败方 AI 行使选边权：75% 选蓝抢一选，25% 选红留 Counter
+            const aiPickBlue = (this.series.gameNum + this.series.scoreBlue + this.series.scoreRed) % 4 !== 0;
+            nextUserSide = aiPickBlue ? 'RED' : 'BLUE';
+            this.sideSelectionNote = `上局败方 ${enemyTeamTag} 行使优先选边权，第 ${this.series.gameNum} 局选择了${aiPickBlue ? '蓝色方' : '红色方'}，主角方 ${userTeamTag} 位于${nextUserSide === 'BLUE' ? '蓝色方' : '红色方'}`;
+          }
+          this.config.userSide = nextUserSide;
+          this.config.blueTeamTag = nextUserSide === 'BLUE' ? userTeamTag : enemyTeamTag;
+          this.config.redTeamTag = nextUserSide === 'BLUE' ? enemyTeamTag : userTeamTag;
+          this.toast(`🔄 ${this.sideSelectionNote}`);
+          return this.startBpStage();
+        }
         if (act === 'new-series') { this.series = { bo: this.config.bo, gameNum: 1, scoreBlue: 0, scoreRed: 0, fearlessUsedIds: [] }; this.stage = 'SETUP'; return this.render(); }
       });
     });

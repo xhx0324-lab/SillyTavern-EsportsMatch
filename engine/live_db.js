@@ -112,6 +112,153 @@ export function buildLiveDbIndex(db) {
 }
 
 /**
+ * 保存或更新玩家自定义新增人物（支持任意职业、亲属、跨行业明星）
+ */
+export function saveCustomPerson(overlay, person) {
+  if (!overlay || !person?.id) return null;
+  if (!overlay.customPeople || typeof overlay.customPeople !== 'object') overlay.customPeople = {};
+  const key = String(person.key || person.id).trim().toLowerCase();
+  const types = Array.isArray(person.types) && person.types.length ? person.types : ['自定义'];
+  overlay.customPeople[key] = {
+    id: String(person.id).trim(),
+    name: String(person.name || person.id).trim(),
+    gender: person.gender || '女',
+    types,
+    category: person.category || types[0] || '自定义',
+    role: String(person.role || person.category || '').trim(),
+    ovr: Number(person.ovr) || (types.includes('选手') ? 82 : 0),
+    measurements: String(person.measurements || '').trim(),
+    aliases: Array.isArray(person.aliases) ? person.aliases : String(person.aliases || '').split(/[/,，、\s]+/).filter(Boolean),
+    linkedTo: String(person.linkedTo || '').trim(),
+    relationType: String(person.relationType || '').trim(),
+    triggerKeywords: Array.isArray(person.triggerKeywords) ? person.triggerKeywords : String(person.triggerKeywords || '').split(/[/,，、\s]+/).filter(Boolean),
+    summary: String(person.summary || '').trim(),
+    isCustom: true,
+  };
+  return key;
+}
+
+/**
+ * 删除玩家自定义新增的人物
+ */
+export function deleteCustomPerson(overlay, personKey) {
+  if (!overlay?.customPeople || !personKey) return false;
+  const k = String(personKey).trim().toLowerCase();
+  if (overlay.customPeople[k]) {
+    delete overlay.customPeople[k];
+    if (overlay.genderBentPeople?.[k]) delete overlay.genderBentPeople[k];
+    return true;
+  }
+  return false;
+}
+
+/**
+ * 按「4 套自适应模板」为酒馆主 API 生成精准补全提示词（支持职业选手 / 电竞圈非选手 / 女性余霜模板 / 跨行业自由模板）
+ */
+export function buildCustomPersonAiPrompt(form = {}) {
+  const gender = form.gender || '女';
+  const cat = String(form.category || '自定义').trim();
+  const isPro = cat.includes('选手') && !cat.includes('亲属');
+  const isEsportsStaff = /教练|解说|主持|老板|经理|领队/.test(cat);
+  const isFemaleTemplate = gender === '女' && !isPro;
+
+  let templateSpec;
+  if (isPro) {
+    templateSpec = `严格按【职业选手档案模板】输出纯文本（不要 markdown 代码块围栏）：
+ID: ...
+姓名: ...
+生日: ...
+常用位置: ...
+曾用与现用ID:
+- ...
+昵称: ...
+黑称: ...
+性格标签: ...
+打法与绝活: ...
+黑料争议:
+- ...
+口头禅与语录:
+- ...`;
+  } else if (isFemaleTemplate) {
+    templateSpec = `严格按【女性丰满结构化模板】输出纯文本（不要 markdown 代码块围栏）：
+基本信息:
+  姓名: ...
+  外号或ID: ...
+  身份定位: ...
+  核心利益与诉求: ...
+外貌与穿搭特征:
+  身段与体态: ...
+  身高与三围: xxxcm ｜ xx-xx-xx cm（x杯）
+  五官与发型: ...
+  标志性穿搭:
+    镜头前正装: ...
+    私下常服: ...
+  气味特征: ...
+黑料与梗:
+  - ...
+性格调色盘:
+  概述: ...
+  主色调:
+    - ...
+  底色: ...
+  性格点缀: ...
+  日常语料示例:
+    工作语料: ...
+    私下交谈语料: ...
+    面对直球调情时的语料: ...
+情感互动调色盘:
+  概述: ...
+  底色: ...
+  初遇与防线松动衍生:
+    衍生一: ...
+    台词穿插: ...`;
+  } else if (isEsportsStaff) {
+    templateSpec = `严格按【电竞圈非选手档案模板】输出纯文本（不要 markdown 代码块围栏）：
+基本信息:
+  姓名: ...
+  外号或ID: ...
+  身份定位: ...
+  所属赛区与阵营: ...
+  核心利益与诉求: ...
+风格与专长: ...
+圈内人脉与名场面:
+  - ...
+性格与说话方式: ...
+代表语录:
+  - ...`;
+  } else {
+    templateSpec = `严格按【跨行业自由通用档案模板】输出纯文本（不要 markdown 代码块围栏）：
+基本信息:
+  姓名: ...
+  外号或称呼: ...
+  性别与年龄段: ...
+  职业与身份背景: ...
+外貌与气质特征: ...
+性格与说话方式: ...
+经历与记忆点:
+  - ...
+与主角/电竞圈的潜在交集: ...
+代表台词:
+  - ...`;
+  }
+
+  return [
+    `请根据以下玩家填写的草稿信息，为《英雄联盟电竞之路》角色卡活数据库补全一份鲜活、立体、去套话的人物档案。`,
+    `玩家已填信息：`,
+    `- ID/称呼：${form.id || '待定'}`,
+    `- 真实姓名：${form.name || form.id || '待定'}`,
+    `- 性别：${gender}`,
+    `- 职业/身份分类：${cat}`,
+    form.role ? `- 位置/细分头衔：${form.role}` : '',
+    form.measurements ? `- 身高三围参考：${form.measurements}` : '',
+    form.linkedTo ? `- 关联人物与关系：${form.linkedTo}（${form.relationType || '相关人物'}）` : '',
+    form.summary ? `- 玩家一句话设定/草稿：${form.summary}` : '',
+    ``,
+    templateSpec,
+  ].filter(Boolean).join('\n');
+}
+
+/**
  * 按 ID / 曾用ID 查找人物档案（优先查存档自定义原创人物，再查 840 静态底库）
  */
 export function findPersonInDb(db, index, rawId, overlay = null) {
@@ -536,6 +683,18 @@ export function buildAiContextInjection({
     if (!k || pickedPeopleKeys.includes(k) || pickedPeopleKeys.length >= maxPeople) return;
     if (db.people[k] || overlay?.customPeople?.[k]) pickedPeopleKeys.push(k);
   };
+
+  // 0. 扫描存档自定义人物（支持通过 ID/别名、触发关键词 或 关联人物自动命中注入）
+  if (overlay?.customPeople && typeof overlay.customPeople === 'object') {
+    for (const [ck, cp] of Object.entries(overlay.customPeople)) {
+      if (pickedPeopleKeys.length >= maxPeople) break;
+      const tokens = [cp.id, cp.name, ...(cp.aliases || []), ...(cp.triggerKeywords || [])].filter(Boolean);
+      const linkedNorm = String(cp.linkedTo || '').trim().toLowerCase();
+      const hitByText = tokens.some((t) => String(t).length >= 2 && textLower.includes(String(t).toLowerCase()));
+      const hitByLink = linkedNorm && (textLower.includes(linkedNorm) || pickedPeopleKeys.includes(linkedNorm));
+      if (hitByText || hitByLink) addPersonKey(ck);
+    }
+  }
 
   if (textLower.length > 0 && index?.aliasToKeys) {
     // 按关键词长度倒序扫描，避免短词误撞

@@ -249,6 +249,8 @@ export function createSimState({
         items: computePlayerItems({ ...p, gold: 500 }, mechanics.seasonNum),
         damage: 0,
         taken: 0,
+        vision: 0,
+        decisionBonus: 0,
         x: spot.x,
         y: spot.y,
         alive: true,
@@ -272,6 +274,8 @@ export function createSimState({
     finished: false,
     winner: null,
     mvp: null,
+    svp: null,
+    lastTacticDuel: null,
     minute: 0,
     seed,
     rngState: seed,
@@ -355,6 +359,63 @@ function pickWeightedPlayer(players, weightFn, rng) {
   return players[players.length - 1];
 }
 
+// 6 节点战术克制链（剪刀石头布博弈：克制 +6.5 战力，被反制 -5.5 战力，让临场指挥真正能以弱胜强）
+const TACTIC_COUNTER_MAP = {
+  AGGRESSIVE_LANE: 'SAFE_FARM',
+  JUNGLE_OBJECTIVE: 'AGGRESSIVE_LANE',
+  SAFE_FARM: 'JUNGLE_OBJECTIVE',
+  DIVE_SIDELANE: 'CROSS_MAP_TRADE',
+  CONTEST_HERALD: 'DIVE_SIDELANE',
+  CROSS_MAP_TRADE: 'CONTEST_HERALD',
+  SETUP_VISION_TRAP: 'FRONT_TO_BACK',
+  SPLIT_PUSH: 'SETUP_VISION_TRAP',
+  FRONT_TO_BACK: 'SPLIT_PUSH',
+  PICK_OFF: 'DEFEND_SCALE',
+  FORCE_BARON: 'PICK_OFF',
+  DEFEND_SCALE: 'FORCE_BARON',
+  ALL_IN_ENGAGE: 'POKE_SIEGE',
+  POKE_SIEGE: 'BASE_RACE',
+  BASE_RACE: 'ALL_IN_ENGAGE',
+  CLUTCH_TEAMFIGHT: 'SMITE_OBJECTIVE',
+  COUNTER_ENGAGE: 'CLUTCH_TEAMFIGHT',
+  SMITE_OBJECTIVE: 'COUNTER_ENGAGE',
+};
+
+const COMBAT_CHOICES = new Set(['AGGRESSIVE_LANE', 'DIVE_SIDELANE', 'FRONT_TO_BACK', 'PICK_OFF', 'ALL_IN_ENGAGE', 'CLUTCH_TEAMFIGHT']);
+const MACRO_CHOICES = new Set(['SAFE_FARM', 'CROSS_MAP_TRADE', 'SPLIT_PUSH', 'DEFEND_SCALE', 'POKE_SIEGE', 'BASE_RACE']);
+const VISION_CHOICES = new Set(['JUNGLE_OBJECTIVE', 'CONTEST_HERALD', 'SETUP_VISION_TRAP', 'FORCE_BARON', 'SMITE_OBJECTIVE', 'COUNTER_ENGAGE']);
+
+function evaluateTacticDuel(userChoice, enemyChoice) {
+  if (!userChoice || !enemyChoice) {
+    return { verdict: 'EVEN', bonus: 0, summary: '双方战术正面碰撞（均势博弈）' };
+  }
+  if (TACTIC_COUNTER_MAP[userChoice.id] === enemyChoice.id) {
+    return {
+      verdict: 'COUNTER',
+      bonus: 6.5,
+      userChoiceLabel: userChoice.label,
+      enemyChoiceLabel: enemyChoice.label,
+      summary: `🎯 战术克制！我方【${userChoice.label}】完克敌方【${enemyChoice.label}】（+6.5 战力）`,
+    };
+  }
+  if (TACTIC_COUNTER_MAP[enemyChoice.id] === userChoice.id) {
+    return {
+      verdict: 'COUNTERED',
+      bonus: -5.5,
+      userChoiceLabel: userChoice.label,
+      enemyChoiceLabel: enemyChoice.label,
+      summary: `⚠️ 战术被反制！敌方【${enemyChoice.label}】克制我方【${userChoice.label}】（-5.5 战力）`,
+    };
+  }
+  return {
+    verdict: 'EVEN',
+    bonus: 0,
+    userChoiceLabel: userChoice.label,
+    enemyChoiceLabel: enemyChoice.label,
+    summary: `⚔️ 战术对撞：我方【${userChoice.label}】 vs 敌方【${enemyChoice.label}】（硬实力对决）`,
+  };
+}
+
 export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   if (sim.finished || sim.nodeIndex >= sim.nodes.length) {
     return { ok: false, reason: '比赛已结束' };
@@ -386,13 +447,26 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     seasonNum: sim.mechanics?.seasonNum,
   });
 
+  const tacticDuel = evaluateTacticDuel(choice, enemyChoice);
+  sim.lastTacticDuel = tacticDuel;
   const userProtag = userTeam.players.find((p) => p.isProtagonist);
   const isInvincibleProtag = Boolean(userProtag && userProtag.ovr >= 97);
-  const userPower = teamEffectivePower(userTeam, choice.mods, sim.nodeIndex) + userTactic.bonus;
+  const userPower = teamEffectivePower(userTeam, choice.mods, sim.nodeIndex) + userTactic.bonus + tacticDuel.bonus;
   const enemyPower = teamEffectivePower(enemyTeam, enemyChoice.mods, sim.nodeIndex) + enemyTactic.bonus;
   let roll = (rng() - 0.5) * 14 * (choice.variance || 1.0);
   if (isInvincibleProtag && roll < 0) roll *= 0.2;
   const diff = userPower - enemyPower + roll;
+
+  // 若我方靠战术克制赢下该节点，给主角与核心执行者记入关键决策评分加成
+  if (tacticDuel.verdict === 'COUNTER' && diff >= 0) {
+    if (userProtag) userProtag.decisionBonus = (userProtag.decisionBonus || 0) + 0.35;
+    const jg = userTeam.players.find((p) => p.role === 'JUG');
+    const sup = userTeam.players.find((p) => p.role === 'SUP');
+    if (VISION_CHOICES.has(choice.id)) {
+      if (jg) jg.decisionBonus = (jg.decisionBonus || 0) + 0.25;
+      if (sup) sup.decisionBonus = (sup.decisionBonus || 0) + 0.3;
+    }
+  }
 
   const roundWinnerSide = diff >= 0 ? sim.userSide : enemySide;
   const roundLoserSide = roundWinnerSide === 'BLUE' ? 'RED' : 'BLUE';
@@ -410,20 +484,31 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   for (const side of ['BLUE', 'RED']) {
     const t = sim.teams[side];
     const isWin = side === roundWinnerSide;
+    const sideChoice = side === sim.userSide ? choice : enemyChoice;
+    const isMacro = MACRO_CHOICES.has(sideChoice?.id);
+    const isCombat = COMBAT_CHOICES.has(sideChoice?.id);
+    const isVision = VISION_CHOICES.has(sideChoice?.id);
     t.players.forEach((p) => {
       const csRate = p.role === 'SUP' ? 1.4 : p.role === 'JUG' ? 6.2 : 8.4;
-      const gainCs = Math.round(deltaMin * csRate * (isWin ? 1.06 : 0.94) + (rng() - 0.4) * 6);
+      const macroMult = isMacro ? 1.18 : 1.0;
+      const combatMult = isCombat ? 1.16 : 1.0;
+      const gainCs = Math.round(deltaMin * csRate * macroMult * (isWin ? 1.06 : 0.94) + (rng() - 0.4) * 6);
       p.cs += Math.max(2, gainCs);
-      p.gold += Math.round(deltaMin * 125 + gainCs * (p.role === 'SUP' ? 28 : 22));
-      p.damage += Math.round(deltaMin * (p.role === 'SUP' ? 320 : 620) * (isWin ? 1.15 : 0.92));
-      p.taken += Math.round(deltaMin * (p.champArchetype === 'engage' || p.role === 'TOP' ? 880 : 520));
+      p.gold += Math.round(deltaMin * (isMacro ? 142 : 125) + gainCs * (p.role === 'SUP' ? 28 : 22));
+      p.damage += Math.round(deltaMin * (p.role === 'SUP' ? 320 : 620) * combatMult * (isWin ? 1.15 : 0.92));
+      p.taken += Math.round(deltaMin * (p.champArchetype === 'engage' || p.role === 'TOP' ? 880 : 520) * combatMult);
+      const baseVisRate = p.role === 'SUP' ? 2.5 : p.role === 'JUG' ? 1.45 : 0.85;
+      const awFactor = 0.8 + ((Number(p.ability?.意识) || p.ovr) / 100) * 0.4;
+      const visMult = isVision ? 1.38 : 1.0;
+      p.vision = (p.vision || 0) + Math.max(2, Math.round(deltaMin * baseVisRate * awFactor * visMult * (isWin ? 1.08 : 0.95)));
       p.alive = true;
       p.justKilled = false;
     });
   }
 
-  const winnerKills = outcomeTier === 'CRUSH' ? (isInvincibleProtag && roundWinnerSide === sim.userSide ? 5 : 4) : outcomeTier === 'WIN' ? 3 : 2;
-  const loserKills = outcomeTier === 'CRUSH' ? (isInvincibleProtag && roundWinnerSide === sim.userSide ? 0 : 1) : outcomeTier === 'WIN' ? 1 : 2;
+  const combatShift = COMBAT_CHOICES.has(choice.id) ? 1 : MACRO_CHOICES.has(choice.id) ? -1 : 0;
+  const winnerKills = Math.max(1, (outcomeTier === 'CRUSH' ? (isInvincibleProtag && roundWinnerSide === sim.userSide ? 5 : 4) : outcomeTier === 'WIN' ? 3 : 2) + (combatShift > 0 ? 1 : 0));
+  const loserKills = Math.max(0, (outcomeTier === 'CRUSH' ? (isInvincibleProtag && roundWinnerSide === sim.userSide ? 0 : 1) : outcomeTier === 'WIN' ? 1 : 2) + (combatShift < 0 ? -1 : 0));
 
   const killLines = [];
   const killCountByPlayer = new Map();
@@ -806,6 +891,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     userWonNode,
     outcomeTier,
     userGoldDelta,
+    tacticDuel,
     fighters: allFighters,
     frames,
   };
@@ -817,6 +903,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     title: node.title,
     userChoice: choice.label,
     enemyChoice: enemyChoice.label,
+    tacticDuel,
     winnerSide: roundWinnerSide,
     userWonNode,
     outcomeTier,
@@ -846,45 +933,106 @@ function finalizeSim(sim, winnerSide) {
   sim.finished = true;
   sim.winner = winnerSide;
   const wTeam = sim.teams[winnerSide];
+  const lSide = winnerSide === 'BLUE' ? 'RED' : 'BLUE';
+  const lTeam = sim.teams[lSide];
 
-  let bestPlayer = null;
-  let bestScore = -1;
+  let bestWinner = null;
+  let bestWinScore = -1;
+  let bestLoser = null;
+  let bestLoseScore = -1;
+
   for (const side of ['BLUE', 'RED']) {
     const t = sim.teams[side];
     const tKills = Math.max(1, t.kills);
+    const tDmg = Math.max(1, t.players.reduce((s, x) => s + (x.damage || 0), 0));
+    const tTaken = Math.max(1, t.players.reduce((s, x) => s + (x.taken || 0), 0));
+    const objControl = (t.dragons || 0) * 0.12 + (t.barons || 0) * 0.28 + (t.heralds || 0) * 0.1 + (t.grubs || 0) * 0.04;
+
     t.players.forEach((p) => {
       const kda = (p.k + p.a * 0.75) / Math.max(1, p.d);
       const kp = Math.min(100, Math.round(((p.k + p.a) / tKills) * 100));
+      const dmgShare = Math.round(((p.damage || 0) / tDmg) * 100);
+      const takenShare = Math.round(((p.taken || 0) / tTaken) * 100);
+      const vis = p.vision || Math.round(sim.minute * (p.role === 'SUP' ? 2.2 : p.role === 'JUG' ? 1.3 : 0.8));
       p.kp = kp;
-      let score;
-      if (side === winnerSide) {
-        score = Math.min(10.0, Math.max(6.2, Number((7.4 + Math.min(2.5, kda * 0.36) + (kp - 50) * 0.014).toFixed(1))));
+      p.dmgShare = dmgShare;
+      p.takenShare = takenShare;
+      p.vision = vis;
+
+      const kdaScore = Math.min(3.4, kda * 0.42) + (p.d === 0 && (p.k + p.a) >= 5 ? 0.5 : 0);
+      const kpScore = (kp / 100) * 2.2;
+      const csPerMin = p.cs / Math.max(10, sim.minute || 25);
+      const csScore = Math.min(1.6, csPerMin * 0.18);
+      const dmgScore = Math.min(2.4, (dmgShare / 28) * 1.9);
+      const tankScore = Math.min(2.0, (takenShare / 28) * 1.7);
+      const visScore = Math.min(2.2, (vis / Math.max(20, (sim.minute || 25) * (p.role === 'SUP' ? 2.4 : 1.2))) * 1.6);
+      const decBonus = Math.min(0.8, Number(p.decisionBonus) || 0);
+
+      let rolePerf = 0;
+      if (p.role === 'MID' || p.role === 'ADC') {
+        rolePerf = kdaScore * 0.35 + dmgScore * 0.35 + csScore * 0.15 + kpScore * 0.15;
+      } else if (p.role === 'JUG') {
+        rolePerf = kpScore * 0.30 + kdaScore * 0.25 + (dmgScore + tankScore) * 0.15 + visScore * 0.15 + objControl * 0.45;
+      } else if (p.role === 'TOP') {
+        rolePerf = tankScore * 0.25 + dmgScore * 0.25 + csScore * 0.20 + kdaScore * 0.20 + kpScore * 0.10;
       } else {
-        // 真实虎扑败方评分曲线：除极少数尽力局院长可拿 5.5-7.6 外，常规落败 2.2-3.8，最大战犯 1.1-2.1
-        const deathPenalty = Math.max(0, p.d - 2) * 0.32;
-        score = Math.min(7.6, Math.max(1.1, Number((2.2 + Math.min(4.8, kda * 0.62) + (kp - 50) * 0.016 - deathPenalty).toFixed(1))));
+        rolePerf = kpScore * 0.38 + visScore * 0.32 + kdaScore * 0.22 + tankScore * 0.08;
       }
-      p.rating = score;
-      if (side === winnerSide && score > bestScore) {
-        bestScore = score;
-        bestPlayer = p;
+
+      const lolBase = side === winnerSide ? 5.6 : 3.6;
+      const lolRating = Math.min(10.0, Math.max(2.0, Number((lolBase + rolePerf * 1.45 + decBonus - Math.max(0, p.d - 4) * 0.22).toFixed(1))));
+      p.lolRating = lolRating;
+
+      if (side === winnerSide) {
+        p.rating = Math.min(10.0, Math.max(6.2, lolRating));
+        if (lolRating > bestWinScore) {
+          bestWinScore = lolRating;
+          bestWinner = p;
+        }
+      } else {
+        const deathPenalty = Math.max(0, p.d - 2) * 0.32;
+        p.rating = Math.min(7.6, Math.max(1.1, Number((2.2 + Math.min(4.8, kda * 0.62) + (kp - 50) * 0.016 - deathPenalty).toFixed(1))));
+        if (lolRating > bestLoseScore) {
+          bestLoseScore = lolRating;
+          bestLoser = p;
+        }
       }
     });
   }
 
-  sim.mvp = bestPlayer
+  sim.mvp = bestWinner
     ? {
         side: winnerSide,
         teamTag: wTeam.tag,
-        ign: bestPlayer.ign,
-        fullName: bestPlayer.fullName,
-        roleCn: bestPlayer.roleCn,
-        champId: bestPlayer.champId,
-        champName: bestPlayer.champName,
-        kda: `${bestPlayer.k}/${bestPlayer.d}/${bestPlayer.a}`,
-        kp: bestPlayer.kp,
-        damage: bestPlayer.damage,
-        rating: bestPlayer.rating,
+        ign: bestWinner.ign,
+        fullName: bestWinner.fullName,
+        roleCn: bestWinner.roleCn,
+        champId: bestWinner.champId,
+        champName: bestWinner.champName,
+        kda: `${bestWinner.k}/${bestWinner.d}/${bestWinner.a}`,
+        kp: bestWinner.kp,
+        dmgShare: bestWinner.dmgShare,
+        vision: bestWinner.vision,
+        damage: bestWinner.damage,
+        rating: bestWinner.lolRating,
+      }
+    : null;
+
+  sim.svp = bestLoser
+    ? {
+        side: lSide,
+        teamTag: lTeam.tag,
+        ign: bestLoser.ign,
+        fullName: bestLoser.fullName,
+        roleCn: bestLoser.roleCn,
+        champId: bestLoser.champId,
+        champName: bestLoser.champName,
+        kda: `${bestLoser.k}/${bestLoser.d}/${bestLoser.a}`,
+        kp: bestLoser.kp,
+        dmgShare: bestLoser.dmgShare,
+        vision: bestLoser.vision,
+        damage: bestLoser.damage,
+        rating: bestLoser.lolRating,
       }
     : null;
 }

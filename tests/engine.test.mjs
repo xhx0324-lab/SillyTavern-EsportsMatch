@@ -10,8 +10,9 @@ import { createSimState, stepSimNode, getProficiencyFactor } from '../engine/sim
 import { compileBpDirective, compileMatchDirective, buildMvuSyncPatch } from '../engine/report_compiler.js';
 import { getDefaultLoadout } from '../engine/loadout_data.js';
 import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
-import { parseLiveRosterOverrides, parseHeroProficiencyMap } from '../ui/st_bridge.js';
-import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers, pickActiveCelebrities, resolveLocationCountry, buildGenderBendProfile } from '../engine/live_db.js';
+import { parseLiveRosterOverrides, parseHeroProficiencyMap, detectSideFromChatText } from '../ui/st_bridge.js';
+import { applyLegacySpellOverride } from '../engine/legacy_spells.js';
+import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers, pickActiveCelebrities, resolveLocationCountry, buildGenderBendProfile, saveCustomPerson, deleteCustomPerson, buildCustomPersonAiPrompt } from '../engine/live_db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const champions = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/champions.json'), 'utf8'));
@@ -672,4 +673,64 @@ test('V2.2 玩家反馈专项回归：无敌流统治力 + 败方低分曲线 + 
   });
   assert.ok(injYuriRel.matchedPartners.includes('Peyz妈妈') && injYuriRel.text.includes('关联亲属（性转亦完全保留）'), 'Relatives must be preserved when player is gender-bent');
   assert.ok(injYuriRel.matchedPartners.includes('奥咪咪') && injYuriRel.text.includes('百合伴侣'), 'Partner must be preserved as yuri partner when player is gender-bent');
+});
+
+test('V2.3 专项回归：旧版重做技能 + 正文红蓝方识别 + 战术博弈/视野/SVP + 自定义人物增删与4套模板', () => {
+  // 1. 重做英雄旧赛季真实技能覆盖
+  const modernAatrox = [{ key: 'Q', name: '暗裔利刃' }, { key: 'W', name: '恶火束链' }, { key: 'E', name: '暗影冲决' }, { key: 'R', name: '大灭' }];
+  const s5Aatrox = applyLegacySpellOverride('Aatrox', modernAatrox, 5);
+  assert.equal(s5Aatrox[0].name, '黑暗之跃');
+  assert.equal(s5Aatrox[3].name, '浴血屠戮');
+  const s15Aatrox = applyLegacySpellOverride('Aatrox', modernAatrox, 15);
+  assert.equal(s15Aatrox[3].name, '大灭');
+
+  // 2. 正文自动识别红蓝方
+  assert.equal(detectSideFromChatText('本局 BLG 位于红色方，T1 位于蓝色方', 'BLG', 'T1'), 'RED');
+  assert.equal(detectSideFromChatText('裁判宣布蓝色方 BLG 拥有优先选边权', 'BLG', 'T1'), 'BLUE');
+  assert.equal(detectSideFromChatText('今天训练赛氛围不错', 'BLG', 'T1'), null);
+
+  // 3. 局内战术博弈 + 视野/伤占/SVP 真实结算
+  const mech = resolveSeasonMechanics('S15', '2025-05-10');
+  const mkP = (tag, role, ovr, isProtag = false) => ({
+    role, ign: `${tag}_${role}`, fullName: `${tag} ${role}`, ovr, condition: 92, proficiency: 92,
+    isProtagonist: isProtag, ability: { 进攻: ovr, 防守: ovr, 发育: ovr, 团战: ovr, 支援: ovr, 操作: ovr, 反应: ovr, 意识: ovr, 沟通: ovr, 适应: ovr },
+    champId: role === 'TOP' ? 'Aatrox' : role === 'JUG' ? 'Vi' : role === 'MID' ? 'Ahri' : role === 'ADC' ? 'Kaisa' : 'Nautilus',
+    champName: role === 'TOP' ? '亚托克斯' : role === 'JUG' ? '蔚' : role === 'MID' ? '阿狸' : role === 'ADC' ? '卡莎' : '诺提勒斯',
+    champArchetype: 'balanced',
+  });
+  const sim = createSimState({
+    matchMeta: { tournament: 'LPL', round: '第 2 局', bo: 'BO3', blueTag: 'BLG', redTag: 'TES' },
+    mechanics: mech, userSide: 'BLUE', userRole: 'SUP',
+    bluePlayers: ROLES.map((r) => mkP('BLG', r, r === 'SUP' ? 96 : 87, r === 'SUP')),
+    redPlayers: ROLES.map((r) => mkP('TES', r, 87, false)),
+    championsById, seed: 20250510,
+  });
+  const step0 = stepSimNode(sim, sim.nodes[0].choices[1].id);
+  assert.ok(step0.ok && sim.lastTacticDuel && sim.lastTacticDuel.summary.length > 5, 'Must expose live tacticDuel summary');
+  while (!sim.finished) stepSimNode(sim, sim.nodes[sim.nodeIndex].choices[0].id);
+  assert.ok(sim.mvp && sim.svp, 'Finalized sim must produce both MVP and SVP');
+  const blueSup = sim.teams.BLUE.players.find((p) => p.role === 'SUP');
+  assert.ok(blueSup.vision > 40 && blueSup.lolRating >= 6.5, `SUP must earn real vision & LOL rating, got vis=${blueSup.vision}, lol=${blueSup.lolRating}`);
+
+  // 4. 玩家自定义人物增删 + 4 套自适应模板 + 关键词触发注入
+  const ov = { startYear: 2025, playerChanges: {}, customPeople: {}, archiveEvents: [] };
+  const pPromptFemale = buildCustomPersonAiPrompt({ id: '苏婉', gender: '女', category: '华语女歌手', summary: '高冷歌后' });
+  assert.ok(pPromptFemale.includes('女性丰满结构化模板') && pPromptFemale.includes('身高与三围'));
+  const pPromptCross = buildCustomPersonAiPrompt({ id: '陈医生', gender: '男', category: '队医', summary: '战队随队康复师' });
+  assert.ok(pPromptCross.includes('跨行业自由通用档案模板'));
+
+  const k = saveCustomPerson(ov, {
+    id: '苏婉', name: '苏婉', gender: '女', category: '华语女歌手', types: ['女', '艺人'],
+    triggerKeywords: ['演唱会', '录音棚'], summary: '高冷华语顶流女歌手，私下常来上海看主角比赛。',
+  });
+  assert.ok(ov.customPeople[k], 'Custom person must be saved');
+  const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
+  const injCustom = buildAiContextInjection({
+    db, index: buildLiveDbIndex(db), overlay: ov,
+    recentText: '休赛期去上海看了一场演唱会',
+    blueTag: 'BLG', redTag: 'TES', seasonId: 'S15', currentYear: 2025,
+  });
+  assert.ok(injCustom.matchedPeople.includes('苏婉'), 'Custom person must trigger on custom keyword');
+  assert.equal(deleteCustomPerson(ov, k), true, 'Custom person must be cleanly deletable');
+  assert.equal(ov.customPeople[k], undefined);
 });

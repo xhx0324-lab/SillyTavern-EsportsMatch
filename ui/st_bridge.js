@@ -376,3 +376,59 @@ export function subscribeStLiveDbHook(onRefresh) {
   } catch (_) {}
   return false;
 }
+
+/**
+ * 从最近正文自动识别主角方/敌方处于蓝色方还是红色方（未提及则返回 null）
+ */
+export function detectSideFromChatText(recentText = '', userTeamTag = '', enemyTeamTag = '') {
+  const txt = String(recentText || '');
+  if (!txt) return null;
+  const escRe = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const uTag = escRe(userTeamTag);
+  const eTag = escRe(enemyTeamTag);
+
+  const sep = '[^\\n。！？，,；;]';
+  if (uTag) {
+    if (new RegExp(`(?:蓝方|蓝色方)${sep}{0,8}${uTag}|${uTag}${sep}{0,8}(?:在蓝方|位于蓝方|位于蓝色方|选蓝|选择蓝方|选择蓝色方|蓝色方)`, 'i').test(txt)) {
+      return 'BLUE';
+    }
+    if (new RegExp(`(?:红方|红色方)${sep}{0,8}${uTag}|${uTag}${sep}{0,8}(?:在红方|位于红方|位于红色方|选红|选择红方|选择红色方|红色方)`, 'i').test(txt)) {
+      return 'RED';
+    }
+  }
+  if (eTag) {
+    if (new RegExp(`(?:蓝方|蓝色方)${sep}{0,8}${eTag}|${eTag}${sep}{0,8}(?:在蓝方|位于蓝方|位于蓝色方|选蓝|选择蓝方|选择蓝色方)`, 'i').test(txt)) {
+      return 'RED';
+    }
+    if (new RegExp(`(?:红方|红色方)${sep}{0,8}${eTag}|${eTag}${sep}{0,8}(?:在红方|位于红方|位于红色方|选红|选择红方|选择红色方)`, 'i').test(txt)) {
+      return 'BLUE';
+    }
+  }
+  if (/主角方[^\\n。！？]{0,6}(?:蓝方|蓝色方)|我方[^\\n。！？]{0,6}(?:蓝方|蓝色方|选蓝)/.test(txt)) return 'BLUE';
+  if (/主角方[^\\n。！？]{0,6}(?:红方|红色方)|我方[^\\n。！？]{0,6}(?:红方|红色方|选红)/.test(txt)) return 'RED';
+  return null;
+}
+
+/**
+ * 静默调用 SillyTavern 当前主 API（供「新增人物」懒人一键补全功能使用）
+ */
+export async function generateWithMainApi(prompt) {
+  try {
+    const stCtx = getStCtx();
+    if (typeof stCtx?.generateQuietPrompt === 'function') {
+      const res = await stCtx.generateQuietPrompt({ quietPrompt: prompt, quietName: '联盟资料库补全' });
+      if (res && String(res).trim()) return { ok: true, text: String(res).trim() };
+    }
+    if (typeof window?.generateQuietPrompt === 'function') {
+      const res = await window.generateQuietPrompt(prompt, false, false);
+      if (res && String(res).trim()) return { ok: true, text: String(res).trim() };
+    }
+    if (typeof stCtx?.generateRaw === 'function') {
+      const res = await stCtx.generateRaw({ prompt });
+      if (res && String(res).trim()) return { ok: true, text: String(res).trim() };
+    }
+    return { ok: false, error: '当前环境未检测到酒馆主 API（generateQuietPrompt），请确保在 SillyTavern 内且已连接主模型。' };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}

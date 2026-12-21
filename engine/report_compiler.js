@@ -25,6 +25,7 @@ export function compileBpDirective({
   championsById,
   seasonInfo = null,
   extraNote = '',
+  sideSelectionNote = '',
 }) {
   const champName = (id) => championsById?.[id]?.name || id || '未选';
   const fmtBans = (arr) => arr.filter(Boolean).map(champName).join('、') || '无';
@@ -52,6 +53,7 @@ export function compileBpDirective({
     ``,
     `### 一、赛事与版本红线`,
     `- **赛事**：${matchMeta.tournament || 'LPL 常规赛'}｜${matchMeta.round || '第 1 局'}（${matchMeta.bo || 'BO3'}）｜**蓝方 ${blueTag} vs 红方 ${redTag}**`,
+    sideSelectionNote ? `- **选边换边说明**：${sideSelectionNote}（请在赛前休息室/BP 开场自然描写双方选边博弈）` : '',
     `- **赛季与规则**：${mechanics.seasonId}（${mechanics.date}）｜${mechanics.summaryTags.join(' / ')}${bp.fearless ? '（全局无畏征召已生效）' : ''}`,
     ``,
     `### 二、禁用与最终阵容（含基石符文与召唤师技能）`,
@@ -92,7 +94,7 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     team.players
       .map((p) => {
         const itemText = (p.items || []).length ? `｜出装：${p.items.map((it) => it.name).join('+')}` : '';
-        return `- ${p.roleCn} **${p.fullName}**${p.isProtagonist ? '★' : ''}｜${p.champName}｜KDA ${p.k}/${p.d}/${p.a}｜参团 ${p.kp ?? 0}%｜补刀 ${p.cs}｜经济 ${(p.gold / 1000).toFixed(1)}k｜伤害 ${p.damage}｜评分 ${p.rating ?? '-'}${itemText}`;
+        return `- ${p.roleCn} **${p.fullName}**${p.isProtagonist ? '★' : ''}｜${p.champName}｜KDA ${p.k}/${p.d}/${p.a}｜参团 ${p.kp ?? 0}%｜伤害 ${p.damage}(${p.dmgShare ?? 0}%)｜视野 ${p.vision ?? 0}｜补刀 ${p.cs}｜经济 ${(p.gold / 1000).toFixed(1)}k｜官方分 ${p.lolRating ?? p.rating ?? '-'} / 社区基准 ${p.rating ?? '-'}${itemText}`;
       })
       .join('\n');
 
@@ -120,7 +122,10 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     `- **团队数据**：蓝方 ${blue.tag}（人头 ${blue.kills}｜推塔 ${blue.towers}｜小龙 ${blue.dragons}｜大龙 ${blue.barons}｜经济 ${(blue.gold / 1000).toFixed(1)}k） vs 红方 ${red.tag}（人头 ${red.kills}｜推塔 ${red.towers}｜小龙 ${red.dragons}｜大龙 ${red.barons}｜经济 ${(red.gold / 1000).toFixed(1)}k）`,
     comboLine,
     sim.mvp
-      ? `- **本局 MVP**：**${sim.mvp.fullName}**（${sim.mvp.roleCn} · ${sim.mvp.champName}）｜KDA ${sim.mvp.kda}｜参团 ${sim.mvp.kp}%｜伤害 ${sim.mvp.damage}｜评分 ${sim.mvp.rating}`
+      ? `- **本局 MVP**：**${sim.mvp.fullName}**（${sim.mvp.roleCn} · ${sim.mvp.champName}）｜KDA ${sim.mvp.kda}｜参团 ${sim.mvp.kp}%｜伤占 ${sim.mvp.dmgShare ?? 0}%｜视野 ${sim.mvp.vision ?? 0}｜官方评分 ${sim.mvp.rating}`
+      : '',
+    sim.svp
+      ? `- **败方 SVP（尽力局院长）**：**${sim.svp.fullName}**（${sim.svp.roleCn} · ${sim.svp.champName}）｜KDA ${sim.svp.kda}｜参团 ${sim.svp.kp}%｜视野 ${sim.svp.vision ?? 0}｜官方评分 ${sim.svp.rating}`
       : '',
     ``,
     `### 二、关键比赛时间线`,

@@ -3,6 +3,8 @@
  * 运行时按需并发拉取本场 10 位英雄的完整技能数据（带内存缓存，离线自动兜底）
  */
 
+import { applyLegacySpellOverride } from './legacy_spells.js';
+
 const DDRAGON_VER = '16.11.1';
 const CHAMP_DETAIL_URL = (id) => `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VER}/data/zh_CN/champion/${encodeURIComponent(id)}.json`;
 const SPELL_ICON_URL = (file) => `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VER}/img/spell/${file}`;
@@ -37,14 +39,20 @@ export async function fetchChampionSpells(champId) {
   return fb;
 }
 
-export async function preloadMatchSpells(champIds = []) {
+export async function preloadMatchSpells(champIds = [], seasonNum = 16) {
   const unique = [...new Set(champIds.filter(Boolean))];
-  const entries = await Promise.all(unique.map(async (id) => [id, await fetchChampionSpells(id)]));
+  const entries = await Promise.all(
+    unique.map(async (id) => {
+      const raw = await fetchChampionSpells(id);
+      return [id, applyLegacySpellOverride(id, raw, seasonNum)];
+    })
+  );
   return Object.fromEntries(entries);
 }
 
-export function getCachedChampionSpells(champId) {
-  return spellCache.get(champId) || getFallbackSpells();
+export function getCachedChampionSpells(champId, seasonNum = 16) {
+  const raw = spellCache.get(champId) || getFallbackSpells();
+  return applyLegacySpellOverride(champId, raw, seasonNum);
 }
 
 function getFallbackSpells() {
