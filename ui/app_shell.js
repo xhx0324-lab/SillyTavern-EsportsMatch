@@ -970,7 +970,8 @@ export class EsportsMatchApp {
 
   renderDbPanelOverlay() {
     const customObj = this.overlay?.customPeople || {};
-    const peopleObj = { ...(this.esportsDb?.people || {}), ...customObj };
+    // 自定义新增人物置顶，确保不会被默认前 80 条截断而找不到
+    const peopleObj = { ...customObj, ...(this.esportsDb?.people || {}) };
     const clubsObj = this.esportsDb?.clubs || {};
     const curYear = Number(String(this.config.date || '').slice(0, 4)) || 2025;
     const startYear = Number(this.overlay?.startYear) || curYear;
@@ -985,6 +986,8 @@ export class EsportsMatchApp {
         .filter(([k, p]) => {
           if (this.dbTypeFilter === 'GB') {
             if (!gbMap[k.toLowerCase()]) return false;
+          } else if (this.dbTypeFilter === 'CUSTOM') {
+            if (!p.isCustom) return false;
           } else if (this.dbTypeFilter !== 'ALL' && !(p.types || []).includes(this.dbTypeFilter)) {
             return false;
           }
@@ -1138,7 +1141,8 @@ export class EsportsMatchApp {
             this.dbTab === 'PEOPLE'
               ? (() => {
                   const gbCount = Object.keys(this.overlay?.genderBentPeople || {}).length;
-                  return ['ALL', '选手', '教练', '解说', '主播', '艺人', '亲属', '女', 'GB'].map((t) => `<button class="em-btn ${this.dbTypeFilter === t ? 'em-btn-blue' : ''}" data-act="db-type" data-type="${t}">${t === 'ALL' ? '全部' : t === '女' ? '女主持/嘉宾' : t === 'GB' ? `⚧ 已性转(${gbCount})` : t}</button>`).join('');
+                  const customCount = Object.keys(this.overlay?.customPeople || {}).length;
+                  return ['ALL', 'CUSTOM', '选手', '教练', '解说', '主播', '艺人', '亲属', '女', 'GB'].map((t) => `<button class="em-btn ${this.dbTypeFilter === t ? 'em-btn-blue' : ''}" data-act="db-type" data-type="${t}">${t === 'ALL' ? '全部' : t === 'CUSTOM' ? `✨自定义(${customCount})` : t === '女' ? '女主持/嘉宾' : t === 'GB' ? `⚧ 已性转(${gbCount})` : t}</button>`).join('');
                 })()
               : ''
           }
@@ -2355,6 +2359,12 @@ export class EsportsMatchApp {
             const aiPickBlue = (this.series.gameNum + this.series.scoreBlue + this.series.scoreRed) % 4 !== 0;
             nextUserSide = aiPickBlue ? 'RED' : 'BLUE';
             this.sideSelectionNote = `上局败方 ${enemyTeamTag} 行使优先选边权，第 ${this.series.gameNum} 局选择了${aiPickBlue ? '蓝色方' : '红色方'}，主角方 ${userTeamTag} 位于${nextUserSide === 'BLUE' ? '蓝色方' : '红色方'}`;
+          }
+          if (nextUserSide !== this.config.userSide) {
+            // 换边时同步互换 series 蓝红比分，保证大比分永远跟着战队走（修复换边连赢变 1:1 的 Bug）
+            const tmpScore = this.series.scoreBlue;
+            this.series.scoreBlue = this.series.scoreRed;
+            this.series.scoreRed = tmpScore;
           }
           this.config.userSide = nextUserSide;
           this.config.blueTeamTag = nextUserSide === 'BLUE' ? userTeamTag : enemyTeamTag;

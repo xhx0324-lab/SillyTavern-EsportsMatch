@@ -281,16 +281,35 @@ export async function sendDirectiveToSillyTavern(directiveText, mvuPatch) {
  * 读取/保存当前聊天存档专属的活数据库蝴蝶效应补丁（绑定 chat_metadata，换存档不串台）
  */
 const OVERLAY_LS_KEY = 'esports_match_live_db_overlay_v2';
+const CUSTOM_PEOPLE_LS_KEY = 'esports_match_custom_people_global_v1';
 
 function getStCtx() {
   return window.SillyTavern?.getContext?.() || window.parent?.SillyTavern?.getContext?.() || null;
 }
 
+function readGlobalCustomPeople() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_PEOPLE_LS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (_) {}
+  return {};
+}
+
+function writeGlobalCustomPeople(map) {
+  try {
+    localStorage.setItem(CUSTOM_PEOPLE_LS_KEY, JSON.stringify(map && typeof map === 'object' ? map : {}));
+  } catch (_) {}
+}
+
 export function loadArchiveOverlay(defaultStartYear = 2025) {
+  const globalCustom = readGlobalCustomPeople();
   const fallback = {
     startYear: Number(defaultStartYear) || 2025,
     playerChanges: {},
-    customPeople: {},
+    customPeople: { ...globalCustom },
     archiveEvents: [],
   };
   try {
@@ -299,23 +318,29 @@ export function loadArchiveOverlay(defaultStartYear = 2025) {
       if (!stCtx.chatMetadata.esports_live_db) {
         stCtx.chatMetadata.esports_live_db = { ...fallback };
       }
-      return stCtx.chatMetadata.esports_live_db;
+      const ov = stCtx.chatMetadata.esports_live_db;
+      ov.customPeople = { ...globalCustom, ...(ov.customPeople || {}) };
+      return ov;
     }
     const raw = localStorage.getItem(OVERLAY_LS_KEY);
-    if (raw) return { ...fallback, ...JSON.parse(raw) };
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { ...fallback, ...parsed, customPeople: { ...globalCustom, ...(parsed.customPeople || {}) } };
+    }
   } catch (_) {}
   return fallback;
 }
 
 export function saveArchiveOverlay(overlay) {
   try {
+    // 始终将自定义人物双写持久化到 localStorage 全局键，避免更新扩展或刷新页面时因酒馆异步未落盘导致丢失
+    writeGlobalCustomPeople(overlay?.customPeople || {});
+    try { localStorage.setItem(OVERLAY_LS_KEY, JSON.stringify(overlay || {})); } catch (_) {}
     const stCtx = getStCtx();
     if (stCtx?.chatMetadata) {
       stCtx.chatMetadata.esports_live_db = overlay;
       if (typeof stCtx.saveMetadata === 'function') stCtx.saveMetadata();
-      return true;
     }
-    localStorage.setItem(OVERLAY_LS_KEY, JSON.stringify(overlay));
     return true;
   } catch (_) {
     return false;
