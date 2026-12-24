@@ -1895,3 +1895,21 @@
     font-size: 16px;
   }
 }
+
+
+/* ===== V2.4.4 全景沙盘运营推演（缩小头像 + 完整清晰召唤师峡谷地图） ===== */
+.em-bt-map-zoom.macro-full {
+  object-fit: contain;
+  background: #040911;
+  filter: brightness(0.95) contrast(1.08);
+}
+.em-bt-hero.macro-compact .em-bt-avatar {
+  width: 30px;
+  height: 30px;
+  border-width: 1.5px;
+}
+.em-bt-hero.macro-compact .em-bt-nametag {
+  font-size: 9.5px;
+  padding: 1px 4px;
+  margin-bottom: 2px;
+}

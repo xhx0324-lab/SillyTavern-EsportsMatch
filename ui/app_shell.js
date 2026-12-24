@@ -430,6 +430,16 @@ export class EsportsMatchApp {
         if (fr.beat) soundEngine.playCombatBeat(fr.beat);
         if (idx === sk.frames.length - 1) {
           setTimeout(() => soundEngine.playAnnouncerCallout(sk.calloutType), 220);
+          if (this.pendingStageAfterSkirmish && !this.sim?.finished) {
+            const modalTid = setTimeout(() => {
+              if (this.stage === 'SIM' && this.pendingStageAfterSkirmish && !this.sim?.finished) {
+                this.pendingStageSendModal = this.pendingStageAfterSkirmish;
+                this.pendingStageAfterSkirmish = null;
+                this.render();
+              }
+            }, 1100);
+            this.skirmishTimers.push(modalTid);
+          }
         }
         this.render();
       }, fr.delay);
@@ -803,6 +813,10 @@ export class EsportsMatchApp {
     this.shopStatFilter = 'ALL';
     this.shopSearchQuery = '';
     this.shopSelectedItemId = null;
+    this.shopSelectedBagSlot = null;
+    this.activeClashPopup = null;
+    this.pendingStageAfterSkirmish = null;
+    this.pendingStageSendModal = null;
     this.simViewMode = 'MAP';
 
     const casters = pickSeasonCasters(this.seasons[this.config.seasonId]);
@@ -1713,17 +1727,22 @@ export class EsportsMatchApp {
           })
           .join('');
 
+        const isMacro = Boolean(sk.isMacroExchange);
         const heroNodes = sk.fighters
           .map((f) => {
             const st = frame.states[f.id];
             return `
-            <div class="em-bt-hero ${f.side === 'RED' ? 'red' : ''} ${f.isProtagonist ? 'protag' : ''} ${!st.alive ? 'dead' : ''} ${st.hit ? 'hit-shake' : ''} ${st.lunge ? 'lunging' : ''}" style="left:${st.x}%;top:${st.y}%;">
+            <div class="em-bt-hero ${isMacro ? 'macro-compact' : ''} ${f.side === 'RED' ? 'red' : ''} ${f.isProtagonist ? 'protag' : ''} ${!st.alive ? 'dead' : ''} ${st.hit ? 'hit-shake' : ''} ${st.lunge ? 'lunging' : ''}" style="left:${st.x}%;top:${st.y}%;">
               <div class="em-bt-nametag">${esc(f.fullName)}</div>
-              <div class="em-bt-hp">
-                <div class="em-bt-hp-delay" style="width:${st.hp}%;"></div>
-                <div class="em-bt-hp-fill" style="width:${st.hp}%;"></div>
-                <div class="em-bt-hp-ticks"></div>
-              </div>
+              ${
+                isMacro
+                  ? ''
+                  : `<div class="em-bt-hp">
+                       <div class="em-bt-hp-delay" style="width:${st.hp}%;"></div>
+                       <div class="em-bt-hp-fill" style="width:${st.hp}%;"></div>
+                       <div class="em-bt-hp-ticks"></div>
+                     </div>`
+              }
               <div class="em-bt-avatar">
                 <img src="${esc(f.champIcon)}" alt="${esc(f.champName)}" />
                 ${!st.alive ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ff4d5a;font-size:20px;font-weight:900;text-shadow:0 0 6px #000;">✕</div>` : ''}
@@ -1734,12 +1753,13 @@ export class EsportsMatchApp {
           })
           .join('');
 
+        const unsentCount = Math.max(0, sim.events.length - (sim.sentEventUpTo || 0));
         return `
-          <img class="em-bt-map-zoom" src="${esc(mapUrl)}" style="transform-origin:${fx}% ${fy}%;transform:scale(1.85);" alt="召唤师峡谷实战特写" />
+          <img class="em-bt-map-zoom ${isMacro ? 'macro-full' : ''}" src="${esc(mapUrl)}" style="${isMacro ? 'transform:none;' : `transform-origin:${fx}% ${fy}%;transform:scale(1.85);`}" alt="召唤师峡谷实战画面" />
           <div class="em-bt-vignette"></div>
           <div class="em-bt-hud-top">
             <div style="display:flex;flex-direction:column;gap:5px;">
-              <span class="em-bt-pill">⚔️ 实战特写 · ${esc(sk.areaLabel)}（第 ${this.skirmishFrameIdx + 1}/${sk.frames.length} 拍）</span>
+              <span class="em-bt-pill">${isMacro ? '🗺️ 全景运营沙盘' : '⚔️ 实战特写'} · ${esc(sk.areaLabel)}（第 ${this.skirmishFrameIdx + 1}/${sk.frames.length} 拍）</span>
               <div class="em-bt-step-bar">
                 ${sk.frames.map((_, idx) => `<div class="em-bt-step-dot ${idx === this.skirmishFrameIdx ? 'active' : idx < this.skirmishFrameIdx ? 'done' : ''}"></div>`).join('')}
               </div>
@@ -1747,7 +1767,7 @@ export class EsportsMatchApp {
             ${
               isFinalFrame
                 ? `<span class="em-bt-pill" style="border-color:${sk.winnerSide === 'BLUE' ? '#0ac8f9' : '#e84057'};color:#fff5dc;">${esc(sk.headline)} ｜ 我方经济 ${sk.userGoldDelta >= 0 ? '+' : ''}${(sk.userGoldDelta / 1000).toFixed(1)}k</span>`
-                : `<span class="em-bt-pill" style="color:#8ceaff;">交锋进行中…</span>`
+                : `<span class="em-bt-pill" style="color:#8ceaff;">${isMacro ? '运营转线推演中…' : '交锋进行中…'}</span>`
             }
           </div>
           ${cutinHtml}
@@ -1756,23 +1776,23 @@ export class EsportsMatchApp {
           ${
             (sk.dualTrack?.text || (sk.championMechanics && sk.championMechanics.length))
               ? `<div style="position:absolute;left:12px;right:12px;bottom:56px;z-index:12;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none;">
-                   ${sk.dualTrack?.text ? `<span style="padding:3px 9px;border-radius:4px;background:rgba(5,12,24,0.92);border:1px solid #0ac8f9;color:#bfefff;font-size:11px;font-weight:800;">${esc(sk.dualTrack.text)}</span>` : ''}
+                   ${!isMacro && sk.dualTrack?.text ? `<span style="padding:3px 9px;border-radius:4px;background:rgba(5,12,24,0.92);border:1px solid #0ac8f9;color:#bfefff;font-size:11px;font-weight:800;">${esc(sk.dualTrack.text)}</span>` : ''}
                    ${(sk.championMechanics || []).map((cm) => `<span style="padding:3px 9px;border-radius:4px;background:rgba(38,24,4,0.92);border:1px solid #ffd875;color:#ffd875;font-size:11px;font-weight:800;">✨ ${esc(cm.playerIgn)}(${esc(cm.champName)}) · ${esc(cm.title)}</span>`).join('')}
                  </div>`
               : ''
           }
           <div class="em-bt-footer">
-            <div class="em-bt-caption" style="padding:6px 12px;background:rgba(4,10,20,0.92);border-left:3px solid #dfc184;font-size:13px;color:#fff5dc;max-width:66%;font-weight:700;">
+            <div class="em-bt-caption" style="padding:6px 12px;background:rgba(4,10,20,0.92);border-left:3px solid #dfc184;font-size:13px;color:#fff5dc;max-width:58%;font-weight:700;">
               ${esc(frame.caption)}
             </div>
             <div style="display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap;">
               <button class="em-btn" data-act="replay-skirmish">🔄 重播</button>
               ${
-                !sim.finished && sim.events.length > 0
-                  ? `<button class="em-btn ${this.reportSendMode === 'STAGE' ? 'em-btn-gold' : 'em-btn-blue'}" data-act="send-stage-report">${(sim.sentStageIndices || []).includes(sim.events.length - 1) ? `✅ 已发第 ${sim.events.length} 阶段` : `📤 发送第 ${sim.events.length} 阶段战报给 AI`}</button>`
+                !sim.finished && unsentCount > 0
+                  ? `<button class="em-btn ${this.reportSendMode === 'STAGE' ? 'em-btn-gold' : 'em-btn-blue'}" data-act="send-stage-report">📤 发给 AI（${unsentCount} 波未发）</button>`
                   : ''
               }
-              <button class="em-btn ${this.reportSendMode === 'STAGE' && !sim.finished ? '' : 'em-btn-gold'}" data-act="back-to-map">${sim.finished ? '🏆 返回终局全景 →' : '🗺️ 返回全景买装/下一阶段 →'}</button>
+              <button class="em-btn ${this.pendingStageAfterSkirmish ? 'em-btn-gold' : ''}" data-act="back-to-map">${sim.finished ? '🏆 返回终局全景 →' : this.pendingStageAfterSkirmish ? '🏁 本阶段 3 波打完 · 结算 →' : '🗺️ 返回全景买装/下一波 →'}</button>
             </div>
           </div>
         `;
@@ -1799,10 +1819,10 @@ export class EsportsMatchApp {
               ${curNode ? `即将进入 <strong style="color:#fff5dc;">${curNode.minute} 分钟 · ${esc(curNode.title)}</strong>，核心争夺：<strong style="color:#7ce6ff;">${esc(curNode.objective)}</strong>。请在下方选择战术决策卡开战！` : `本局比赛已结束！点击下方按钮查看 MVP 并生成第 2 轮赛后导演战报。`}
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              ${sim.lastSkirmish ? `<button class="em-btn" data-act="show-skirmish">🎬 回看上波特写</button>` : ''}
+              ${sim.lastSkirmish ? `<button class="em-btn" data-act="show-skirmish">🎬 回看上波画面</button>` : ''}
               ${
-                sim.events.length > 0 && !sim.finished
-                  ? `<button class="em-btn ${this.reportSendMode === 'STAGE' ? 'em-btn-gold' : 'em-btn-blue'}" data-act="send-stage-report">${(sim.sentStageIndices || []).includes(sim.events.length - 1) ? `✅ 已发第 ${sim.events.length} 阶段（可重发）` : `📤 发送第 ${sim.events.length} 阶段战报给 AI`}</button>`
+                !sim.finished && (sim.events.length - (sim.sentEventUpTo || 0)) > 0
+                  ? `<button class="em-btn ${this.reportSendMode === 'STAGE' ? 'em-btn-gold' : 'em-btn-blue'}" data-act="send-stage-report">📤 发送未发战报给 AI（${sim.events.length - (sim.sentEventUpTo || 0)} 波）</button>`
                   : ''
               }
             </div>
@@ -1950,7 +1970,7 @@ export class EsportsMatchApp {
                        const hintHtml = prev.tags.length
                          ? `<div style="font-size:10.5px;color:${prev.bonus >= 0 ? '#ffd875' : '#ff8c9b'};margin-top:4px;">⚡ ${esc(prev.tags.slice(0, 2).join(' · '))}</div>`
                          : '';
-                       return `<button class="em-tactic-card" data-act="sim-choice" data-choice="${esc(ch.id)}">
+                       return `<button class="em-tactic-card" data-act="sim-choice" data-choice="${esc(ch.id)}" ${this.pendingStageAfterSkirmish ? 'disabled style="opacity:0.45;cursor:not-allowed;" title="本阶段 3 波已打完，请先完成阶段结算弹窗"' : ''}>
                          <div>
                            <div style="font-size:13px;font-weight:900;color:#fff5dc;">${esc(ch.label)}</div>
                            <div style="font-size:11px;color:#9ba7b8;margin-top:2px;line-height:1.35;">${esc(ch.desc)}</div>
@@ -2207,8 +2227,8 @@ export class EsportsMatchApp {
             ${esc(duel.summary || '')}
             ${cp.areaLabel ? `<div style="font-size:12.5px;color:#fff5dc;margin-top:4px;">🎬 即将切入实战特写：【${esc(cp.areaLabel)}】</div>` : ''}
           </div>
-          <div style="text-align:center;margin-top:10px;">
-            <button class="em-btn em-btn-gold" style="padding:6px 18px;" data-act="dismiss-clash-popup">⏭ 直接进入实战特写 →</button>
+          <div style="text-align:center;margin-top:12px;">
+            <button class="em-btn em-btn-gold" style="padding:8px 24px;font-size:13.5px;font-weight:900;" data-act="dismiss-clash-popup">⚔️ 确认结果 · 进入实战画面 →</button>
           </div>
         </div>
       </div>
@@ -2740,18 +2760,10 @@ export class EsportsMatchApp {
               ? { stageName: res.completedStageName }
               : null;
             this.render();
-            clearTimeout(this._clashPopupTimer);
-            this._clashPopupTimer = setTimeout(() => {
-              if (this.activeClashPopup) {
-                this.activeClashPopup = null;
-                this.playSkirmishTimeline();
-              }
-            }, 1750);
           }
           return;
         }
         if (act === 'dismiss-clash-popup') {
-          clearTimeout(this._clashPopupTimer);
           this.activeClashPopup = null;
           this.playSkirmishTimeline();
           return;

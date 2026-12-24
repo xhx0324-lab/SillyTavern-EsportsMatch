@@ -1099,7 +1099,18 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const stageGroup = node.stageGroup ?? Math.min(3, Math.floor(sim.nodeIndex / 3));
   const userWonNode = fightWinnerSide === sim.userSide;
 
-  // 先确定本波交锋的真实参战人数（1v1 / 3v1 / 2v4 / 4v2 / 5v5），确保击杀数绝不会超过在场敌方人数！
+  // 判定是否为「非直接团战 / 跨图资源互换 / 双方和平发育」场景（绝不强行爆发假团战死人！）
+  const pairSet = new Set([choice.id, enemyChoice.id]);
+  const isCrossTrade =
+    (pairSet.has('CONTEST_HERALD') && pairSet.has('CROSS_MAP_TRADE')) ||
+    (choice.id === 'CROSS_MAP_TRADE' && enemyChoice.id === 'CROSS_MAP_TRADE') ||
+    (pairSet.has('FORCE_BARON') && pairSet.has('DEFEND_SCALE'));
+  const isPeacefulFarm =
+    (choice.id === 'SAFE_FARM' && enemyChoice.id === 'SAFE_FARM') ||
+    (choice.id === 'DEFEND_SCALE' && enemyChoice.id === 'DEFEND_SCALE');
+  const isMacroExchange = isCrossTrade || isPeacefulFarm;
+
+  // 先确定本波交锋的真实参战人数（1v1 / 3v1 / 2v4 / 4v2 / 5v5 / 全景运营），确保击杀数绝不会超过在场敌方人数！
   let blueCount = 2;
   let redCount = 2;
   let battleScaleLabel = '2v2 河道碰撞';
@@ -1109,7 +1120,11 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     battleScaleLabel = label;
   };
 
-  if (choice.id === 'PICK_OFF') {
+  if (isMacroExchange) {
+    blueCount = 5;
+    redCount = 5;
+    battleScaleLabel = isPeacefulFarm ? '全景沙盘 · 双方稳健发育避战' : '全景沙盘 · 跨图资源无伤互换';
+  } else if (choice.id === 'PICK_OFF') {
     if (userWonNode) setUserVsEnemyCounts(3, 1, '3v1 完美抓单包夹');
     else setUserVsEnemyCounts(2, 4, '2v4 抓单惨遭敌方反包');
   } else if (enemyChoice.id === 'PICK_OFF' && !userWonNode) {
@@ -1164,12 +1179,12 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     });
   }
 
-  // 严格以在场敌方人数为击杀上限！3v1 最多杀 1 人，1v1 最多杀 1 人，4v2 最多杀 2 人，5v5 最多杀 5 人！
-  const maxWinKills = fightWinnerSide === 'BLUE' ? redCount : blueCount;
-  const maxLoseKills = fightLoserSide === 'BLUE' ? redCount : blueCount;
+  // 严格以在场敌方人数为击杀上限；跨图资源互换/和平发育波次零假团战（0 击杀）！
+  const maxWinKills = isMacroExchange ? 0 : (fightWinnerSide === 'BLUE' ? redCount : blueCount);
+  const maxLoseKills = isMacroExchange ? 0 : (fightLoserSide === 'BLUE' ? redCount : blueCount);
   const combatShift = COMBAT_CHOICES.has(choice.id) ? 1 : MACRO_CHOICES.has(choice.id) ? -1 : 0;
-  const rawWinKills = Math.max(1, (outcomeTier === 'CRUSH' ? (isInvincibleProtag && fightWinnerSide === sim.userSide ? 4 : 3) : outcomeTier === 'WIN' ? 2 : 1) + (combatShift > 0 ? 1 : 0));
-  const rawLoseKills = Math.max(0, (outcomeTier === 'CRUSH' ? 0 : outcomeTier === 'WIN' ? 1 : 1) + (combatShift < 0 ? -1 : 0));
+  const rawWinKills = isMacroExchange ? 0 : Math.max(1, (outcomeTier === 'CRUSH' ? (isInvincibleProtag && fightWinnerSide === sim.userSide ? 4 : 3) : outcomeTier === 'WIN' ? 2 : 1) + (combatShift > 0 ? 1 : 0));
+  const rawLoseKills = isMacroExchange ? 0 : Math.max(0, (outcomeTier === 'CRUSH' ? 0 : outcomeTier === 'WIN' ? 1 : 1) + (combatShift < 0 ? -1 : 0));
   const winnerKills = Math.min(maxWinKills, rawWinKills);
   const loserKills = maxWinKills <= 1 ? 0 : Math.min(maxLoseKills, rawLoseKills);
 
@@ -1250,14 +1265,16 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     if (pl.streak >= 7) godlikeHit = true;
   }
 
-  let calloutType = winnerKills >= 2 ? 'DOUBLE_KILL' : 'SOLO_KILL';
-  if (isFirstBloodRound) calloutType = 'FIRST_BLOOD';
-  else if (maxMulti >= 5 && maxWinKills >= 5) calloutType = 'PENTA_KILL';
-  else if (maxMulti === 4 && maxWinKills >= 4) calloutType = 'QUADRA_KILL';
-  else if (maxMulti === 3 && maxWinKills >= 3) calloutType = 'TRIPLE_KILL';
-  else if (godlikeHit) calloutType = 'GODLIKE';
-  else if (outcomeTier === 'CRUSH' && maxWinKills >= 4) calloutType = 'ACE';
-  else if (winnerKills === 1 && choice.id === 'PICK_OFF') calloutType = 'PICK_OFF';
+  let calloutType = isMacroExchange ? (isPeacefulFarm ? 'PEACEFUL_FARM' : 'MACRO_TRADE') : (winnerKills >= 2 ? 'DOUBLE_KILL' : 'SOLO_KILL');
+  if (!isMacroExchange) {
+    if (isFirstBloodRound) calloutType = 'FIRST_BLOOD';
+    else if (maxMulti >= 5 && maxWinKills >= 5) calloutType = 'PENTA_KILL';
+    else if (maxMulti === 4 && maxWinKills >= 4) calloutType = 'QUADRA_KILL';
+    else if (maxMulti === 3 && maxWinKills >= 3) calloutType = 'TRIPLE_KILL';
+    else if (godlikeHit) calloutType = 'GODLIKE';
+    else if (outcomeTier === 'CRUSH' && maxWinKills >= 4) calloutType = 'ACE';
+    else if (winnerKills === 1 && choice.id === 'PICK_OFF') calloutType = 'PICK_OFF';
+  }
 
   // 严格按「玩家位置 + 决策类型 + 阶段目标」锁定召唤师峡谷真实地形画面！
   let focusSpot = OBJECTIVE_SPOTS.MID_CLASH;
@@ -1310,7 +1327,48 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     });
   };
 
-  if (node.id === 'EARLY_2') {
+  if (isMacroExchange) {
+    // 跨图资源互换 / 和平发育：双方各自按自己的决策无伤收获资源，绝不凭空打团！
+    if (isPeacefulFarm) {
+      addTeamGold(sim.teams.BLUE, 140);
+      addTeamGold(sim.teams.RED, 140);
+      objLogs.push(`${sim.teams.BLUE.tag} 与 ${sim.teams.RED.tag} 均选择稳健避战发育，双方零阵亡和平补刀运营`);
+    } else if (pairSet.has('CONTEST_HERALD') && pairSet.has('CROSS_MAP_TRADE')) {
+      const heraldSide = choice.id === 'CONTEST_HERALD' ? sim.userSide : enemySide;
+      const tradeSide = heraldSide === 'BLUE' ? 'RED' : 'BLUE';
+      const hTeam = sim.teams[heraldSide];
+      const tTeam = sim.teams[tradeSide];
+      if (sim.mechanics.hasHerald) {
+        hTeam.heralds += 1;
+        addTeamGold(hTeam, 180);
+        objLogs.push(`${hTeam.tag} 全员集结上河道无伤控下峡谷先锋`);
+      } else {
+        hTeam.towers = Math.min(11, hTeam.towers + 1);
+        addTeamGold(hTeam, 180);
+        objLogs.push(`${hTeam.tag} 抱团推掉上/中路外塔`);
+      }
+      tTeam.dragons += 1;
+      tTeam.towers = Math.min(11, tTeam.towers + 1);
+      addTeamGold(tTeam, 220);
+      objLogs.push(`${tTeam.tag} 果断跨图避战，无伤换掉小龙与另一侧边路外塔！`);
+    } else if (pairSet.has('FORCE_BARON') && pairSet.has('DEFEND_SCALE')) {
+      const baronSide = choice.id === 'FORCE_BARON' ? sim.userSide : enemySide;
+      const defSide = baronSide === 'BLUE' ? 'RED' : 'BLUE';
+      const bTeam = sim.teams[baronSide];
+      const dTeam = sim.teams[defSide];
+      bTeam.barons += 1;
+      addTeamGold(bTeam, 300);
+      addTeamGold(dTeam, 180);
+      objLogs.push(`${bTeam.tag} 趁敌方守线无伤 Rush 拿下纳什男爵`);
+      objLogs.push(`${dTeam.tag} 稳守高地兵线未丢人头，继续拖后期核心装`);
+    } else {
+      sim.teams.BLUE.towers = Math.min(11, sim.teams.BLUE.towers + 1);
+      sim.teams.RED.towers = Math.min(11, sim.teams.RED.towers + 1);
+      addTeamGold(sim.teams.BLUE, 180);
+      addTeamGold(sim.teams.RED, 180);
+      objLogs.push(`双方各自带线跨图互换 1 座边路外塔，零人头完成资源交换`);
+    }
+  } else if (node.id === 'EARLY_2') {
     if (sim.mechanics.hasGrubs) {
       const g = outcomeTier === 'EVEN' ? 2 : 3;
       objTeam.grubs += g;
@@ -1420,16 +1478,19 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     : '';
   const itemSummary = itemEventLogs.length ? `【装备与视野事件】${itemEventLogs.join('；')}。` : '';
 
-  const summaryText =
-    `[${sim.minute}分钟 · ${node.title}] 我方执行「${choice.label}」，敌方应对「${enemyChoice.label}」。` +
-    `${wTeam.tag}打出 ${winnerKills} 换 ${loserKills}（${outcomeTier === 'CRUSH' ? '大获全胜' : outcomeTier === 'WIN' ? '占得上风' : '势均力敌'}）。` +
-    `${dualTrackText}。${objLogs.join('；')}。${mechSummary}${itemSummary}` +
-    `当前经济差：${goldDiff >= 0 ? sim.teams.BLUE.tag : sim.teams.RED.tag} 领先 ${(Math.abs(goldDiff) / 1000).toFixed(1)}k。`;
+  const summaryText = isMacroExchange
+    ? `[${sim.minute}分钟 · ${node.title}] 我方执行「${choice.label}」，敌方应对「${enemyChoice.label}」。双方避开正面团战（0 换 0），${objLogs.join('；')}。${mechSummary}${itemSummary}当前经济差：${goldDiff >= 0 ? sim.teams.BLUE.tag : sim.teams.RED.tag} 领先 ${(Math.abs(goldDiff) / 1000).toFixed(1)}k。`
+    : `[${sim.minute}分钟 · ${node.title}] 我方执行「${choice.label}」，敌方应对「${enemyChoice.label}」。` +
+      `${wTeam.tag}打出 ${winnerKills} 换 ${loserKills}（${outcomeTier === 'CRUSH' ? '大获全胜' : outcomeTier === 'WIN' ? '占得上风' : '势均力敌'}）。` +
+      `${dualTrackText}。${objLogs.join('；')}。${mechSummary}${itemSummary}` +
+      `当前经济差：${goldDiff >= 0 ? sim.teams.BLUE.tag : sim.teams.RED.tag} 领先 ${(Math.abs(goldDiff) / 1000).toFixed(1)}k。`;
 
   const bannerTitles = {
     FIRST_BLOOD: 'FIRST BLOOD · 第一滴血！',
     SOLO_KILL: 'SOLO KILL · 精准击杀！',
     PICK_OFF: 'PICK OFF · 完美抓单秒杀！',
+    MACRO_TRADE: 'MACRO EXCHANGE · 跨图资源互换（零阵亡）！',
+    PEACEFUL_FARM: 'PEACEFUL FARM · 稳健发育运营！',
     DOUBLE_KILL: 'DOUBLE KILL · 双杀！',
     TRIPLE_KILL: 'TRIPLE KILL · 三杀！',
     QUADRA_KILL: 'QUADRA KILL · 四杀！',
@@ -1593,19 +1654,71 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   });
   const f4 = snap(ov4);
 
-  const frames = [
-    { step: 0, delay: 0, beat: null, caption: `【${battleScaleLabel}】双方在${focusSpot.label}遭遇，全员满血蓄势待发！`, states: f0 },
-    { step: 1, delay: 750, beat: 'SKILL_HIT', caption: `${w0.fullName} 率先冲锋，施放 [${w0OpenSkill.key}] ${w0OpenSkill.name} 命中 ${l0.fullName}（-${d1}）！`, states: f1 },
-    { step: 2, delay: 1700, beat: 'FLASH', caption: `${l0.fullName} 极限闪现拉开身位！${lCounter.fullName} 反手施放 [${lCounterSkill.key}] ${lCounterSkill.name} 回敬一击（-${d2}）！`, states: f2 },
-    { step: 3, delay: 2650, beat: 'AUTO_CHASE', caption: `${l0.fullName} 残血后撤逃跑，${wChase.fullName} 贴脸追击接 [${wChaseSkill.key}] ${wChaseSkill.name} 与平A持续压血（-${d3}）！`, states: f3 },
-    { step: 4, delay: 3600, beat: 'ULT_KILL', caption: `${w0.fullName} 施放终极技能 [${w0Ult.key}] ${w0Ult.name} 完成终结击杀（-${d4}）！${objLogs[0] || ''}`, states: f4 },
-  ];
+  let frames;
+  if (isMacroExchange) {
+    // 全景沙盘推演剧本：10 人缩小头像在完整召唤师峡谷分路落位与跨图资源互换（绝不强行打假团战！）
+    const macroSnap = (posFn) =>
+      Object.fromEntries(
+        allFighters.map((f, idx) => {
+          const pos = posFn(f, idx);
+          return [
+            f.id,
+            { x: pos.x, y: pos.y, hp: 100, alive: true, hit: false, lunge: false, flashGhost: null, dmg: 0, cast: null },
+          ];
+        })
+      );
+
+    const m0 = macroSnap((f) => LANE_SPOTS[f.side][f.role]);
+    const getSideTarget = (side) => {
+      const sideChoiceId = side === sim.userSide ? choice.id : enemyChoice.id;
+      if (sideChoiceId === 'CONTEST_HERALD' || sideChoiceId === 'FORCE_BARON') return { x: 37, y: 32 }; // 上河道先锋/大龙坑
+      if (sideChoiceId === 'CROSS_MAP_TRADE') return { x: 74, y: 74 }; // 下路边塔与小龙区
+      if (sideChoiceId === 'DEFEND_SCALE') return side === 'BLUE' ? { x: 24, y: 74 } : { x: 75, y: 26 }; // 高地守线
+      return null; // SAFE_FARM 留在各自对线位置
+    };
+    const m1 = macroSnap((f, idx) => {
+      const tgt = getSideTarget(f.side);
+      if (!tgt) return LANE_SPOTS[f.side][f.role];
+      const angle = (idx % 5) * 1.25;
+      return {
+        x: Math.min(90, Math.max(10, Math.round(tgt.x + Math.cos(angle) * 5))),
+        y: Math.min(90, Math.max(10, Math.round(tgt.y + Math.sin(angle) * 5))),
+      };
+    });
+    const m2 = macroSnap((f, idx) => {
+      const tgt = getSideTarget(f.side);
+      if (!tgt) {
+        const base = LANE_SPOTS[f.side][f.role];
+        return { x: base.x + (f.side === 'BLUE' ? 2 : -2), y: base.y + (f.side === 'BLUE' ? -2 : 2) };
+      }
+      const angle = (idx % 5) * 1.25 + 0.5;
+      return {
+        x: Math.min(90, Math.max(10, Math.round(tgt.x + Math.cos(angle) * 3.5))),
+        y: Math.min(90, Math.max(10, Math.round(tgt.y + Math.sin(angle) * 3.5))),
+      };
+    });
+
+    frames = [
+      { step: 0, delay: 0, beat: null, caption: `【${battleScaleLabel}】双方明确战术意图，各自开始转线落位，未爆发正面团战。`, states: m0 },
+      { step: 1, delay: 950, beat: null, caption: `${objLogs[0] || '我方按计划集结目标区域推进资源'}！`, states: m1 },
+      { step: 2, delay: 1950, beat: null, caption: `${objLogs.join('；')}（全程 0 阵亡，纯运营博弈！）`, states: m2 },
+    ];
+  } else {
+    frames = [
+      { step: 0, delay: 0, beat: null, caption: `【${battleScaleLabel}】双方在${focusSpot.label}遭遇，全员满血蓄势待发！`, states: f0 },
+      { step: 1, delay: 750, beat: 'SKILL_HIT', caption: `${w0.fullName} 率先冲锋，施放 [${w0OpenSkill.key}] ${w0OpenSkill.name} 命中 ${l0.fullName}（-${d1}）！`, states: f1 },
+      { step: 2, delay: 1700, beat: 'FLASH', caption: `${l0.fullName} 极限闪现拉开身位！${lCounter.fullName} 反手施放 [${lCounterSkill.key}] ${lCounterSkill.name} 回敬一击（-${d2}）！`, states: f2 },
+      { step: 3, delay: 2650, beat: 'AUTO_CHASE', caption: `${l0.fullName} 残血后撤逃跑，${wChase.fullName} 贴脸追击接 [${wChaseSkill.key}] ${wChaseSkill.name} 与平A持续压血（-${d3}）！`, states: f3 },
+      { step: 4, delay: 3600, beat: 'ULT_KILL', caption: `${w0.fullName} 施放终极技能 [${w0Ult.key}] ${w0Ult.name} 完成终结击杀（-${d4}）！${objLogs[0] || ''}`, states: f4 },
+    ];
+  }
 
   sim.lastSkirmish = {
     id: `${sim.nodeIndex}-${Date.now()}`,
     minute: sim.minute,
     title: node.title,
-    areaLabel: `${focusSpot.label} · ${battleScaleLabel}`,
+    isMacroExchange,
+    areaLabel: isMacroExchange ? `全景召唤师峡谷 · ${battleScaleLabel}` : `${focusSpot.label} · ${battleScaleLabel}`,
     focusX: focusSpot.x,
     focusY: focusSpot.y,
     calloutType,
