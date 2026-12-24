@@ -202,72 +202,248 @@ const NICHE_OFFMETA_IDS = new Set([
   'Quinn', 'Illaoi', 'Garen', 'Darius', 'Mordekaiser', 'DrMundo', 'Twitch', 'Vayne',
 ]);
 
+// 常见 AP 伤害英雄集合（用于防止 AI 选出全 AD 菜刀队或全 AP 铁桶阵）
+const AP_CHAMP_IDS = new Set([
+  'Ahri', 'Akali', 'Anivia', 'Annie', 'AurelionSol', 'Aurora', 'Azir', 'Brand', 'Cassiopeia',
+  'Diana', 'Ekko', 'Elise', 'Evelynn', 'Fiddlesticks', 'Fizz', 'Galio', 'Gragas', 'Gwen',
+  'Heimerdinger', 'Hwei', 'Karma', 'Karthus', 'Kassadin', 'Katarina', 'Kennen', 'Leblanc',
+  'Lillia', 'Lissandra', 'Lux', 'Malzahar', 'Maokai', 'Mordekaiser', 'Morgana', 'Neeko',
+  'Nidalee', 'Orianna', 'Rumble', 'Ryze', 'Seraphine', 'Shyvana', 'Singed', 'Swain', 'Sylas',
+  'Syndra', 'Taliyah', 'Teemo', 'TwistedFate', 'Veigar', 'Velkoz', 'Vex', 'Viktor', 'Vladimir',
+  'Xerath', 'Ziggs', 'Zoe', 'Zyra', 'Sejuani', 'Amumu', 'Zac', 'Nunu', 'Kaisa', 'Corki',
+]);
+
+// 经典职业赛场强羁绊组合表（相互拉高 BP 权重）
+const PRO_COMBO_PAIRS = {
+  Xayah: ['Rakan'],
+  Rakan: ['Xayah', 'Kaisa', 'Orianna'],
+  Lucian: ['Nami', 'Milio', 'Braum'],
+  Nami: ['Lucian'],
+  Milio: ['Lucian', 'Jinx', 'KogMaw'],
+  Zeri: ['Lulu', 'Yuumi', 'Rakan'],
+  Lulu: ['Zeri', 'KogMaw', 'Jinx', 'Aphelios'],
+  Yuumi: ['Zeri', 'Sivir'],
+  Kalista: ['Renata', 'Nautilus', 'Thresh', 'Alistar', 'Rell'],
+  Renata: ['Kalista', 'Varus', 'Draven'],
+  Yasuo: ['Gragas', 'Diana', 'MonkeyKing', 'Malphite', 'Alistar', 'Nautilus'],
+  Orianna: ['JarvanIV', 'Nocturne', 'Vi', 'Rell', 'Wukong', 'MonkeyKing'],
+  JarvanIV: ['Orianna', 'Galio', 'Rumble', 'MissFortune'],
+  Kaisa: ['Nautilus', 'Rell', 'Rakan', 'Alistar', 'Leona'],
+  Caitlyn: ['Lux', 'Karma', 'Morgana'],
+  Aphelios: ['Thresh', 'Lulu', 'TahmKench', 'Milio'],
+  Jinx: ['Thresh', 'Lulu', 'TahmKench', 'Braum'],
+  KogMaw: ['Lulu', 'Milio', 'Braum'],
+  Draven: ['Nautilus', 'Renata', 'Thresh', 'Blitzcrank'],
+  Sivir: ['Yuumi', 'Karma', 'Lulu'],
+};
+
+function getSidePlayerSignatures(bp, side, onlyRoles = null) {
+  const sigMap = new Map(); // champNameOrId -> maxProf
+  for (const slot of (bp.picks?.[side] || [])) {
+    if (onlyRoles && !onlyRoles.includes(slot.role)) continue;
+    for (const sg of (slot.player?.signatures || [])) {
+      const idKey = typeof sg === 'string' ? sg : (sg.id || sg.name);
+      const nameKey = typeof sg === 'string' ? sg : (sg.name || sg.id);
+      const prof = typeof sg === 'object' ? (Number(sg.prof) || 90) : 90;
+      if (idKey) sigMap.set(idKey, Math.max(sigMap.get(idKey) || 0, prof));
+      if (nameKey) sigMap.set(nameKey, Math.max(sigMap.get(nameKey) || 0, prof));
+    }
+  }
+  return sigMap;
+}
+
 /**
- * 智能 AI 教练推荐下一步 Ban 或 Pick
+ * 按战队与赛季解析主教练及其 4 维属性（供 BP 画面与 6 维 AI BP 脑联动）
  */
-export function pickAiBpMove(bp, champions, { protagonistSignatures = [], opChampIds = [], rng = Math.random } = {}) {
+export function resolveTeamCoach(esportsDb, teamTag = '', seasonId = 'S15') {
+  const tag = String(teamTag || '').toUpperCase();
+  const sNum = Number(String(seasonId || 'S15').replace(/\D/g, '')) || 15;
+  const yr = 2010 + sNum;
+  const people = esportsDb?.people || {};
+
+  // 常见豪门代表教练直连（按时代匹配）
+  const FAMOUS_TEAM_COACH = {
+    T1: yr >= 2024 ? 'kkoma' : (yr >= 2022 ? 'bengi' : (yr >= 2020 ? 'kim' : 'kkoma')),
+    SKT: 'kkoma',
+    GEN: yr >= 2024 ? 'kim' : (yr >= 2022 ? 'score' : 'hirai'),
+    HLE: yr >= 2023 ? 'dandy' : 'nofe',
+    KT: yr >= 2025 ? 'score' : 'hirai',
+    DK: yr >= 2021 ? 'daeny' : 'kim',
+    NS: yr >= 2026 ? 'dandy' : 'hirai',
+    BLG: yr >= 2023 ? 'tabe' : 'chashao',
+    JDG: yr >= 2025 ? 'clearlove' : 'homme',
+    TES: yr >= 2025 ? 'homme' : '白色月牙',
+    EDG: yr >= 2024 ? 'clearlove' : (yr >= 2021 ? 'maokai' : '阿布'),
+    WBG: yr >= 2023 ? 'daeny' : 'easyhoon',
+    AL: 'tabe',
+    LNG: yr >= 2025 ? 'lvmao' : 'maokai',
+    IG: yr >= 2025 ? 'daeny' : (yr >= 2018 ? 'kim' : 'chris'),
+    RNG: yr >= 2021 ? 'tabe' : (yr >= 2017 ? 'firefox' : 'heart'),
+    FPX: 'warhorse',
+    WE: yr >= 2018 && yr <= 2019 ? 'weixiao' : 'homme',
+  };
+
+  const presetKey = FAMOUS_TEAM_COACH[tag];
+  if (presetKey && people[presetKey]) {
+    const c = people[presetKey];
+    const st = c.coachStats || { draft: 86, macro: 86, adapt: 85, morale: 85, style: '职业赛训教练' };
+    return { id: c.id, name: c.name || c.id, stats: st, coachStats: st };
+  }
+  // 兜底：按队名哈希从库中教练池稳定挑一位
+  const coachPool = Object.values(people).filter((p) => p?.coachStats);
+  if (coachPool.length) {
+    let h = 0;
+    for (let i = 0; i < tag.length; i++) h = (h * 33 + tag.charCodeAt(i) + sNum) >>> 0;
+    const picked = coachPool[h % coachPool.length];
+    return { id: picked.id, name: picked.name || picked.id, stats: picked.coachStats, coachStats: picked.coachStats };
+  }
+  const fallbackSt = { draft: 82, macro: 82, adapt: 80, morale: 82, style: '均衡体系教练' };
+  return { id: `${tag || 'Team'}主教练`, name: '主教练', stats: fallbackSt, coachStats: fallbackSt };
+}
+
+/**
+ * 职业级 6 维加权评分 AI 教练推荐下一步 Ban 或 Pick
+ * - 维度1：场上全部 10 位职业选手的真实绝活池（Ban 针对敌方绝活，Pick 优先己方绝活）
+ * - 维度2：第二轮 Ban 精准锁位（只针对对手剩余未选的空缺位置）
+ * - 维度3：AP/AD 伤害结构均衡（杜绝 5 AD 菜刀队 / 4 AP 铁桶阵）
+ * - 维度4：经典职业强羁绊组合（霞洛、卢娜、泽丽露露、卡莉斯塔烈娜塔等）
+ * - 维度5：前排与开团硬底线
+ * - 维度6：红蓝方出招顺序（1-3手抢摇摆/野核/下路，B4/B5/R5留上中 Counter 位）+ 教练 Draft 属性联动
+ */
+export function pickAiBpMove(
+  bp,
+  champions,
+  {
+    protagonistSignatures = [],
+    opChampIds = [],
+    coachDraftRating = 86,
+    rng = Math.random,
+  } = {}
+) {
   const step = getCurrentBpStep(bp);
   if (!step) return null;
   const used = getUnavailableChampIds(bp);
   const maxSeason = bp.seasonNum || 16;
   const pool = champions.filter((c) => !used.has(c.id) && (Number(c.releaseSeason) || 1) <= maxSeason);
   if (!pool.length) return null;
+
   const opSet = new Set(opChampIds);
+  const mySide = step.side;
+  const enemySide = mySide === 'BLUE' ? 'RED' : 'BLUE';
+  const myEmptyRoles = bp.picks[mySide].filter((s) => !s.champId).map((s) => s.role);
+  const enemyEmptyRoles = bp.picks[enemySide].filter((s) => !s.champId).map((s) => s.role);
+  const myPickedIds = bp.picks[mySide].filter((s) => s.champId).map((s) => s.champId);
+  const enemyPickedIds = bp.picks[enemySide].filter((s) => s.champId).map((s) => s.champId);
+  const isPhase2 = step.slot >= 3;
+  const draftSkill = Number(coachDraftRating) || 86;
+
+  // 教练水平决定决策精准度：名帅(>=90)只从 Top2 选；普通(78-89) Top3；头铁教练(<78) Top6（偶有放OP/阴间BP）
+  const pickFromScored = (scored) => {
+    scored.sort((a, b) => b.score - a.score);
+    const topK = draftSkill >= 91 ? 2 : draftSkill >= 80 ? 3 : 6;
+    const slice = scored.slice(0, Math.min(topK, scored.length));
+    const idx = draftSkill >= 90 && rng() < 0.72 ? 0 : Math.floor(rng() * slice.length);
+    return slice[idx].champ.id;
+  };
 
   if (step.type === 'BAN') {
-    // 若是敌方 Ban，优先针对主角绝活英雄或当季版本 OP
-    if (step.side !== bp.userSide && protagonistSignatures.length) {
-      const targetSigs = pool.filter((c) =>
-        protagonistSignatures.includes(c.name) || protagonistSignatures.includes(c.id)
-      );
-      if (targetSigs.length && rng() < 0.55) {
-        return targetSigs[Math.floor(rng() * targetSigs.length)].id;
+    const enemySigs = getSidePlayerSignatures(bp, enemySide, isPhase2 ? enemyEmptyRoles : null);
+    const scored = pool.map((c) => {
+      let score = 10 + rng() * (draftSkill >= 90 ? 5 : 14);
+      const primaryRole = c.roles?.[0];
+      const matchesEnemyEmpty = (c.roles || []).some((r) => enemyEmptyRoles.includes(r));
+
+      // 维度2：二轮 Ban 严格锁定对手空缺位置！
+      if (isPhase2) {
+        if (matchesEnemyEmpty) score += 42;
+        else score -= 60;
+      }
+
+      // 维度1：针对敌方明星与主角绝活
+      const sigProf = enemySigs.get(c.id) || enemySigs.get(c.name) || 0;
+      if (sigProf > 0) score += 26 + (sigProf - 85) * 1.4;
+      if (mySide !== bp.userSide && (protagonistSignatures.includes(c.name) || protagonistSignatures.includes(c.id))) {
+        score += 30;
+      }
+
+      // 版本 OP 优先级
+      if (opSet.has(c.id)) score += draftSkill >= 82 ? 32 : 16;
+
+      // 维度4：拆散对面已亮出的强组合（比如对面已经一抢了霞，立刻 Ban 洛！）
+      for (const eid of enemyPickedIds) {
+        if ((PRO_COMBO_PAIRS[eid] || []).includes(c.id)) score += 36;
+      }
+
+      if (NICHE_OFFMETA_IDS.has(c.id) && !sigProf && !opSet.has(c.id)) score -= 40;
+      if (primaryRole === 'MID' || primaryRole === 'JUG' || primaryRole === 'ADC') score += 4;
+      return { champ: c, score };
+    });
+    return pickFromScored(scored);
+  }
+
+  // ===== PICK 阶段（6 维加权评分） =====
+  const mySigs = getSidePlayerSignatures(bp, mySide, myEmptyRoles);
+  const myPickedChamps = myPickedIds.map((id) => champions.find((c) => c.id === id)).filter(Boolean);
+  const myApCount = myPickedChamps.filter((c) => AP_CHAMP_IDS.has(c.id)).length;
+  const myAdCount = myPickedChamps.filter((c) => !AP_CHAMP_IDS.has(c.id) && c.roles?.[0] !== 'SUP').length;
+  const hasFrontline = myPickedChamps.some((c) => c.archetype === 'engage' || c.archetype === 'bruiser');
+  const myPickCount = myPickedIds.length;
+
+  // 严格优先从主分路命中空位的合法职业英雄中评分
+  const primaryPool = pool.filter((c) => myEmptyRoles.includes(c.roles?.[0]));
+  const candidatePool = primaryPool.length ? primaryPool : pool.filter((c) => (c.roles || []).some((r) => myEmptyRoles.includes(r)));
+  const activePool = candidatePool.length ? candidatePool : pool;
+
+  const scored = activePool.map((c) => {
+    let score = 20 + rng() * (draftSkill >= 90 ? 6 : 15);
+    const pRole = c.roles?.[0];
+    const isAp = AP_CHAMP_IDS.has(c.id);
+
+    // 偏门过滤（除非绝活或版本 OP）
+    const sigProf = mySigs.get(c.id) || mySigs.get(c.name) || 0;
+    const isProtSig = mySide === bp.userSide && (protagonistSignatures.includes(c.name) || protagonistSignatures.includes(c.id));
+    if (NICHE_OFFMETA_IDS.has(c.id) && !sigProf && !isProtSig && !opSet.has(c.id)) {
+      score -= 65;
+    }
+
+    // 维度1：全员绝活与主角招牌
+    if (sigProf > 0) score += 28 + (sigProf - 85) * 1.5;
+    if (isProtSig) score += 34;
+
+    // 版本 OP
+    if (opSet.has(c.id)) score += 30;
+
+    // 维度3：AP / AD 伤害结构硬平衡
+    if (myPickCount >= 2 && pRole !== 'SUP') {
+      if (myAdCount >= 2 && myApCount === 0) {
+        score += isAp ? 34 : -22;
+      } else if (myApCount >= 3 && isAp) {
+        score -= 28;
       }
     }
-    const opPool = pool.filter((c) => opSet.has(c.id));
-    if (opPool.length && rng() < 0.65) {
-      return opPool[Math.floor(rng() * opPool.length)].id;
+
+    // 维度4：经典职业组合强羁绊
+    for (const mid of myPickedIds) {
+      if ((PRO_COMBO_PAIRS[mid] || []).includes(c.id)) score += 38;
     }
-    const priority = pool.filter((c) => ['engage', 'hypercarry', 'assassin'].includes(c.archetype));
-    const candidates = priority.length ? priority : pool;
-    return candidates[Math.floor(rng() * Math.min(20, candidates.length))].id;
-  }
 
-  // PICK：先找当前队伍还缺哪些位置
-  const emptyRoles = bp.picks[step.side].filter((s) => !s.champId).map((s) => s.role);
-  // 优先只从“主分路（roles[0]）精确命中空位”的常规职业英雄里选，并过滤偏门娱乐英雄，避免选出死歌打野等离谱阵容
-  const primaryMatches = pool.filter((c) => emptyRoles.includes(c.roles[0]));
-  const proPrimary = primaryMatches.filter((c) => !NICHE_OFFMETA_IDS.has(c.id) || opSet.has(c.id));
-  const roleMatches = proPrimary.length
-    ? proPrimary
-    : primaryMatches.length
-      ? primaryMatches
-      : pool.filter((c) => c.roles.some((r) => emptyRoles.includes(r)));
-  const candidates = roleMatches.length ? roleMatches : pool;
-
-  // 若是我方选人且包含主角绝活/招牌英雄，优先抢主角拿手英雄（更贴合实战）
-  if (step.side === bp.userSide && protagonistSignatures.length) {
-    const sigMatches = candidates.filter((c) => protagonistSignatures.includes(c.name) || protagonistSignatures.includes(c.id));
-    if (sigMatches.length && rng() < 0.65) {
-      return sigMatches[Math.floor(rng() * sigMatches.length)].id;
+    // 维度5：前排与开团硬底线
+    if (myPickCount >= 2 && !hasFrontline) {
+      if (c.archetype === 'engage' || c.archetype === 'bruiser') score += 32;
+      else if (myPickCount >= 3 && (pRole === 'TOP' || pRole === 'SUP' || pRole === 'JUG')) score -= 18;
     }
-  }
 
-  // 高优先级抢当季版本 OP 英雄（提高职业赛场阵容合理性）
-  const opRoleMatches = candidates.filter((c) => opSet.has(c.id));
-  if (opRoleMatches.length && rng() < 0.78) {
-    return opRoleMatches[Math.floor(rng() * opRoleMatches.length)].id;
-  }
-
-  // 若队伍缺开团/前排，后几手强力倾向补开团或战士前排
-  const pickedArchs = bp.picks[step.side]
-    .filter((s) => s.champId)
-    .map((s) => champions.find((c) => c.id === s.champId)?.archetype);
-  if (!pickedArchs.includes('engage') && !pickedArchs.includes('bruiser')) {
-    const front = candidates.filter((c) => c.archetype === 'engage' || c.archetype === 'bruiser');
-    if (front.length && rng() < 0.72) {
-      return front[Math.floor(rng() * front.length)].id;
+    // 维度6：红蓝方出招顺序（1-3手抢摇摆/野核/下路/中路，把上/中 Counter 留到后两手）
+    if (!isPhase2) {
+      if (pRole === 'JUG' || pRole === 'ADC' || pRole === 'MID') score += 10;
+      if ((c.roles || []).length >= 2) score += 8; // 摇摆位加分
+      if (pRole === 'TOP' && myPickCount === 0) score -= 8; // 一楼尽量不盲亮上单被康特
+    } else {
+      if (pRole === 'TOP' || pRole === 'MID') score += 12; // 后两手康特位
     }
-  }
-  return candidates[Math.floor(rng() * candidates.length)].id;
+
+    return { champ: c, score };
+  });
+
+  return pickFromScored(scored);
 }

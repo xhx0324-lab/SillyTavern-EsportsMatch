@@ -5,9 +5,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveSeasonMechanics, buildRosterStats, ROLES } from '../engine/match_rules.js';
-import { createBpState, applyBpAction, undoBpAction, swapPickRoles, pickAiBpMove, canSelectChampion } from '../engine/bp_engine.js';
-import { createSimState, stepSimNode, getProficiencyFactor } from '../engine/sim_engine.js';
-import { compileBpDirective, compileMatchDirective, buildMvuSyncPatch } from '../engine/report_compiler.js';
+import { createBpState, applyBpAction, undoBpAction, swapPickRoles, pickAiBpMove, canSelectChampion, resolveTeamCoach } from '../engine/bp_engine.js';
+import { createSimState, stepSimNode, resolveSpecialChoice, protagonistBuyItem, protagonistSellItem, protagonistAutoBuy, buildMatchNodes, getProficiencyFactor } from '../engine/sim_engine.js';
+import { compileBpDirective, compileStageDirective, compileMatchDirective, buildMvuSyncPatch } from '../engine/report_compiler.js';
+import { CHAMPION_SIGNATURE_MECHANICS, rollChampionMechanicsForPhase } from '../engine/champion_mechanics.js';
+import { getSeasonShopItems, calcEffectiveItemCost, buyShopItem, sellShopItem, SHOP_ITEMS_BY_ID } from '../engine/shop_data.js';
 import { getDefaultLoadout } from '../engine/loadout_data.js';
 import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
 import { parseLiveRosterOverrides, parseHeroProficiencyMap, detectSideFromChatText } from '../ui/st_bridge.js';
@@ -733,4 +735,85 @@ test('V2.3 专项回归：旧版重做技能 + 正文红蓝方识别 + 战术博
   assert.ok(injCustom.matchedPeople.includes('苏婉'), 'Custom person must trigger on custom keyword');
   assert.equal(deleteCustomPerson(ov, k), true, 'Custom person must be cleanly deletable');
   assert.equal(ov.customPeople[k], undefined);
+});
+
+test('V2.4 全面回归：79教练4维+6维BP + 42英雄时代机制 + 全时代商店合成 + 五路决策 + 1557/50m/50滴血 + 分段战报', () => {
+  const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
+
+  // 1. 79 位教练（57 位原生教练 + 22 位后期转教练 T0 选手）全部具备 4 维评分，且 resolveTeamCoach 可精确匹配
+  const coachesWithStats = Object.values(db.people).filter((p) => p.coachStats);
+  assert.ok(coachesWithStats.length >= 79, `Expected >=79 coaches with coachStats, got ${coachesWithStats.length}`);
+  assert.ok(coachesWithStats.every((c) => c.coachStats.draft >= 65 && c.coachStats.macro >= 65), 'All coaches must have valid coachStats');
+  const kkoma = resolveTeamCoach(db, 'SKT', 'S6');
+  assert.ok(kkoma && kkoma.coachStats?.draft >= 85, 'SKT S6 coach should resolve with high draft rating');
+
+  // 2. 42+ 英雄时代限定机制校验（洛 S8 有 R闪W，S15 无 R闪W）
+  assert.ok(Object.keys(CHAMPION_SIGNATURE_MECHANICS).length >= 40, 'Must cover >=40 champions');
+  const rakanS8 = rollChampionMechanicsForPhase({
+    bluePlayers: [{ ign: 'Baolan', champId: 'Rakan', champName: '洛', ovr: 95, isProtagonist: true }],
+    redPlayers: [], seasonNum: 8, phaseType: 'teamfight', rng: () => 0.01,
+  });
+  assert.ok(rakanS8.some((m) => m.mechanicName.includes('R闪W')), 'S8 Rakan must trigger R闪W');
+  const rakanS15 = rollChampionMechanicsForPhase({
+    bluePlayers: [{ ign: 'ON', champId: 'Rakan', champName: '洛', ovr: 95, isProtagonist: true }],
+    redPlayers: [], seasonNum: 15, phaseType: 'teamfight', rng: () => 0.01,
+  });
+  assert.ok(!rakanS15.some((m) => m.mechanicName.includes('R闪W')), 'S15 Rakan must NOT trigger legacy R闪W');
+
+  // 3. 1:1 全时代商店：S3 有冥火/400先知，S15 无冥火，且合成件自动抵扣金币
+  const s3Items = getSeasonShopItems(3);
+  const s15Items = getSeasonShopItems(15);
+  assert.ok(s3Items.some((it) => it.id === '3128') && s3Items.some((it) => it.id === '2047'), 'S3 shop must include DFG & Oracle');
+  assert.ok(!s15Items.some((it) => it.id === '3128'), 'S15 shop must NOT include DFG');
+  const buyComp = buyShopItem([], 3500, '1038'); // 暴风之剑 1300G
+  assert.equal(buyComp.ok, true);
+  const ieCost = calcEffectiveItemCost(SHOP_ITEMS_BY_ID['3031'], buyComp.inventoryIds); // 无尽之刃 3400G -> 抵扣 1300G = 2100G
+  assert.equal(ieCost.cost, 2100, 'IE synthesis must deduct owned BF Sword 1300G');
+  const buyIE = buyShopItem(buyComp.inventoryIds, buyComp.gold, '3031');
+  assert.equal(buyIE.ok, true);
+  assert.equal(buyIE.inventoryIds.length, 1, 'Consumed BF Sword should merge into IE slot');
+  const sellIE = sellShopItem(buyIE.inventoryIds, buyIE.gold, 0);
+  assert.equal(sellIE.ok, true);
+  assert.equal(sellIE.refund, Math.round(3400 * 0.7), 'Selling IE must refund 70%');
+
+  // 4. 五位置专属决策 + 时代防穿越
+  const s3TopNodes = buildMatchNodes(resolveSeasonMechanics('S3', '2013-08-15'), 'TOP');
+  const s15JugNodes = buildMatchNodes(resolveSeasonMechanics('S15', '2025-05-10'), 'JUG');
+  assert.notEqual(s3TopNodes[0].choices[0].label, s15JugNodes[0].choices[0].label, 'Different roles/eras must get distinct choices');
+  assert.ok(!JSON.stringify(s3TopNodes).includes('巢虫') && !JSON.stringify(s3TopNodes).includes('镀层'), 'S3 must never mention Grubs or Plates');
+
+  // 5. 分段战报（无字数限制 + 严格停笔门禁）+ 主角局内商店购买 + 1557 速通抉择
+  const mech15 = resolveSeasonMechanics('S15', '2025-05-10');
+  const mkP = (tag, role, ovr, isP) => ({
+    role, ign: `${tag}_${role}`, fullName: `${tag} ${role}`, ovr, condition: 95, proficiency: 95, isProtagonist: isP,
+    ability: { 进攻: ovr, 防守: ovr, 发育: ovr, 团战: ovr, 支援: ovr, 操作: ovr, 反应: ovr, 意识: ovr, 沟通: ovr, 适应: ovr },
+    champId: role === 'MID' ? 'Ahri' : role === 'JUG' ? 'LeeSin' : role === 'ADC' ? 'Kalista' : role === 'SUP' ? 'Thresh' : 'Aatrox',
+    champName: role === 'MID' ? '阿狸' : role === 'JUG' ? '李青' : role === 'ADC' ? '卡莉丝塔' : role === 'SUP' ? '锤石' : '亚托克斯',
+    champArchetype: 'balanced',
+  });
+  const sim = createSimState({
+    matchMeta: { tournament: 'LPL', round: '第 1 局', bo: 'BO3', blueTag: 'IG', redTag: 'SKT' },
+    mechanics: mech15, userSide: 'BLUE', userRole: 'MID',
+    bluePlayers: ROLES.map((r) => mkP('IG', r, 98, r === 'MID')),
+    redPlayers: ROLES.map((r) => mkP('SKT', r, 74, false)),
+    seed: 1557,
+  });
+  const s0 = stepSimNode(sim, sim.nodes[0].choices[0].id);
+  assert.equal(s0.ok, true);
+  assert.ok(s0.event.dualTrack && s0.event.dualTrack.code, 'Must compute dual-track objective vs fight result');
+  const buyWard = protagonistBuyItem(sim, '2055');
+  assert.equal(buyWard.ok, true, 'Protagonist must be able to buy Control Ward in-game');
+  const stageDir = compileStageDirective({ sim, stageIndex: 0, seasonInfo: seasons.S15, isScrim: false });
+  assert.ok(stageDir.includes('[前端分阶段战报 · 第 1 阶段 · 唯一事实源]'));
+  assert.ok(stageDir.includes('强制停笔门禁'));
+  assert.ok(!stageDir.includes('字以内') && !stageDir.includes('字左右'), 'Stage directive must NOT impose word-count limits');
+
+  // 触发 1557 速通抉择并执行一波平推
+  sim.pendingSpecialChoice = { type: 'SPEEDRUN_1557', leadSide: 'BLUE' };
+  const spRes = resolveSpecialChoice(sim, 'SPEEDRUN_PUSH');
+  assert.equal(spRes.ok, true);
+  assert.equal(sim.finished, true);
+  assert.equal(sim.specialEnding, 'SPEEDRUN_1557');
+  const finalDir = compileMatchDirective({ sim, bp: { picks: { BLUE: [], RED: [] }, bans: { BLUE: [], RED: [] } }, championsById, seasonInfo: seasons.S15 });
+  assert.ok(finalDir.includes('1557'), 'Final directive must include 1557 speedrun tag');
 });

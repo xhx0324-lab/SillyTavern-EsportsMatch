@@ -1,14 +1,25 @@
 /**
- * 局内半自动策略比赛模拟引擎 V4.0
+ * 局内半自动策略比赛模拟引擎 V5.0 (V2.4 大升级)
  * 升级点：
- * - 对照真实小地图截图逐座像素级校准 22 座防御塔、三路对线与大小龙坑精确坐标
- * - 新增「极限反应 · 子弹时间局部地形特写剧本 skirmishScene」：
- *   锁定交战区域中心 (focusX, focusY) 自动局部放大地图，记录闪现位移前后坐标、真实技能图标、
- *   指向单目标/多目标的技能弹道与伤害/控制效果！
+ * - S1–S16 全时代严格适配的 4 核心阶段（绝无远古赛季出现先锋/镀层/巢虫/厄塔汗等穿越文案）
+ * - 五位置专属决策博弈（TOP/JUG/MID/ADC/SUP 随时代动态生成对应位置战术选项）
+ * - 42 英雄时代限定专属机制（如 S7-S9 洛 R闪W、S8-S9 阿卡丽真隐身、S6-S13 飞机炸药包、卡莉斯塔拔矛惩）
+ * - 资源争夺 vs 团战胜负「双轨独立结算」（自然产生 拿龙且赢团 / 抢龙被团灭 / 丢龙反打团灭 / 双线溃败）
+ * - 弹性比赛节奏：1557 极速平推窗口、22 分钟大龙一波、Stage 5–6 50 分钟史诗膀胱局、基地 50 滴血翻盘
+ * - 玩家自由装备商店联动：以玩家实际购买的装备/真眼/闪现反向驱动局内突发事件与团战容错
  */
 
 import { ROLES, ROLE_CN, calcOvr } from './match_rules.js';
 import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus } from './tactics_engine.js';
+import { rollChampionMechanicsForPhase } from './champion_mechanics.js';
+import {
+  SHOP_ITEMS_BY_ID,
+  getItemIconUrl,
+  buyShopItem,
+  sellShopItem,
+  getRecommendedItemIds,
+  evaluateInventoryCombatState,
+} from './shop_data.js';
 
 const SPELL_CDN = 'https://ddragon.leagueoflegends.com/cdn/16.11.1/img/spell/';
 
@@ -26,7 +37,6 @@ export function resolveRiftMapAsset(seasonNum = 15) {
   return { file: 'rift_map_2.jpg', eraLabel: 'S10–S16 现代召唤师峡谷' };
 }
 
-// 像素级校准后的 22 座召唤师峡谷防御塔百分比坐标（严格贴合实景石座塔基）
 export const RIFT_TOWERS = {
   BLUE: [
     { id: 'BT_T1', lane: 'TOP', x: 11.5, y: 34.0 },
@@ -56,7 +66,6 @@ export const RIFT_TOWERS = {
   ],
 };
 
-// 精准校准后的各路对线站位
 const LANE_SPOTS = {
   BLUE: {
     TOP: { x: 16.0, y: 24.0 },
@@ -83,118 +92,391 @@ const OBJECTIVE_SPOTS = {
   RED_HIGH: { x: 73.0, y: 27.0, label: '红方高地门牙防线' },
 };
 
-const SKILL_PROFILES = {
-  engage: [
-    { key: 'R', name: '闪现大招强开', icon: `${SPELL_CDN}SummonerFlash.png`, aoe: true, effect: '击飞控场', flash: true },
-    { key: 'E', name: '海克斯先手留人', icon: `${SPELL_CDN}SummonerExhaust.png`, aoe: false, effect: '定身减速', flash: false },
-  ],
-  assassin: [
-    { key: 'R', name: '闪现瞬秒连招', icon: `${SPELL_CDN}SummonerDot.png`, aoe: false, effect: '爆发斩杀', flash: true },
-    { key: 'Q', name: '绕后突进收割', icon: `${SPELL_CDN}SummonerFlash.png`, aoe: false, effect: '致命暴击', flash: true },
-  ],
-  hypercarry: [
-    { key: 'R', name: '极限走A拉满输出', icon: `${SPELL_CDN}SummonerBarrier.png`, aoe: true, effect: '暴击穿甲', flash: false },
-    { key: 'F', name: '极限闪现躲致命控', icon: `${SPELL_CDN}SummonerFlash.png`, aoe: false, effect: '极限拉扯', flash: true },
-  ],
-  poke: [
-    { key: 'Q', name: '超远狙击精准命中', icon: `${SPELL_CDN}SummonerBoost.png`, aoe: true, effect: '远程消耗', flash: false },
-    { key: 'R', name: '全技能火力倾泻', icon: `${SPELL_CDN}SummonerDot.png`, aoe: true, effect: '范围爆破', flash: false },
-  ],
-  bruiser: [
-    { key: 'R', name: 'TP绕后冲阵斩杀', icon: `${SPELL_CDN}SummonerTeleport.png`, aoe: true, effect: '破甲重创', flash: true },
-    { key: 'Q', name: '一打二极限反杀', icon: `${SPELL_CDN}SummonerHaste.png`, aoe: false, effect: '吸血反打', flash: false },
-  ],
-  balanced: [
-    { key: 'R', name: '完美技能链衔接', icon: `${SPELL_CDN}SummonerFlash.png`, aoe: true, effect: '团控爆发', flash: true },
-    { key: 'F', name: '关键惩戒/技能锁杀', icon: `${SPELL_CDN}SummonerSmite.png`, aoe: false, effect: '精准斩杀', flash: false },
-  ],
-};
+/**
+ * 时代 × 五位置专属决策工厂（严格按 mechanics 开关防穿越）
+ */
+function buildEarlyChoices(mechanics, userRole) {
+  const s = Number(mechanics?.seasonNum) || 15;
+  const hasGrubs = Boolean(mechanics?.hasGrubs);
+  const hasPlates = Boolean(mechanics?.hasPlates);
+  const hasHerald = Boolean(mechanics?.hasHerald);
+  const isAncient = s <= 4;
 
-export function buildMatchNodes(mechanics) {
+  if (userRole === 'TOP') {
+    return [
+      {
+        id: 'AGGRESSIVE_LANE',
+        label: hasPlates ? '上路强压换血吃塔皮' : isAncient ? '上路极限换血寻单杀' : '上路强压换血寻单杀',
+        desc: hasPlates
+          ? '拼进攻与操作，压血线逼闪或完成上路单杀并猛吃镀层经济'
+          : '拼进攻与操作，利用兵线与技能差力争打出上路一血单杀',
+        mods: { 进攻: 7, 操作: 6, 反应: 3, 防守: -4 },
+        variance: 1.3,
+      },
+      {
+        id: 'JUNGLE_OBJECTIVE',
+        label: hasGrubs ? '推线协防6分钟虚空巢虫' : hasHerald ? '上中野联动控河道视野' : '留TP支援下路4包2',
+        desc: hasGrubs
+          ? '拼支援与意识，先手抢推线权帮打野控下第一波虚空巢虫'
+          : '拼支援与意识，盯紧小地图准备绕后传送或协防野区遭遇战',
+        mods: { 支援: 8, 意识: 6, 沟通: 4, 发育: -3 },
+        variance: 1.0,
+      },
+      {
+        id: 'SAFE_FARM',
+        label: isAncient ? '抗压控线防越塔发育' : '稳健控线防Gank发育',
+        desc: '拼发育与防守，稳住血量防敌方上野强越，保证中期团战等级',
+        mods: { 发育: 7, 防守: 7, 意识: 3, 进攻: -4 },
+        variance: 0.7,
+      },
+    ];
+  }
+
+  if (userRole === 'JUG') {
+    return [
+      {
+        id: 'AGGRESSIVE_LANE',
+        label: isAncient ? '1级抱团入侵野区抢Buff' : '控双河蟹强势反野压级',
+        desc: isAncient
+          ? '拼进攻与操作，经典远古入侵节奏打乱敌方打野开局路线'
+          : '拼进攻与操作，强抢河道蟹并入侵敌方野区逼出拼惩与野区单杀',
+        mods: { 进攻: 8, 操作: 5, 反应: 4, 防守: -4 },
+        variance: 1.3,
+      },
+      {
+        id: 'JUNGLE_OBJECTIVE',
+        label: hasGrubs ? '速刷第一波虚空巢虫/控龙' : '抓边路节奏联动控首龙',
+        desc: hasGrubs
+          ? '拼意识与沟通，围绕巢虫与小龙节奏建立团队资源领先'
+          : '拼意识与支援，抓完线权立刻转控首条小龙与河道视野',
+        mods: { 支援: 8, 意识: 7, 沟通: 4, 发育: -2 },
+        variance: 1.05,
+      },
+      {
+        id: 'SAFE_FARM',
+        label: '全清野区速6稳健反蹲',
+        desc: '拼发育与防守，高效刷野到6级并精准反蹲敌方Gank路线',
+        mods: { 发育: 7, 防守: 6, 意识: 5, 进攻: -3 },
+        variance: 0.75,
+      },
+    ];
+  }
+
+  if (userRole === 'ADC') {
+    return [
+      {
+        id: 'AGGRESSIVE_LANE',
+        label: isAncient ? '下路抢二级对拼/换线速推' : '下路抢二级强拼寻线杀',
+        desc: isAncient
+          ? '拼进攻与操作，利用远古版本双人路强势期打穿下路或换线速推'
+          : '拼进攻与操作，卡抢二经验差打穿下路双人组拿一血压刀',
+        mods: { 进攻: 7, 操作: 6, 反应: 4, 防守: -4 },
+        variance: 1.3,
+      },
+      {
+        id: 'JUNGLE_OBJECTIVE',
+        label: '抢下路线权协防首条小龙',
+        desc: '拼支援与沟通，把兵线送进敌方塔下后第一时间集结控首条小龙',
+        mods: { 支援: 7, 意识: 6, 沟通: 5, 发育: -2 },
+        variance: 1.0,
+      },
+      {
+        id: 'SAFE_FARM',
+        label: '稳健补刀防四包二等大件',
+        desc: '拼发育与防守，控住兵线防中野越塔，确保第一件核心大件不延误',
+        mods: { 发育: 8, 防守: 7, 意识: 3, 进攻: -4 },
+        variance: 0.7,
+      },
+    ];
+  }
+
+  if (userRole === 'SUP') {
+    return [
+      {
+        id: 'AGGRESSIVE_LANE',
+        label: '抢二级先手闪现开团留人',
+        desc: '拼进攻与反应，果断先手控制逼出敌方双招甚至拿下下路一血',
+        mods: { 进攻: 7, 反应: 6, 操作: 4, 防守: -4 },
+        variance: 1.3,
+      },
+      {
+        id: 'JUNGLE_OBJECTIVE',
+        label: isAncient ? '400先知排眼游走联动中野' : hasGrubs ? '游走上河道协防巢虫与中路' : '游走中路联动打野控河道',
+        desc: isAncient
+          ? '拼意识与支援，远古辅助极致视野压制，排光河道眼位带起全图节奏'
+          : '拼支援与意识，把握回城时间差游走河道与中路打开团队突破口',
+        mods: { 支援: 9, 意识: 7, 沟通: 4, 发育: -2 },
+        variance: 1.05,
+      },
+      {
+        id: 'SAFE_FARM',
+        label: s === 7 ? '保核发育速憋香炉防越塔' : '贴身护核反手保护防Gank',
+        desc: '拼防守与意识，做足三角草与河道防守眼，确保己方下路零阵亡发育',
+        mods: { 防守: 8, 意识: 6, 沟通: 4, 进攻: -3 },
+        variance: 0.75,
+      },
+    ];
+  }
+
+  // Default: MID
+  return [
+    {
+      id: 'AGGRESSIVE_LANE',
+      label: '强压换血寻单杀',
+      desc: '拼进攻与操作，中路1v1细节拉满，力争打出一血或逼闪压刀',
+      mods: { 进攻: 7, 操作: 6, 反应: 3, 防守: -4 },
+      variance: 1.3,
+    },
+    {
+      id: 'JUNGLE_OBJECTIVE',
+      label: hasGrubs ? '推线游走联动控巢虫/河道' : isAncient ? '清线刷F4游走边路控小龙' : '推线游走联动打野控资源',
+      desc: hasGrubs
+        ? '拼支援与意识，放弃部分补刀先抢线权支援打野控巢虫与小龙'
+        : '拼支援与意识，先手推线游走上下路帮打野控下河道与首条小龙',
+      mods: { 支援: 8, 意识: 6, 沟通: 4, 发育: -3 },
+      variance: 1.0,
+    },
+    {
+      id: 'SAFE_FARM',
+      label: '稳健发育避战止损',
+      desc: '拼发育与防守，控线防中野联动Gank，保证核心装备曲线不掉队',
+      mods: { 发育: 7, 防守: 7, 意识: 3, 进攻: -4 },
+      variance: 0.7,
+    },
+  ];
+}
+
+function buildMidTransitionChoices(mechanics, userRole) {
+  const hasPlates = Boolean(mechanics?.hasPlates);
+  const hasHerald = Boolean(mechanics?.hasHerald);
+  const roleTag = ROLE_CN[userRole] || '核心';
+  return [
+    {
+      id: 'CONTEST_HERALD',
+      label: hasHerald
+        ? (userRole === 'JUG' ? '全员集结拼惩强抢峡谷先锋' : '全员集结强接先锋团')
+        : '全员集结抱团强推外塔',
+      desc: hasHerald
+        ? (hasPlates ? '拼团战与沟通，争夺峡谷先锋撞塔拿一血塔' : '拼团战与沟通，争夺峡谷先锋推进外塔')
+        : '拼团战与沟通，提前抱团强推中路外塔并接第二条小龙团',
+      mods: { 团战: 7, 沟通: 6, 支援: 4, 发育: -3 },
+      variance: 1.25,
+    },
+    {
+      id: 'CROSS_MAP_TRADE',
+      label: userRole === 'TOP' ? '边线单带换塔牵制运营' : '跨图换资源推边塔',
+      desc: hasPlates
+        ? `拼意识与发育，${roleTag}避开敌方强势期，换取另一侧镀层与小龙`
+        : `拼意识与发育，${roleTag}避开敌方强势期，换取另一侧外塔与小龙`,
+      mods: { 意识: 8, 发育: 6, 适应: 4, 团战: -2 },
+      variance: 0.85,
+    },
+    {
+      id: 'DIVE_SIDELANE',
+      label: userRole === 'SUP' || userRole === 'JUG' ? '越塔强杀滚雪球打穿边路' : '越塔强杀滚雪球',
+      desc: '拼进攻与操作，四包二或中野越塔彻底打穿一路（大优势可触发1557速通窗口）',
+      mods: { 进攻: 8, 操作: 6, 防守: -5 },
+      variance: 1.4,
+    },
+  ];
+}
+
+function buildBaronChoices(mechanics, userRole) {
+  const hasAtakhan = Boolean(mechanics?.hasAtakhan);
+  const hasDragonSoul = Boolean(mechanics?.hasDragonSoul);
+  return [
+    {
+      id: 'FORCE_BARON',
+      label: hasAtakhan ? '果断 Rush 厄塔汗 / 大龙逼团' : '果断 Rush 大龙 / 逼团接战',
+      desc: hasAtakhan
+        ? '拼团战与沟通，利用视野差强行争夺厄塔汗或首条纳什男爵打开突破口'
+        : '拼团战与沟通，利用视野差强行逼大龙团打开局势突破口',
+      mods: { 团战: 7, 沟通: 7, 反应: 4, 防守: -4 },
+      variance: 1.35,
+    },
+    {
+      id: 'PICK_OFF',
+      label: userRole === 'SUP' ? '排光河道视野蹲草抓单开团' : '绕后抓单寻找击杀窗口',
+      desc: hasDragonSoul
+        ? '拼操作与进攻，听牌龙前夕先秒敌方落单核心再轻松转大龙/听牌龙'
+        : '拼操作与进攻，提前蹲草先秒对方核心再顺势转资源推进',
+      mods: { 操作: 8, 进攻: 6, 反应: 5, 沟通: -2 },
+      variance: 1.3,
+    },
+    {
+      id: 'DEFEND_SCALE',
+      label: '守线放资源拖后期发力',
+      desc: '拼防守与发育，利用清线守住二塔与高地，等待己方三件套发力',
+      mods: { 防守: 8, 发育: 6, 适应: 4, 进攻: -3 },
+      variance: 0.8,
+    },
+  ];
+}
+
+function buildFinalChoices(mechanics, userRole) {
+  const hasElder = Boolean(mechanics?.hasElderDragon);
+  return [
+    {
+      id: 'ALL_IN_ENGAGE',
+      label: '果断开团一战定乾坤',
+      desc: '拼团战与反应，寻找完美开团角度打赢终极团战一波推平水晶',
+      mods: { 团战: 9, 反应: 6, 操作: 4, 防守: -3 },
+      variance: 1.35,
+    },
+    {
+      id: 'SMITE_OBJECTIVE',
+      label: hasElder ? '卡位控龙 · 稳拿远古巨龙' : '卡位控大龙 · 稳步推进高地',
+      desc: hasElder
+        ? '拼意识与沟通，保打野惩戒控下远古巨龙斩杀增益一波结束比赛'
+        : '拼意识与沟通，稳拿终极资源后步步蚕食推平高地水晶',
+      mods: { 意识: 8, 沟通: 8, 防守: 4 },
+      variance: 1.05,
+    },
+    {
+      id: 'COUNTER_ENGAGE',
+      label: userRole === 'TOP' ? 'TP绕后反打 / 极限偷家牵制' : '后手反打 · 保护核心输出',
+      desc: '拼防守与团战，引诱对手先手脱节后由核心完成收割翻盘',
+      mods: { 防守: 8, 团战: 8, 适应: 4 },
+      variance: 1.0,
+    },
+  ];
+}
+
+/**
+ * 构建 S1-S16 全时代自适应 4 核心阶段节点（后续视战局可动态追加 Stage 5/6 膀胱加时赛）
+ */
+export function buildMatchNodes(mechanics, userRole = 'MID') {
+  const hasGrubs = Boolean(mechanics?.hasGrubs);
+  const hasPlates = Boolean(mechanics?.hasPlates);
+  const hasHerald = Boolean(mechanics?.hasHerald);
+  const hasDragonSoul = Boolean(mechanics?.hasDragonSoul);
+  const hasAtakhan = Boolean(mechanics?.hasAtakhan);
+  const hasElder = Boolean(mechanics?.hasElderDragon);
+
   return [
     {
       id: 'EARLY_LANE',
-      minute: 7,
-      title: '前期对线与首轮节奏',
-      objective: mechanics.hasGrubs ? '第一波虚空巢虫 / 首条小龙' : '首条小龙与河道视野',
-      choices: [
-        { id: 'AGGRESSIVE_LANE', label: '强压换血寻单杀', desc: '拼进攻与操作，力争打出一血或逼闪压刀，高风险高回报', mods: { 进攻: 7, 操作: 5, 反应: 3, 防守: -4 }, variance: 1.3 },
-        { id: 'JUNGLE_OBJECTIVE', label: '联动打野控资源', desc: '拼支援与意识，放弃部分兵线优先控河道与首轮野区资源', mods: { 支援: 8, 意识: 6, 沟通: 4, 发育: -3 }, variance: 1.0 },
-        { id: 'SAFE_FARM', label: '稳健发育避战止损', desc: '拼发育与防守，控线防 Gank，保证核心经济不掉队', mods: { 发育: 7, 防守: 7, 意识: 3, 进攻: -4 }, variance: 0.7 },
-      ],
+      stageIndex: 0,
+      phaseKey: 'early',
+      minute: 10,
+      title: '第一阶段 · 前期对线与首轮节奏',
+      objective: hasGrubs ? '第一波虚空巢虫 / 首条小龙' : '首条小龙与河道视野',
+      choices: buildEarlyChoices(mechanics, userRole),
     },
     {
       id: 'PLATES_HERALD',
-      minute: 13,
-      title: mechanics.hasPlates ? '镀层争夺与峡谷先锋' : mechanics.hasHerald ? '峡谷先锋与外塔争夺' : '外塔推进与中期转线',
-      objective: mechanics.hasHerald ? (mechanics.hasPlates ? '峡谷先锋与一血塔' : '峡谷先锋与外塔推进') : '外塔推进与第二条小龙',
-      choices: [
-        {
-          id: 'CONTEST_HERALD',
-          label: mechanics.hasHerald ? '全员集结强接先锋团' : '全员集结抱团推外塔',
-          desc: mechanics.hasHerald
-            ? (mechanics.hasPlates ? '拼团战与沟通，争夺先锋撞一塔拿一血塔' : '拼团战与沟通，争夺峡谷先锋推进外塔')
-            : '拼团战与沟通，提前抱团强推外塔并接小龙团',
-          mods: { 团战: 7, 沟通: 6, 支援: 4, 发育: -3 },
-          variance: 1.25,
-        },
-        {
-          id: 'CROSS_MAP_TRADE',
-          label: '跨图换资源推边塔',
-          desc: mechanics.hasPlates
-            ? '拼意识与发育，避开对手强势期，换取另一侧镀层与小龙'
-            : '拼意识与发育，避开对手强势期，换取另一侧外塔与小龙',
-          mods: { 意识: 8, 发育: 6, 适应: 4, 团战: -2 },
-          variance: 0.85,
-        },
-        { id: 'DIVE_SIDELANE', label: '越塔强杀滚雪球', desc: '拼进攻与操作，四包二或中野越塔彻底打穿一路', mods: { 进攻: 8, 操作: 6, 防守: -5 }, variance: 1.4 },
-      ],
-    },
-    {
-      id: 'MID_ROTATION',
-      minute: 19,
-      title: mechanics.hasDragonSoul ? '中期运营与听牌龙争夺' : '中期运营与小龙团战',
-      objective: mechanics.hasDragonSoul ? '听牌小龙与中一塔' : '小龙控制权与中一塔视野压制',
-      choices: [
-        { id: 'SETUP_VISION_TRAP', label: '提前布控龙坑视野埋伏', desc: '拼意识与支援，抓对手探视野落单减员', mods: { 意识: 9, 支援: 5, 沟通: 4, 发育: -2 }, variance: 1.15 },
-        { id: 'FRONT_TO_BACK', label: '正面阵型拉扯打团', desc: '拼团战与操作，正面 5v5 凭硬实力决胜负', mods: { 团战: 8, 操作: 5, 反应: 4 }, variance: 1.2 },
-        { id: 'SPLIT_PUSH', label: '1-3-1 / 4-1 边线拉扯', desc: '拼发育与适应，用兵线压力迫使对手疲于奔命', mods: { 发育: 7, 适应: 7, 进攻: 3, 团战: -3 }, variance: 0.9 },
-      ],
+      stageIndex: 1,
+      phaseKey: 'mid',
+      minute: 17,
+      title: hasPlates
+        ? '第二阶段 · 镀层争夺与峡谷先锋'
+        : hasHerald
+        ? '第二阶段 · 峡谷先锋与外塔争夺'
+        : '第二阶段 · 外塔推进与二龙争夺',
+      objective: hasHerald
+        ? (hasPlates ? '峡谷先锋与一血塔' : '峡谷先锋与外塔推进')
+        : '外塔推进与第二条小龙',
+      choices: buildMidTransitionChoices(mechanics, userRole),
     },
     {
       id: 'BARON_ATAKHAN',
-      minute: 24,
-      title: mechanics.hasAtakhan ? '厄塔汗刷新与大龙视野博弈' : '大龙逼团与中后期转折',
-      objective: mechanics.hasAtakhan ? '厄塔汗增益 / 首条纳什男爵' : '首条纳什男爵',
-      choices: [
-        { id: 'FORCE_BARON', label: '果断 Rush 大龙 / 逼团接战', desc: '拼团战与沟通，利用视野差强行打开突破口', mods: { 团战: 7, 沟通: 7, 反应: 4, 防守: -4 }, variance: 1.35 },
-        { id: 'PICK_OFF', label: '绕后抓单寻找击杀窗口', desc: '拼操作与进攻，先秒对方核心再转资源', mods: { 操作: 8, 进攻: 6, 反应: 5, 沟通: -2 }, variance: 1.3 },
-        { id: 'DEFEND_SCALE', label: '守线放资源拖后期发力', desc: '拼防守与发育，守住高地等待核心装备成型', mods: { 防守: 8, 发育: 6, 适应: 4, 进攻: -3 }, variance: 0.8 },
-      ],
-    },
-    {
-      id: 'SOUL_HIGHGROUND',
-      minute: 29,
-      title: mechanics.hasDragonSoul ? '龙魂决战与高地攻防' : '大龙推进与高地攻防',
-      objective: mechanics.hasDragonSoul ? '龙魂 / 高地水晶' : '高地防御塔与水晶',
-      choices: [
-        { id: 'ALL_IN_ENGAGE', label: '果断开团一战定乾坤', desc: '拼团战与反应，寻找完美开团角度一波终结', mods: { 团战: 9, 反应: 6, 操作: 4, 防守: -3 }, variance: 1.35 },
-        { id: 'POKE_SIEGE', label: '拉扯消耗磨掉高地塔', desc: '拼沟通与意识，不给对手强开机会稳步蚕食', mods: { 沟通: 7, 意识: 7, 防守: 4 }, variance: 0.95 },
-        { id: 'BASE_RACE', label: 'TP 绕后偷家 / 兵线牵制', desc: '拼适应与支援，奇兵突袭打乱对手阵脚', mods: { 适应: 9, 支援: 7, 进攻: 4, 团战: -4 }, variance: 1.45 },
-      ],
+      stageIndex: 2,
+      phaseKey: 'mid',
+      minute: 25,
+      title: hasAtakhan
+        ? '第三阶段 · 厄塔汗刷新与大龙视野博弈'
+        : hasDragonSoul
+        ? '第三阶段 · 听牌龙与大龙视野博弈'
+        : '第三阶段 · 大龙逼团与中期转折',
+      objective: hasAtakhan
+        ? '厄塔汗增益 / 首条纳什男爵'
+        : hasDragonSoul
+        ? '听牌小龙 / 首条纳什男爵'
+        : '首条纳什男爵与中路二塔',
+      choices: buildBaronChoices(mechanics, userRole),
     },
     {
       id: 'ELDER_FINAL',
-      minute: 35,
-      title: mechanics.hasElderDragon ? '远古巨龙终极决战' : '终极团战与基地水晶',
-      objective: mechanics.hasElderDragon ? '远古巨龙与基地水晶' : '基地水晶',
-      choices: [
-        { id: 'CLUTCH_TEAMFIGHT', label: '背水一战 · 拼极限操作', desc: '全员孤注一掷，操作与反应拉满决定胜负', mods: { 操作: 9, 反应: 8, 团战: 6 }, variance: 1.4 },
-        { id: 'SMITE_OBJECTIVE', label: '卡位控龙 · 稳拿终极资源', desc: '拼意识与沟通，保打野惩戒控下终极资源', mods: { 意识: 8, 沟通: 8, 防守: 4 }, variance: 1.05 },
-        { id: 'COUNTER_ENGAGE', label: '后手反打 · 保护核心输出', desc: '拼防守与团战，引诱对手先手脱节后反杀', mods: { 防守: 8, 团战: 8, 适应: 4 }, variance: 1.0 },
-      ],
+      stageIndex: 3,
+      phaseKey: 'late',
+      minute: 33,
+      title: hasElder
+        ? (hasDragonSoul ? '第四阶段 · 龙魂与远古巨龙终极决战' : '第四阶段 · 远古巨龙与高地水晶决战')
+        : '第四阶段 · 终极团战与高地水晶决战',
+      objective: hasElder ? '远古巨龙与基地水晶' : '高地防御塔与基地水晶',
+      choices: buildFinalChoices(mechanics, userRole),
     },
   ];
+}
+
+function buildOvertimeNode(overtimeNum, mechanics) {
+  const hasElder = Boolean(mechanics?.hasElderDragon);
+  if (overtimeNum === 1) {
+    return {
+      id: 'BLADDER_OVERTIME_1',
+      stageIndex: 4,
+      phaseKey: 'late',
+      isOvertime: true,
+      minute: 42,
+      title: '第五阶段（加时）· 42分钟六神装大龙拉扯',
+      objective: hasElder ? '双龙汇（大龙 + 远古巨龙）终极博弈' : '第二条大龙与三路高地拉扯',
+      choices: [
+        {
+          id: 'ALL_IN_ENGAGE',
+          label: '六神装闪现强开秒核心',
+          desc: '全员六神装+合剂拉满，找准无闪现敌方C位强开一波',
+          mods: { 团战: 9, 操作: 7, 反应: 6, 防守: -4 },
+          variance: 1.4,
+        },
+        {
+          id: 'SMITE_OBJECTIVE',
+          label: '视野窒息控龙逼团',
+          desc: '步步为营排光大龙/远古龙区视野，逼对手肉身探草失误',
+          mods: { 意识: 9, 沟通: 8, 防守: 4 },
+          variance: 1.0,
+        },
+        {
+          id: 'COUNTER_ENGAGE',
+          label: '守高地兵线防偷家反打',
+          desc: '稳守超级兵线，等对手强拆门牙塔脱节时全员反打',
+          mods: { 防守: 9, 团战: 7, 适应: 5 },
+          variance: 0.95,
+        },
+      ],
+    };
+  }
+  return {
+    id: 'BLADDER_OVERTIME_2',
+    stageIndex: 5,
+    phaseKey: 'late',
+    isOvertime: true,
+    minute: 52,
+    title: '第六阶段（史诗膀胱局）· 52分钟65秒复活终极一搏',
+    objective: '基地水晶 · 一波定生死（复活时间 65 秒）',
+    choices: [
+      {
+        id: 'CLUTCH_TEAMFIGHT',
+        label: '50分钟屏息终极团战',
+        desc: '复活时间超过65秒，任何一次阵亡都是直接被一波，操作与心态拉满！',
+        mods: { 操作: 10, 反应: 9, 团战: 8 },
+        variance: 1.45,
+      },
+      {
+        id: 'BASE_RACE',
+        label: '极限换家 / 绕后TP偷水晶',
+        desc: '趁敌方全员在龙坑纠缠，果断传送偷拆门牙与主水晶！',
+        mods: { 适应: 10, 支援: 8, 进攻: 6, 防守: -4 },
+        variance: 1.5,
+      },
+      {
+        id: 'COUNTER_ENGAGE',
+        label: '门牙塔下绝境守家反杀',
+        desc: '背靠泉水与门牙塔极限拉扯，打赢这波就能反推一波创造奇迹！',
+        mods: { 防守: 10, 团战: 8, 反应: 6 },
+        variance: 1.1,
+      },
+    ],
+  };
 }
 
 function makeSeededRng(seed) {
@@ -214,6 +496,7 @@ export function createSimState({
   userRole = 'MID',
   opChampIds = [],
   loadouts = { BLUE: {}, RED: {} },
+  coaches = { BLUE: null, RED: null },
   seed = Date.now(),
 }) {
   const initRoster = (arr, side, tag) =>
@@ -260,22 +543,39 @@ export function createSimState({
 
   const blueTag = matchMeta.blueTag || 'BLUE';
   const redTag = matchMeta.redTag || 'RED';
+  const blueRoster = initRoster(bluePlayers, 'BLUE', blueTag);
+  const redRoster = initRoster(redPlayers, 'RED', redTag);
+
+  const userRoster = userSide === 'BLUE' ? blueRoster : redRoster;
+  const protagonist = userRoster.find((p) => p.isProtagonist) || userRoster.find((p) => p.role === userRole) || userRoster[0];
 
   return {
     matchMeta,
     mechanics,
     opChampIds,
     loadouts,
+    coaches,
     mapAsset: resolveRiftMapAsset(mechanics.seasonNum),
     userSide,
     userRole,
-    nodes: buildMatchNodes(mechanics),
+    nodes: buildMatchNodes(mechanics, userRole),
     nodeIndex: 0,
     finished: false,
     winner: null,
     mvp: null,
     svp: null,
     lastTacticDuel: null,
+    specialEnding: null, // 'SPEEDRUN_1557' | 'MID_STOMP' | 'BLADDER_50M' | 'NEXUS_50HP'
+    isBladderGame: false,
+    pendingSpecialChoice: null, // 1557 / NEXUS_50HP / LOW_HP_RECALL 弹窗抉择
+    sentStageIndices: [],
+    shop: {
+      unspentGold: protagonist ? protagonist.gold : 500,
+      inventoryIds: [],
+      manualShopUsed: false,
+      flashReady: true,
+      itemEvents: [],
+    },
     minute: 0,
     seed,
     rngState: seed,
@@ -290,7 +590,7 @@ export function createSimState({
         barons: 0,
         atakhan: 0,
         gold: 2500,
-        players: initRoster(bluePlayers, 'BLUE', blueTag),
+        players: blueRoster,
       },
       RED: {
         tag: redTag,
@@ -302,7 +602,7 @@ export function createSimState({
         barons: 0,
         atakhan: 0,
         gold: 2500,
-        players: initRoster(redPlayers, 'RED', redTag),
+        players: redRoster,
       },
     },
     goldTimeline: [{ minute: 0, diff: 0 }],
@@ -310,6 +610,72 @@ export function createSimState({
     lastBanner: null,
     lastSkirmish: null,
   };
+}
+
+function getProtagonist(sim) {
+  const t = sim.teams[sim.userSide];
+  return t.players.find((p) => p.isProtagonist) || t.players.find((p) => p.role === sim.userRole) || t.players[0];
+}
+
+function syncProtagonistShopItemsToPlayer(sim) {
+  const protag = getProtagonist(sim);
+  if (!protag || !sim.shop?.manualShopUsed) return;
+  protag.items = (sim.shop.inventoryIds || [])
+    .map((id) => SHOP_ITEMS_BY_ID[id])
+    .filter(Boolean)
+    .map((it) => ({
+      id: it.id,
+      name: it.name,
+      cost: it.cost,
+      icon: getItemIconUrl(it),
+      isCompleted: it.tier === 'completed' || it.tier === 'mythic' || it.tier === 'boots',
+      kind: it.tier,
+    }));
+}
+
+/**
+ * 玩家在局内装备商店自由购买装备（实时扣除未花费金币 + 合成件自动抵扣）
+ */
+export function protagonistBuyItem(sim, itemId) {
+  if (!sim || !sim.shop) return { ok: false, reason: '商店未就绪' };
+  const res = buyShopItem(sim.shop.inventoryIds, sim.shop.unspentGold, itemId);
+  if (!res.ok) return res;
+  sim.shop.unspentGold = res.gold;
+  sim.shop.inventoryIds = res.inventoryIds;
+  sim.shop.manualShopUsed = true;
+  syncProtagonistShopItemsToPlayer(sim);
+  return res;
+}
+
+/**
+ * 玩家出售指定装备栏位（70% 折价返还金币）
+ */
+export function protagonistSellItem(sim, slotIdx) {
+  if (!sim || !sim.shop) return { ok: false, reason: '商店未就绪' };
+  const res = sellShopItem(sim.shop.inventoryIds, sim.shop.unspentGold, slotIdx);
+  if (!res.ok) return res;
+  sim.shop.unspentGold = res.gold;
+  sim.shop.inventoryIds = res.inventoryIds;
+  sim.shop.manualShopUsed = true;
+  syncProtagonistShopItemsToPlayer(sim);
+  return { ...res, soldItem: res.item };
+}
+
+/**
+ * 懒人一键按推荐出装购买
+ */
+export function protagonistAutoBuy(sim) {
+  if (!sim || !sim.shop) return { ok: false, bought: [] };
+  const protag = getProtagonist(sim);
+  const seasonNum = sim.mechanics?.seasonNum || 15;
+  const recIds = getRecommendedItemIds(protag?.role || sim.userRole, protag?.champArchetype || 'balanced', seasonNum);
+  const bought = [];
+  for (const id of recIds) {
+    if (sim.shop.inventoryIds.includes(id)) continue;
+    const res = protagonistBuyItem(sim, id);
+    if (res.ok) bought.push(res.item.name);
+  }
+  return { ok: bought.length > 0, bought };
 }
 
 /**
@@ -325,7 +691,7 @@ export function getProficiencyFactor(prof) {
   return 0.85;
 }
 
-function teamEffectivePower(team, mods = {}, nodeIndex = 0) {
+function teamEffectivePower(team, mods = {}, nodeIndex = 0, coach = null) {
   let sum = 0;
   let superstarBonus = 0;
   for (const p of team.players) {
@@ -336,15 +702,17 @@ function teamEffectivePower(team, mods = {}, nodeIndex = 0) {
       const baseVal = Number(p.ability?.[dim]) || p.ovr;
       modBonus += (baseVal / 100) * delta;
     }
-    const clutchEdge = nodeIndex >= 3 && p.clutchBonus ? Number(p.clutchBonus) * 18 : 0;
+    const clutchEdge = nodeIndex >= 2 && p.clutchBonus ? Number(p.clutchBonus) * 18 : 0;
     const goldEdge = Math.max(-6, Math.min(8, (p.gold - 3000) / 1800));
     sum += p.ovr * stateFactor * profFactor + modBonus + clutchEdge + goldEdge;
-    // 超级巨星 / 无敌流单核统治力：94+ OVR 开始产生额外单核托底，99-100 无敌流实现真正降维打击
     if (p.ovr >= 94) {
       superstarBonus += Math.pow(p.ovr - 93, 1.45) * (p.isProtagonist ? 1.65 : 0.65);
     }
   }
-  return sum / 5 + superstarBonus;
+  // 教练赛中运营与临场应变加成（4维评分联动）
+  const coachMacro = coach?.coachStats?.macro ? (coach.coachStats.macro - 80) * 0.14 : 0;
+  const coachAdapt = nodeIndex >= 2 && coach?.coachStats?.adapt ? (coach.coachStats.adapt - 80) * 0.12 : 0;
+  return sum / 5 + superstarBonus + coachMacro + coachAdapt;
 }
 
 function pickWeightedPlayer(players, weightFn, rng) {
@@ -359,7 +727,7 @@ function pickWeightedPlayer(players, weightFn, rng) {
   return players[players.length - 1];
 }
 
-// 6 节点战术克制链（剪刀石头布博弈：克制 +6.5 战力，被反制 -5.5 战力，让临场指挥真正能以弱胜强）
+// 战术克制链（剪刀石头布博弈：克制 +6.5 战力，被反制 -5.5 战力）
 const TACTIC_COUNTER_MAP = {
   AGGRESSIVE_LANE: 'SAFE_FARM',
   JUNGLE_OBJECTIVE: 'AGGRESSIVE_LANE',
@@ -367,23 +735,19 @@ const TACTIC_COUNTER_MAP = {
   DIVE_SIDELANE: 'CROSS_MAP_TRADE',
   CONTEST_HERALD: 'DIVE_SIDELANE',
   CROSS_MAP_TRADE: 'CONTEST_HERALD',
-  SETUP_VISION_TRAP: 'FRONT_TO_BACK',
-  SPLIT_PUSH: 'SETUP_VISION_TRAP',
-  FRONT_TO_BACK: 'SPLIT_PUSH',
   PICK_OFF: 'DEFEND_SCALE',
   FORCE_BARON: 'PICK_OFF',
   DEFEND_SCALE: 'FORCE_BARON',
-  ALL_IN_ENGAGE: 'POKE_SIEGE',
-  POKE_SIEGE: 'BASE_RACE',
-  BASE_RACE: 'ALL_IN_ENGAGE',
-  CLUTCH_TEAMFIGHT: 'SMITE_OBJECTIVE',
-  COUNTER_ENGAGE: 'CLUTCH_TEAMFIGHT',
-  SMITE_OBJECTIVE: 'COUNTER_ENGAGE',
+  ALL_IN_ENGAGE: 'COUNTER_ENGAGE',
+  SMITE_OBJECTIVE: 'ALL_IN_ENGAGE',
+  COUNTER_ENGAGE: 'SMITE_OBJECTIVE',
+  CLUTCH_TEAMFIGHT: 'BASE_RACE',
+  BASE_RACE: 'COUNTER_ENGAGE',
 };
 
-const COMBAT_CHOICES = new Set(['AGGRESSIVE_LANE', 'DIVE_SIDELANE', 'FRONT_TO_BACK', 'PICK_OFF', 'ALL_IN_ENGAGE', 'CLUTCH_TEAMFIGHT']);
-const MACRO_CHOICES = new Set(['SAFE_FARM', 'CROSS_MAP_TRADE', 'SPLIT_PUSH', 'DEFEND_SCALE', 'POKE_SIEGE', 'BASE_RACE']);
-const VISION_CHOICES = new Set(['JUNGLE_OBJECTIVE', 'CONTEST_HERALD', 'SETUP_VISION_TRAP', 'FORCE_BARON', 'SMITE_OBJECTIVE', 'COUNTER_ENGAGE']);
+const COMBAT_CHOICES = new Set(['AGGRESSIVE_LANE', 'DIVE_SIDELANE', 'PICK_OFF', 'ALL_IN_ENGAGE', 'CLUTCH_TEAMFIGHT']);
+const MACRO_CHOICES = new Set(['SAFE_FARM', 'CROSS_MAP_TRADE', 'DEFEND_SCALE', 'BASE_RACE']);
+const VISION_CHOICES = new Set(['JUNGLE_OBJECTIVE', 'CONTEST_HERALD', 'FORCE_BARON', 'SMITE_OBJECTIVE', 'COUNTER_ENGAGE']);
 
 function evaluateTacticDuel(userChoice, enemyChoice) {
   if (!userChoice || !enemyChoice) {
@@ -416,10 +780,136 @@ function evaluateTacticDuel(userChoice, enemyChoice) {
   };
 }
 
+/**
+ * 处理弹性节奏 / 特殊抉择（1557 速通 / 50 滴血守家 / 残血贪塔皮 vs 回城逛商店）
+ */
+export function resolveSpecialChoice(sim, actionId) {
+  if (!sim || !sim.pendingSpecialChoice) return { ok: false, reason: '当前无待处理特殊事件' };
+  const sp = sim.pendingSpecialChoice;
+  sim.pendingSpecialChoice = null;
+  const rng = makeSeededRng(sim.rngState + 31337);
+  sim.rngState = (sim.rngState + 9973) >>> 0;
+
+  if (sp.type === 'SPEEDRUN_1557') {
+    if (actionId === 'SPEEDRUN_PUSH') {
+      const leadSide = sp.leadSide || sim.userSide;
+      const wTeam = sim.teams[leadSide];
+      const lSide = leadSide === 'BLUE' ? 'RED' : 'BLUE';
+      const lTeam = sim.teams[lSide];
+      sim.minute = Math.min(17, Math.max(15, sim.minute));
+      wTeam.towers = Math.max(wTeam.towers, 9);
+      sim.specialEnding = 'SPEEDRUN_1557';
+      const ev = {
+        nodeIndex: sim.nodeIndex,
+        minute: sim.minute,
+        title: '名场面速通 · 1557 极速平推',
+        userChoice: '🔥 1557 一波平推！',
+        enemyChoice: '高地绝望防守',
+        winnerSide: leadSide,
+        userWonNode: leadSide === sim.userSide,
+        outcomeTier: 'CRUSH',
+        calloutType: 'ACE',
+        kills: [`${wTeam.tag} 借巨大经济差强拆中路高地与双门牙，${sim.minute} 分钟闪电推平 ${lTeam.tag} 水晶！`],
+        objectives: [`${wTeam.tag} 达成 ${sim.minute} 分钟 1557 级极速速通！`],
+        goldDiff: sim.teams.BLUE.gold - sim.teams.RED.gold,
+        userGoldDelta: 1500,
+        summary: `[${sim.minute}分钟 · 1557 极速平推] ${wTeam.tag} 放弃慢运营，凭 ${(Math.abs(sim.teams.BLUE.gold - sim.teams.RED.gold) / 1000).toFixed(1)}k 恐怖经济差直接中推平掉高地与主水晶，缔造载入史册的极速碾压局！`,
+      };
+      sim.events.push(ev);
+      finalizeSim(sim, leadSide);
+      return { ok: true, finished: true, event: ev, specialEnding: 'SPEEDRUN_1557' };
+    }
+    return { ok: true, finished: false, message: '选择稳健运营，进入下一阶段' };
+  }
+
+  if (sp.type === 'NEXUS_50HP') {
+    const userTeam = sim.teams[sim.userSide];
+    const enemySide = sim.userSide === 'BLUE' ? 'RED' : 'BLUE';
+    const enemyTeam = sim.teams[enemySide];
+    const protag = getProtagonist(sim);
+    const invState = evaluateInventoryCombatState(sim.shop?.inventoryIds || []).flags;
+    const defenseBonus = (invState.hasZhonya || invState.hasGA ? 0.18 : 0) + (protag && protag.ovr >= 90 ? 0.12 : 0);
+    const success = actionId === 'MIRACLE_DEFENSE' ? rng() < 0.62 + defenseBonus : rng() < 0.48 + defenseBonus;
+    const winSide = success ? sim.userSide : enemySide;
+    sim.specialEnding = 'NEXUS_50HP';
+    sim.minute = Math.max(sim.minute, 48);
+    const ev = {
+      nodeIndex: sim.nodeIndex,
+      minute: sim.minute,
+      title: '史诗名场面 · 基地 50 滴血生死一线',
+      userChoice: actionId === 'MIRACLE_DEFENSE' ? '🛡️ 基地 50 滴血极限守家反推！' : '⚡ 孤注一掷换家偷水晶！',
+      enemyChoice: '全员强拆主水晶',
+      winnerSide: winSide,
+      userWonNode: winSide === sim.userSide,
+      outcomeTier: 'WIN',
+      calloutType: 'ACE',
+      kills: [
+        success
+          ? `主水晶仅剩 50 滴血瞬间，${protag ? protag.fullName : userTeam.tag} 极限反杀敌方拆家核心，全员残血反推一波翻盘！`
+          : `敌方顶着门牙塔伤害强行点出最后一下平A，${enemyTeam.tag} 惊险拆掉主水晶！`,
+      ],
+      objectives: [success ? `${userTeam.tag} 缔造基地 50 滴血史诗级翻盘！` : `${enemyTeam.tag} 惊险拆毁水晶赢下膀胱大战`],
+      goldDiff: sim.teams.BLUE.gold - sim.teams.RED.gold,
+      userGoldDelta: 0,
+      summary: `[${sim.minute}分钟 · 基地 50 滴血翻盘战] ${success ? `${userTeam.tag} 在主水晶只剩 50 滴血的绝境下完成惊天反杀并一波反推，全场解说嘶吼失声！` : `${enemyTeam.tag} 在最后 0.5 秒顶住集火点爆主水晶，惊险拿下这场史诗级对决！`}`,
+    };
+    sim.events.push(ev);
+    finalizeSim(sim, winSide);
+    return { ok: true, finished: true, event: ev, specialEnding: 'NEXUS_50HP' };
+  }
+
+  if (sp.type === 'LOW_HP_RECALL') {
+    const protag = getProtagonist(sim);
+    if (actionId === 'GREED_PLATE') {
+      const invState = evaluateInventoryCombatState(sim.shop?.inventoryIds || []).flags;
+      const caughtChance = invState.hasControlWard ? 0.25 : 0.58;
+      const caught = rng() < caughtChance;
+      if (caught) {
+        const enemySide = sim.userSide === 'BLUE' ? 'RED' : 'BLUE';
+        const enemyJug = sim.teams[enemySide].players.find((p) => p.role === 'JUG') || sim.teams[enemySide].players[0];
+        if (protag) {
+          protag.d += 1;
+          protag.streak = 0;
+        }
+        if (enemyJug) {
+          enemyJug.k += 1;
+          enemyJug.gold += 300;
+          sim.teams[enemySide].kills += 1;
+        }
+        sim.shop.flashReady = false;
+        const msg = invState.hasControlWard
+          ? `⚠️ 贪线吃塔皮被敌方打野绕后强杀（虽交闪现仍阵亡，敌方 ${enemyJug?.ign || '打野'} 拿走 300G）`
+          : `⚠️ 没插真眼又贪线吃塔皮！被敌方打野 ${enemyJug?.ign || '打野'} 无视野绕后抓死，被迫交闪还送人头！`;
+        sim.shop.itemEvents.push(msg);
+        return { ok: true, finished: false, caught: true, message: msg };
+      } else {
+        const bonusGold = sim.mechanics?.hasPlates ? 320 : 220;
+        if (protag) {
+          protag.gold += bonusGold;
+          protag.cs += 9;
+          sim.shop.unspentGold += bonusGold;
+          sim.teams[sim.userSide].gold += bonusGold;
+        }
+        const msg = `💰 艺高人胆大！残血推完兵线并吃下 ${bonusGold}G 额外经济后安然回城！`;
+        sim.shop.itemEvents.push(msg);
+        return { ok: true, finished: false, caught: false, message: msg };
+      }
+    }
+    return { ok: true, finished: false, openShop: true, message: '稳健回城补满状态，可随时打开装备商店选购新装备！' };
+  }
+
+  return { ok: true, finished: sim.finished };
+}
+
 export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   if (sim.finished || sim.nodeIndex >= sim.nodes.length) {
     return { ok: false, reason: '比赛已结束' };
   }
+  // 兼容自动测试循环：若上一步留有未处理的特殊事件，默认选安全续打清除
+  if (sim.pendingSpecialChoice) {
+    sim.pendingSpecialChoice = null;
+  }
+
   const node = sim.nodes[sim.nodeIndex];
   const choice = node.choices.find((c) => c.id === choiceId) || node.choices[0];
   const rng = makeSeededRng(sim.rngState + sim.nodeIndex * 7919);
@@ -447,19 +937,114 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     seasonNum: sim.mechanics?.seasonNum,
   });
 
+  // 1. 42 英雄时代限定专属机制判定（使用独立子随机流，避免干扰核心战力掷骰稳定性）
+  const mechRng = makeSeededRng(sim.rngState + sim.nodeIndex * 4999 + 17);
+  const phaseType = sim.nodeIndex === 0 ? 'lane' : sim.nodeIndex === 2 ? 'objective' : 'teamfight';
+  const rawMechs = rollChampionMechanicsForPhase({
+    bluePlayers: sim.teams.BLUE.players,
+    redPlayers: sim.teams.RED.players,
+    seasonNum: sim.mechanics?.seasonNum || 15,
+    phaseType,
+    rng: mechRng,
+  }).map((m) => ({ ...m, title: m.mechanicName, desc: m.callout }));
+  const blueMechs = rawMechs.filter((m) => m.side === 'BLUE');
+  const redMechs = rawMechs.filter((m) => m.side === 'RED');
+  const userMechs = sim.userSide === 'BLUE' ? blueMechs : redMechs;
+  const enemyMechs = sim.userSide === 'BLUE' ? redMechs : blueMechs;
+  const userMechFightBonus = userMechs.reduce((s, m) => s + (m.fightBonus || 0), 0);
+  const enemyMechFightBonus = enemyMechs.reduce((s, m) => s + (m.fightBonus || 0), 0);
+  const userMechObjBonus = userMechs.reduce((s, m) => s + (m.objectiveBonus || 0), 0);
+  const enemyMechObjBonus = enemyMechs.reduce((s, m) => s + (m.objectiveBonus || 0), 0);
+
+  // 2. 玩家真实装备/真眼/闪现反向驱动局内突发事件
+  const protag = getProtagonist(sim);
+  const invEval = evaluateInventoryCombatState(sim.shop?.inventoryIds || []);
+  const invState = { ...invEval.flags, flashReady: sim.shop?.flashReady !== false };
+  const itemEventLogs = [];
+  let itemEventBonus = 0;
+
+  if (sim.nodeIndex <= 1) {
+    if (invState.hasControlWard) {
+      itemEventBonus += 2.2;
+      itemEventLogs.push('👁️ 控制守卫立功：提前照出敌方打野绕后动向，反手化险为夷（+2.2 战力）');
+    } else if (sim.shop?.manualShopUsed && rng() < 0.45) {
+      itemEventBonus -= 2.4;
+      itemEventLogs.push('⚠️ 视野缺失被抓：身上未带控制守卫，河道草丛惨遭敌方打野盲视野 Gank（-2.4 战力）');
+    }
+  } else if (sim.nodeIndex >= 2) {
+    if (invState.hasZhonya || invState.hasGA || invState.hasQss || invState.hasMaw) {
+      const saveName = invState.hasZhonya ? '中娅沙漏' : invState.hasGA ? '守护天使' : invState.hasQss ? '水银饰带' : '饮魔刀';
+      itemEventBonus += 2.8;
+      itemEventLogs.push(`🛡️ 关键保命装生效：【${saveName}】关键时刻规避敌方集火秒杀，团战容错拉满（+2.8 战力）`);
+    } else if (sim.shop?.manualShopUsed && !invState.flashReady && rng() < 0.5) {
+      itemEventBonus -= 3.0;
+      itemEventLogs.push('💀 无保命装且无闪现：团战被敌方开团手精准锁头，未能拉出足够输出（-3.0 战力）');
+    }
+  }
+  if (invState.hasElixir && sim.nodeIndex >= 3) {
+    itemEventBonus += 2.0;
+    itemEventLogs.push('🧪 500G 终极合剂生效：后期团战属性临时拉满（+2.0 战力）');
+  }
+  if (sim.shop && itemEventLogs.length) {
+    sim.shop.itemEvents.push(...itemEventLogs);
+  }
+  // 每过一阶段闪现自然转好
+  if (sim.shop && !sim.shop.flashReady && rng() < 0.75) {
+    sim.shop.flashReady = true;
+  }
+
   const tacticDuel = evaluateTacticDuel(choice, enemyChoice);
   sim.lastTacticDuel = tacticDuel;
-  const userProtag = userTeam.players.find((p) => p.isProtagonist);
-  const isInvincibleProtag = Boolean(userProtag && userProtag.ovr >= 97);
-  const userPower = teamEffectivePower(userTeam, choice.mods, sim.nodeIndex) + userTactic.bonus + tacticDuel.bonus;
-  const enemyPower = teamEffectivePower(enemyTeam, enemyChoice.mods, sim.nodeIndex) + enemyTactic.bonus;
+  const isInvincibleProtag = Boolean(protag && protag.ovr >= 97);
+
+  const userCoach = sim.coaches?.[sim.userSide] || null;
+  const enemyCoach = sim.coaches?.[enemySide] || null;
+  const userPower =
+    teamEffectivePower(userTeam, choice.mods, sim.nodeIndex, userCoach) +
+    userTactic.bonus +
+    tacticDuel.bonus +
+    userMechFightBonus +
+    itemEventBonus;
+  const enemyPower =
+    teamEffectivePower(enemyTeam, enemyChoice.mods, sim.nodeIndex, enemyCoach) +
+    enemyTactic.bonus +
+    enemyMechFightBonus;
+
   let roll = (rng() - 0.5) * 14 * (choice.variance || 1.0);
   if (isInvincibleProtag && roll < 0) roll *= 0.2;
-  const diff = userPower - enemyPower + roll;
+  const fightDiff = userPower - enemyPower + roll;
+
+  // 3. 双轨独立结算：Track A（资源控龙/拼惩）vs Track B（团战胜负）
+  const userJg = userTeam.players.find((p) => p.role === 'JUG') || userTeam.players[0];
+  const enemyJg = enemyTeam.players.find((p) => p.role === 'JUG') || enemyTeam.players[0];
+  const smiteGap = ((Number(userJg?.ability?.意识) || userJg?.ovr || 80) - (Number(enemyJg?.ability?.意识) || enemyJg?.ovr || 80)) * 0.25;
+  const visionChoiceEdge = (VISION_CHOICES.has(choice.id) ? 3.2 : 0) - (VISION_CHOICES.has(enemyChoice.id) ? 3.2 : 0);
+  const objRoll = (rng() - 0.5) * 13;
+  const objDiff = fightDiff * 0.55 + smiteGap + visionChoiceEdge + (userMechObjBonus - enemyMechObjBonus) + objRoll;
+
+  const fightWinnerSide = fightDiff >= 0 ? sim.userSide : enemySide;
+  const fightLoserSide = fightWinnerSide === 'BLUE' ? 'RED' : 'BLUE';
+  const objWinnerSide = objDiff >= 0 ? sim.userSide : enemySide;
+
+  let dualTrackCode = 'DOMINANT_WIN';
+  let dualTrackText = '';
+  if (fightWinnerSide === objWinnerSide) {
+    dualTrackCode = fightWinnerSide === sim.userSide ? 'DOMINANT_WIN' : 'DOUBLE_LOSS';
+    dualTrackText =
+      fightWinnerSide === sim.userSide
+        ? '🏆 团战与资源双收！打赢团战并稳稳控下战略目标'
+        : '📉 团战与资源双线失守，敌方借机扩大节奏优势';
+  } else if (objWinnerSide === sim.userSide && fightWinnerSide !== sim.userSide) {
+    dualTrackCode = 'STEAL_BUT_WIPED';
+    dualTrackText = '⚡ 拼死抢下资源但团战落败！打野/关键技惊险抢龙，但全队阵型脱节被敌方反打收割';
+  } else {
+    dualTrackCode = 'LOST_OBJ_WON_FIGHT';
+    dualTrackText = '🔥 虽丢资源但团战大胜！敌方强抢目标交光关键技能，我方果断反打团灭对手反赚经济！';
+  }
 
   // 若我方靠战术克制赢下该节点，给主角与核心执行者记入关键决策评分加成
-  if (tacticDuel.verdict === 'COUNTER' && diff >= 0) {
-    if (userProtag) userProtag.decisionBonus = (userProtag.decisionBonus || 0) + 0.35;
+  if (tacticDuel.verdict === 'COUNTER' && fightDiff >= 0) {
+    if (protag) protag.decisionBonus = (protag.decisionBonus || 0) + 0.35;
     const jg = userTeam.players.find((p) => p.role === 'JUG');
     const sup = userTeam.players.find((p) => p.role === 'SUP');
     if (VISION_CHOICES.has(choice.id)) {
@@ -468,35 +1053,38 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     }
   }
 
-  const roundWinnerSide = diff >= 0 ? sim.userSide : enemySide;
-  const roundLoserSide = roundWinnerSide === 'BLUE' ? 'RED' : 'BLUE';
-  const wTeam = sim.teams[roundWinnerSide];
-  const lTeam = sim.teams[roundLoserSide];
+  const wTeam = sim.teams[fightWinnerSide];
+  const lTeam = sim.teams[fightLoserSide];
+  const objTeam = sim.teams[objWinnerSide];
 
-  const absDiff = Math.abs(diff);
+  const absDiff = Math.abs(fightDiff);
   const outcomeTier = absDiff >= 9 ? 'CRUSH' : absDiff >= 3.5 ? 'WIN' : 'EVEN';
   const prevMin = sim.minute;
   const prevGoldDiff = sim.teams.BLUE.gold - sim.teams.RED.gold;
   sim.minute = node.minute;
-  const deltaMin = Math.max(4, sim.minute - prevMin);
+  const deltaMin = Math.max(5, sim.minute - prevMin);
   const isFirstBloodRound = sim.teams.BLUE.kills === 0 && sim.teams.RED.kills === 0;
+
+  let protagGoldEarnedThisStage = 0;
 
   for (const side of ['BLUE', 'RED']) {
     const t = sim.teams[side];
-    const isWin = side === roundWinnerSide;
+    const isWin = side === fightWinnerSide;
     const sideChoice = side === sim.userSide ? choice : enemyChoice;
     const isMacro = MACRO_CHOICES.has(sideChoice?.id);
     const isCombat = COMBAT_CHOICES.has(sideChoice?.id);
     const isVision = VISION_CHOICES.has(sideChoice?.id);
     t.players.forEach((p) => {
-      const csRate = p.role === 'SUP' ? 1.4 : p.role === 'JUG' ? 6.2 : 8.4;
+      const csRate = p.role === 'SUP' ? 1.4 : p.role === 'JUG' ? 6.4 : 8.6;
       const macroMult = isMacro ? 1.18 : 1.0;
       const combatMult = isCombat ? 1.16 : 1.0;
       const gainCs = Math.round(deltaMin * csRate * macroMult * (isWin ? 1.06 : 0.94) + (rng() - 0.4) * 6);
+      const gainGold = Math.round(deltaMin * (isMacro ? 155 : 138) + gainCs * (p.role === 'SUP' ? 30 : 23));
       p.cs += Math.max(2, gainCs);
-      p.gold += Math.round(deltaMin * (isMacro ? 142 : 125) + gainCs * (p.role === 'SUP' ? 28 : 22));
-      p.damage += Math.round(deltaMin * (p.role === 'SUP' ? 320 : 620) * combatMult * (isWin ? 1.15 : 0.92));
-      p.taken += Math.round(deltaMin * (p.champArchetype === 'engage' || p.role === 'TOP' ? 880 : 520) * combatMult);
+      p.gold += gainGold;
+      if (p === protag) protagGoldEarnedThisStage += gainGold;
+      p.damage += Math.round(deltaMin * (p.role === 'SUP' ? 340 : 680) * combatMult * (isWin ? 1.15 : 0.92));
+      p.taken += Math.round(deltaMin * (p.champArchetype === 'engage' || p.role === 'TOP' ? 920 : 540) * combatMult);
       const baseVisRate = p.role === 'SUP' ? 2.5 : p.role === 'JUG' ? 1.45 : 0.85;
       const awFactor = 0.8 + ((Number(p.ability?.意识) || p.ovr) / 100) * 0.4;
       const visMult = isVision ? 1.38 : 1.0;
@@ -507,8 +1095,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   }
 
   const combatShift = COMBAT_CHOICES.has(choice.id) ? 1 : MACRO_CHOICES.has(choice.id) ? -1 : 0;
-  const winnerKills = Math.max(1, (outcomeTier === 'CRUSH' ? (isInvincibleProtag && roundWinnerSide === sim.userSide ? 5 : 4) : outcomeTier === 'WIN' ? 3 : 2) + (combatShift > 0 ? 1 : 0));
-  const loserKills = Math.max(0, (outcomeTier === 'CRUSH' ? (isInvincibleProtag && roundWinnerSide === sim.userSide ? 0 : 1) : outcomeTier === 'WIN' ? 1 : 2) + (combatShift < 0 ? -1 : 0));
+  const winnerKills = Math.max(1, (outcomeTier === 'CRUSH' ? (isInvincibleProtag && fightWinnerSide === sim.userSide ? 5 : 4) : outcomeTier === 'WIN' ? 3 : 2) + (combatShift > 0 ? 1 : 0));
+  const loserKills = Math.max(0, (outcomeTier === 'CRUSH' ? (isInvincibleProtag && fightWinnerSide === sim.userSide ? 0 : 1) : outcomeTier === 'WIN' ? 1 : 2) + (combatShift < 0 ? -1 : 0));
 
   const killLines = [];
   const killCountByPlayer = new Map();
@@ -539,7 +1127,10 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
           const survStat = ((Number(p.ability?.防守) || p.ovr) + (Number(p.ability?.意识) || p.ovr)) / 2;
           let w = Math.pow(Math.max(0.45, (108 - (p.ovr * 0.7 + survStat * 0.3)) / 14), 2.2);
           if (p.role === 'SUP' || p.champArchetype === 'engage') w *= 1.25;
-          if (p.isProtagonist) w *= p.ovr >= 97 ? 0.05 : p.ovr >= 90 ? 0.6 : 0.85;
+          if (p.isProtagonist) {
+            const hasSaveItem = invState.hasZhonya || invState.hasGA;
+            w *= p.ovr >= 97 ? 0.05 : hasSaveItem ? 0.45 : p.ovr >= 90 ? 0.6 : 0.85;
+          }
           return w;
         },
         rng
@@ -548,6 +1139,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       killer.k += 1;
       killer.streak += 1;
       killer.gold += 350;
+      if (killer === protag) protagGoldEarnedThisStage += 350;
       killer.damage += 1200 + Math.round(rng() * 800);
       killer.justKilled = true;
       victim.d += 1;
@@ -566,6 +1158,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       assistants.forEach((ap) => {
         ap.a += 1;
         ap.gold += 150;
+        if (ap === protag) protagGoldEarnedThisStage += 150;
         ap.damage += 450;
       });
       killLines.push(`${killer.fullName}(${killer.champName}) 击杀 ${victim.fullName}(${victim.champName})`);
@@ -590,17 +1183,15 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   else if (godlikeHit) calloutType = 'GODLIKE';
   else if (outcomeTier === 'CRUSH') calloutType = 'ACE';
 
-  // 确定本节点焦点地形（用于全景坐标 + 真实峡谷局部放大镜头）
   let focusSpot = OBJECTIVE_SPOTS.MID_CLASH;
   if (sim.nodeIndex === 0) {
     if (sim.userRole === 'MID') focusSpot = { x: 50, y: 50, label: '中路核心对线区' };
     else if (sim.userRole === 'TOP') focusSpot = OBJECTIVE_SPOTS.TOP_LANE;
     else if (sim.userRole === 'ADC' || sim.userRole === 'SUP') focusSpot = { x: 75, y: 76, label: '下路核心对线区' };
     else focusSpot = { x: 44, y: 44, label: '河道野区遭遇点' };
-  } else if (sim.nodeIndex === 1) focusSpot = OBJECTIVE_SPOTS.BARON;
-  else if (sim.nodeIndex === 2) focusSpot = OBJECTIVE_SPOTS.DRAGON;
-  else if (sim.nodeIndex === 3) focusSpot = OBJECTIVE_SPOTS.BARON;
-  else if (sim.nodeIndex === 4) focusSpot = roundWinnerSide === 'BLUE' ? OBJECTIVE_SPOTS.RED_HIGH : OBJECTIVE_SPOTS.BLUE_HIGH;
+  } else if (sim.nodeIndex === 1) focusSpot = sim.mechanics.hasHerald ? OBJECTIVE_SPOTS.BARON : OBJECTIVE_SPOTS.DRAGON;
+  else if (sim.nodeIndex === 2) focusSpot = OBJECTIVE_SPOTS.BARON;
+  else if (sim.nodeIndex === 3) focusSpot = fightWinnerSide === 'BLUE' ? OBJECTIVE_SPOTS.RED_HIGH : OBJECTIVE_SPOTS.BLUE_HIGH;
   else focusSpot = OBJECTIVE_SPOTS.MID_CLASH;
 
   for (const side of ['BLUE', 'RED']) {
@@ -618,67 +1209,105 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     });
   }
 
+  // 资源结算严格归属 objTeam（双轨独立！），推塔归属团战胜方 wTeam
   const objLogs = [];
+  const addTeamGold = (team, perPlayer) => {
+    team.players.forEach((p) => {
+      p.gold += perPlayer;
+      if (p === protag) protagGoldEarnedThisStage += perPlayer;
+    });
+  };
+
   if (sim.nodeIndex === 0) {
     if (sim.mechanics.hasGrubs) {
       const g = outcomeTier === 'EVEN' ? 2 : 3;
-      wTeam.grubs += g;
-      objLogs.push(`${wTeam.tag} 控下 ${g} 只虚空巢虫`);
+      objTeam.grubs += g;
+      objLogs.push(`${objTeam.tag} 控下 ${g} 只虚空巢虫`);
     } else {
-      wTeam.dragons += 1;
-      objLogs.push(`${wTeam.tag} 拿下首条小龙`);
+      objTeam.dragons += 1;
+      objLogs.push(`${objTeam.tag} 拿下首条小龙`);
     }
   } else if (sim.nodeIndex === 1) {
-    if (sim.mechanics.hasHerald) { wTeam.heralds += 1; objLogs.push(`${wTeam.tag} 控下峡谷先锋`); }
-    const tGain = outcomeTier === 'CRUSH' ? 2 : 1;
+    if (sim.mechanics.hasHerald) {
+      objTeam.heralds += 1;
+      objLogs.push(`${objTeam.tag} 控下峡谷先锋`);
+    } else {
+      objTeam.dragons += 1;
+      objLogs.push(`${objTeam.tag} 控下第二条小龙`);
+    }
+    const tGain = outcomeTier === 'CRUSH' ? 3 : outcomeTier === 'WIN' ? 2 : 1;
     wTeam.towers = Math.min(11, wTeam.towers + tGain);
-    wTeam.players.forEach((p) => (p.gold += tGain * 200));
-    objLogs.push(`${wTeam.tag} 推掉 ${tGain} 座外塔`);
+    addTeamGold(wTeam, tGain * 200);
+    objLogs.push(`${wTeam.tag} 推掉 ${tGain} 座防御塔`);
     if (calloutType === 'DOUBLE_KILL') calloutType = 'TOWER';
   } else if (sim.nodeIndex === 2) {
-    wTeam.dragons += 1;
-    wTeam.towers = Math.min(11, wTeam.towers + (outcomeTier === 'EVEN' ? 1 : 2));
-    wTeam.players.forEach((p) => (p.gold += 250));
-    objLogs.push(`${wTeam.tag} 控下关键小龙并推进中路外塔`);
-    if (calloutType === 'DOUBLE_KILL') calloutType = 'DRAGON';
-  } else if (sim.nodeIndex === 3) {
-    if (sim.mechanics.hasAtakhan && wTeam.atakhan === 0) {
-      wTeam.atakhan += 1;
-      wTeam.players.forEach((p) => (p.gold += 300));
-      objLogs.push(`${wTeam.tag} 抢下厄塔汗全队增益`);
+    if (sim.mechanics.hasAtakhan && objTeam.atakhan === 0) {
+      objTeam.atakhan += 1;
+      addTeamGold(objTeam, 300);
+      objLogs.push(`${objTeam.tag} 抢下厄塔汗全队增益`);
     } else {
-      wTeam.barons += 1;
-      wTeam.players.forEach((p) => (p.gold += 450));
-      objLogs.push(`${wTeam.tag} 拿下纳什男爵`);
+      objTeam.barons += 1;
+      addTeamGold(objTeam, 450);
+      objLogs.push(`${objTeam.tag} 拿下纳什男爵`);
     }
-    wTeam.towers = Math.min(11, wTeam.towers + (outcomeTier === 'CRUSH' ? 2 : 1));
+    objTeam.dragons += 1;
+    const tGain = outcomeTier === 'CRUSH' ? 3 : 2;
+    wTeam.towers = Math.min(11, wTeam.towers + tGain);
+    addTeamGold(wTeam, 250);
+    objLogs.push(`${wTeam.tag} 推进并拔掉 ${tGain} 座防御塔`);
     if (calloutType === 'DOUBLE_KILL') calloutType = 'BARON';
-  } else if (sim.nodeIndex === 4) {
-    wTeam.dragons += 1;
-    const soulTag = sim.mechanics.hasDragonSoul && wTeam.dragons >= 4 ? '（锁定龙魂！）' : '';
-    wTeam.towers = Math.min(11, wTeam.towers + (outcomeTier === 'CRUSH' ? 3 : 2));
-    wTeam.players.forEach((p) => (p.gold += 400));
-    objLogs.push(`${wTeam.tag} 控下小龙${soulTag} 并攻破高地防御塔`);
+  } else if (sim.nodeIndex === 3) {
+    objTeam.dragons += 1;
+    const soulTag = sim.mechanics.hasDragonSoul && objTeam.dragons >= 4 ? '（锁定龙魂！）' : '';
+    const tGain = outcomeTier === 'CRUSH' ? 3 : 2;
+    wTeam.towers = Math.min(11, wTeam.towers + tGain);
+    addTeamGold(wTeam, 400);
+    objLogs.push(
+      sim.mechanics.hasElderDragon
+        ? `${objTeam.tag} 控下关键龙区资源${soulTag}，${wTeam.tag} 攻上高地`
+        : `${objTeam.tag} 控下小龙${soulTag}，${wTeam.tag} 攻破高地防御塔`
+    );
   } else {
-    objLogs.push(sim.mechanics.hasElderDragon ? `${wTeam.tag} 拿下远古巨龙一波终结比赛` : `${wTeam.tag} 赢下终极团战一波推平水晶`);
+    objTeam.barons += 1;
     wTeam.towers = Math.min(11, Math.max(wTeam.towers + 2, 9));
+    objLogs.push(
+      sim.mechanics.hasElderDragon
+        ? `${objTeam.tag} 拿下终极双龙，${wTeam.tag} 赢下决定性团战直扑主水晶`
+        : `${wTeam.tag} 赢下史诗级后期团战一波推平水晶`
+    );
   }
 
+  // 同步主角商店可消费金币 & 其余 9 人自动出装
+  if (sim.shop) {
+    sim.shop.unspentGold += protagGoldEarnedThisStage;
+  }
   for (const side of ['BLUE', 'RED']) {
     sim.teams[side].players.forEach((p) => {
-      p.items = computePlayerItems(p, sim.mechanics?.seasonNum);
+      if (p === protag && sim.shop?.manualShopUsed) {
+        syncProtagonistShopItemsToPlayer(sim);
+      } else {
+        p.items = computePlayerItems(p, sim.mechanics?.seasonNum);
+      }
     });
     sim.teams[side].gold = sim.teams[side].players.reduce((s, p) => s + p.gold, 0);
   }
+
   const goldDiff = sim.teams.BLUE.gold - sim.teams.RED.gold;
   const userGoldDelta = sim.userSide === 'BLUE' ? goldDiff - prevGoldDiff : -(goldDiff - prevGoldDiff);
   sim.goldTimeline.push({ minute: sim.minute, diff: goldDiff });
 
-  const userWonNode = roundWinnerSide === sim.userSide;
+  const allTriggeredMechs = [...blueMechs, ...redMechs];
+  const mechSummary = allTriggeredMechs.length
+    ? `【英雄高光】${allTriggeredMechs.map((m) => `${m.playerIgn}(${m.champName})触发「${m.title}」`).join('；')}。`
+    : '';
+  const itemSummary = itemEventLogs.length ? `【装备与视野事件】${itemEventLogs.join('；')}。` : '';
+
+  const userWonNode = fightWinnerSide === sim.userSide;
   const summaryText =
     `[${sim.minute}分钟 · ${node.title}] 我方执行「${choice.label}」，敌方应对「${enemyChoice.label}」。` +
     `${wTeam.tag}打出 ${winnerKills} 换 ${loserKills}（${outcomeTier === 'CRUSH' ? '大获全胜' : outcomeTier === 'WIN' ? '占得上风' : '势均力敌'}）。` +
-    `${objLogs.join('；')}。当前经济差：${goldDiff >= 0 ? sim.teams.BLUE.tag : sim.teams.RED.tag} 领先 ${(Math.abs(goldDiff) / 1000).toFixed(1)}k。`;
+    `${dualTrackText}。${objLogs.join('；')}。${mechSummary}${itemSummary}` +
+    `当前经济差：${goldDiff >= 0 ? sim.teams.BLUE.tag : sim.teams.RED.tag} 领先 ${(Math.abs(goldDiff) / 1000).toFixed(1)}k。`;
 
   const bannerTitles = {
     FIRST_BLOOD: 'FIRST BLOOD · 第一滴血！',
@@ -693,7 +1322,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     TOWER: 'TURRET DESTROYED · 防御塔告破！',
   };
 
-  // 动态判定本波特写实际参战人数（绝不塞满血看戏的路人！所有入镜英雄全员参与走位、放技能与掉血）
+  // 子弹时间特写剧本构建
   const getSpells = (champId) => {
     const arr = spellsByChampId?.[champId];
     if (Array.isArray(arr) && arr.length >= 4) return arr;
@@ -723,7 +1352,6 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     blueCount = 3; redCount = 3; battleScaleLabel = '3v3 核心团战';
   }
 
-  // 安全区坐标（x: 26%~74%, y: 28%~70%），保证技能框与名字永不贴边裁切
   const SLOT_PRESETS = {
     BLUE: {
       1: [{ x: 34, y: 52 }],
@@ -772,15 +1400,15 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const redFighters = makeFighters(sim.teams.RED, redCount);
   const allFighters = [...blueFighters, ...redFighters];
 
-  const wList = roundWinnerSide === 'BLUE' ? blueFighters : redFighters;
-  const lList = roundWinnerSide === 'BLUE' ? redFighters : blueFighters;
+  const wList = fightWinnerSide === 'BLUE' ? blueFighters : redFighters;
+  const lList = fightWinnerSide === 'BLUE' ? redFighters : blueFighters;
   const w0 = wList[0];
   const w1 = wList[1] || wList[0];
   const w2 = wList[2] || null;
   const l0 = lList[0];
   const l1 = lList[1] || lList[0];
   const l2 = lList[2] || null;
-  const dirToEnemy = roundWinnerSide === 'BLUE' ? 1 : -1;
+  const dirToEnemy = fightWinnerSide === 'BLUE' ? 1 : -1;
   const clampX = (v) => Math.min(72, Math.max(24, Math.round(v)));
   const clampY = (v) => Math.min(68, Math.max(30, Math.round(v)));
 
@@ -804,8 +1432,6 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     );
 
   const f0 = snap();
-
-  // Frame 1: 先手开团（若第3人在场也同步前压施放控制/消耗，绝不看戏）
   const w0OpenSkill = w0.spells[2] || w0.spells[0];
   const d1 = 320 + Math.round(rng() * 140);
   const ov1 = {
@@ -816,7 +1442,6 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   if (l2) ov1[l2.id] = { x: clampX(l2.initX - dirToEnemy * 8), y: clampY(l2.initY - 4), hp: 84, hit: true, dmg: 190 };
   const f1 = snap(ov1);
 
-  // Frame 2: 敌方极限闪现拉开身位 + 敌方反手放真实技能
   const lCounter = l1 !== l0 ? l1 : l0;
   const lCounterSkill = lCounter.spells[0] || lCounter.spells[3];
   const d2 = 290 + Math.round(rng() * 150);
@@ -826,16 +1451,13 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     [w0.id]: { x: clampX(w0.initX + dirToEnemy * 11), y: clampY(l0.initY), hp: 64, hit: true, dmg: d2 },
     [l0.id]: { x: l0FlashX, y: l0FlashY, hp: 66, flashGhost: { x: l0.initX, y: l0.initY }, cast: FLASH_SPELL },
   };
-  if (l1 !== l0) {
-    ov2[l1.id] = { x: clampX(l1.initX - dirToEnemy * 12), y: clampY(w0.initY + 8), lunge: true, cast: lCounterSkill };
-  }
+  if (l1 !== l0) ov2[l1.id] = { x: clampX(l1.initX - dirToEnemy * 12), y: clampY(w0.initY + 8), lunge: true, cast: lCounterSkill };
   if (w2 && l2) {
     ov2[w2.id] = { x: clampX(w2.initX + dirToEnemy * 12), y: clampY(l2.initY + 2), hp: 76, hit: true, dmg: 220 };
     ov2[l2.id] = { x: clampX(l2.initX - dirToEnemy * 10), y: clampY(l2.initY), hp: 72, lunge: true, cast: l2.spells[1] || l2.spells[0] };
   }
   const f2 = snap(ov2);
 
-  // Frame 3: 残血后撤逃跑 + 胜方追击撞击与技能压血（若 3v3，第 3 人同步跟进收割/压血）
   const wChase = w1 !== w0 ? w1 : w0;
   const wChaseSkill = wChase.spells[0] || wChase.spells[1];
   const d3 = 340 + Math.round(rng() * 150);
@@ -844,17 +1466,13 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     [w0.id]: { x: clampX(l0FleeX - dirToEnemy * 11), y: clampY(l0FlashY + 5), hp: 59, lunge: true },
     [l0.id]: { x: l0FleeX, y: l0FlashY, hp: 32, hit: true, dmg: d3 },
   };
-  if (w1 !== w0) {
-    ov3[w1.id] = { x: clampX(l0FleeX - dirToEnemy * 14), y: clampY(l0FlashY - 12), hp: 82, lunge: true, cast: wChaseSkill };
-  } else {
-    ov3[w0.id].cast = wChaseSkill;
-  }
+  if (w1 !== w0) ov3[w1.id] = { x: clampX(l0FleeX - dirToEnemy * 14), y: clampY(l0FlashY - 12), hp: 82, lunge: true, cast: wChaseSkill };
+  else ov3[w0.id].cast = wChaseSkill;
   if (l1 !== l0) ov3[l1.id] = { x: clampX(l1.initX - dirToEnemy * 4), y: clampY(l1.initY + 4), hp: 52, hit: true, dmg: 260 };
   if (w2) ov3[w2.id] = { x: clampX(w2.initX + dirToEnemy * 15), y: clampY(w2.initY - 8), hp: 70, lunge: true, cast: w2.spells[0] };
   if (l2) ov3[l2.id] = { x: clampX(l2.initX - dirToEnemy * 4), y: clampY(l2.initY + 6), hp: 44, hit: true, dmg: 290 };
   const f3 = snap(ov3);
 
-  // Frame 4: 终极技能 [R] 终结击杀！
   const w0Ult = w0.spells[3] || w0.spells[0];
   const d4 = 520 + Math.round(rng() * 260);
   const l1Dead = l1 !== l0 && (!l1.aliveFinal || outcomeTier === 'CRUSH');
@@ -887,7 +1505,11 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     headline: bannerTitles[calloutType] || '赛场激战！',
     subline: killLines[0] || objLogs[0] || '',
     objective: objLogs[0] || '',
-    winnerSide: roundWinnerSide,
+    winnerSide: fightWinnerSide,
+    objWinnerSide,
+    dualTrack: { code: dualTrackCode, text: dualTrackText },
+    championMechanics: allTriggeredMechs,
+    itemEvents: itemEventLogs,
     userWonNode,
     outcomeTier,
     userGoldDelta,
@@ -904,7 +1526,11 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     userChoice: choice.label,
     enemyChoice: enemyChoice.label,
     tacticDuel,
-    winnerSide: roundWinnerSide,
+    winnerSide: fightWinnerSide,
+    objWinnerSide,
+    dualTrack: { code: dualTrackCode, text: dualTrackText },
+    championMechanics: allTriggeredMechs,
+    itemEvents: itemEventLogs,
     userWonNode,
     outcomeTier,
     calloutType,
@@ -917,16 +1543,76 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   sim.events.push(eventRecord);
   sim.nodeIndex += 1;
 
-  const earlyEnd =
-    sim.nodeIndex === 5 &&
-    Math.abs(goldDiff) >= 8500 &&
-    Math.max(sim.teams.BLUE.towers, sim.teams.RED.towers) >= 8;
+  // 4. 弹性比赛节奏控制（1557 速通 / 25m 大龙一波 / Stage 5-6 50m 膀胱局 / 50 滴血守家 / 残血贪塔皮）
+  const userGoldLead = sim.userSide === 'BLUE' ? goldDiff : -goldDiff;
 
-  if (sim.nodeIndex >= sim.nodes.length || earlyEnd) {
-    finalizeSim(sim, earlyEnd ? (goldDiff >= 0 ? 'BLUE' : 'RED') : roundWinnerSide);
+  // (A) Stage 2 结束后：1557 极速平推窗口
+  if (sim.nodeIndex === 2 && userGoldLead >= 4800 && (outcomeTier === 'CRUSH' || userGoldLead >= 6200)) {
+    sim.pendingSpecialChoice = {
+      type: 'SPEEDRUN_1557',
+      leadSide: sim.userSide,
+      title: '🔥 1557 极速平推窗口已开启！',
+      desc: `我方在 ${sim.minute} 分钟已领先 ${(userGoldLead / 1000).toFixed(1)}k 经济并刚打赢一波碾压团！是否直接中推一波 16 分钟平掉主水晶，缔造 1557 级速通名场面？`,
+      options: [
+        { id: 'SPEEDRUN_PUSH', label: '🔥 1557 一波平推！（直接结束比赛）' },
+        { id: 'SAFE_MACRO', label: '🛡️ 稳健运营（回城买装备，继续第 3 阶段）' },
+      ],
+    };
+  } else if (sim.nodeIndex === 1 && userWonNode && rng() < 0.65) {
+    // Stage 1 赢对线后：可选「残血贪兵线吃塔皮 vs 立刻回城逛商店」
+    sim.pendingSpecialChoice = {
+      type: 'LOW_HP_RECALL',
+      title: '⚔️ 击杀后残血抉择：贪一波线还是立刻回城？',
+      desc: `刚打完前期关键碰撞，你目前残血但兵线正要进塔。${invState.hasControlWard ? '（身上有真眼，视野较安全）' : '（身上没带控制守卫，贪线有被敌方打野抓死风险！）'}`,
+      options: [
+        { id: 'SAFE_RECALL', label: '🏠 立刻回城补状态（可打开装备商店自由选购）' },
+        { id: 'GREED_PLATE', label: sim.mechanics?.hasPlates ? '💰 残血贪线吃一层塔皮（高风险高回报）' : '💰 残血推完兵线磨塔血（高风险高回报）' },
+      ],
+    };
   }
 
-  return { ok: true, event: eventRecord, skirmish: sim.lastSkirmish, finished: sim.finished };
+  // (B) Stage 3 结束后：超大优势直接 25 分钟大龙一波结束
+  const midStompEnd =
+    sim.nodeIndex === 3 &&
+    Math.abs(goldDiff) >= 8500 &&
+    Math.max(sim.teams.BLUE.towers, sim.teams.RED.towers) >= 7;
+
+  // (C) Stage 4 结束后：若依然胶着，动态追加 Stage 5（42 分钟膀胱加时）
+  if (sim.nodeIndex === 4 && sim.nodes.length === 4 && (Math.abs(goldDiff) <= 3200 || outcomeTier === 'EVEN')) {
+    sim.nodes.push(buildOvertimeNode(1, sim.mechanics));
+  }
+
+  // (D) Stage 5 结束后：若 42 分钟仍未分胜负，追加 Stage 6（52 分钟史诗大膀胱局）+ 50 滴血守家抉择
+  if (sim.nodeIndex === 5 && sim.nodes.length === 5 && (Math.abs(goldDiff) <= 2800 || outcomeTier === 'EVEN')) {
+    sim.isBladderGame = true;
+    sim.specialEnding = 'BLADDER_50M';
+    sim.nodes.push(buildOvertimeNode(2, sim.mechanics));
+    sim.pendingSpecialChoice = {
+      type: 'NEXUS_50HP',
+      title: '💥 基地 50 滴血生死一线！',
+      desc: '比赛已拖入 50 分钟史诗级大膀胱局！双门牙塔告破，敌方带着超级兵强冲主水晶，基地血量骤降至最后 50 滴血！',
+      options: [
+        { id: 'MIRACLE_DEFENSE', label: '🛡️ 绝境守家反杀一波翻盘！（50 滴血奇迹）' },
+        { id: 'BASE_RACE_GAMBLE', label: '⚡ 孤注一掷 TP 换家偷基地！' },
+      ],
+    };
+  }
+
+  if (midStompEnd) {
+    sim.specialEnding = 'MID_STOMP';
+    finalizeSim(sim, goldDiff >= 0 ? 'BLUE' : 'RED');
+  } else if (sim.nodeIndex >= sim.nodes.length) {
+    if (sim.isBladderGame && !sim.specialEnding) sim.specialEnding = 'BLADDER_50M';
+    finalizeSim(sim, fightWinnerSide);
+  }
+
+  return {
+    ok: true,
+    event: eventRecord,
+    skirmish: sim.lastSkirmish,
+    pendingSpecialChoice: sim.pendingSpecialChoice,
+    finished: sim.finished,
+  };
 }
 
 function finalizeSim(sim, winnerSide) {

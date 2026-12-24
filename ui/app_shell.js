@@ -17,13 +17,28 @@ import {
   undoBpAction,
   swapPickRoles,
   pickAiBpMove,
+  resolveTeamCoach,
 } from '../engine/bp_engine.js';
 import {
   createSimState,
   stepSimNode,
+  resolveSpecialChoice,
+  protagonistBuyItem,
+  protagonistSellItem,
+  protagonistAutoBuy,
   formatPlayerFullName,
   RIFT_TOWERS,
 } from '../engine/sim_engine.js';
+import {
+  SHOP_CATEGORIES,
+  SHOP_STAT_FILTERS,
+  SHOP_ITEMS_BY_ID,
+  getItemIconUrl,
+  getSeasonShopItems,
+  calcEffectiveItemCost,
+  getRecommendedItemIds,
+  evaluateInventoryCombatState,
+} from '../engine/shop_data.js';
 import {
   SUMMONER_SPELLS,
   RUNE_TREES,
@@ -35,6 +50,7 @@ import {
 } from '../engine/loadout_data.js';
 import {
   compileBpDirective,
+  compileStageDirective,
   compileMatchDirective,
   buildMvuSyncPatch,
 } from '../engine/report_compiler.js';
@@ -99,6 +115,11 @@ export class EsportsMatchApp {
     this.simViewMode = 'MAP'; // MAP | SKIRMISH
     this.isOpen = false;
     this.showManualOverride = false;
+    this.showShopModal = false;
+    this.shopCategory = 'RECOMMENDED';
+    this.shopStatFilter = 'ALL';
+    this.shopSelectedItemId = null;
+    this.bpCoaches = { BLUE: null, RED: null };
     this.danmakuEnabled = true;
     this.roleFilter = 'ALL';
     this.searchQuery = '';
@@ -602,6 +623,10 @@ export class EsportsMatchApp {
     const mech = resolveSeasonMechanics(this.config.seasonId, this.config.date);
     const bluePlayers = this.getTeamPlayers(this.config.blueTeamTag, 'BLUE');
     const redPlayers = this.getTeamPlayers(this.config.redTeamTag, 'RED');
+    this.bpCoaches = {
+      BLUE: resolveTeamCoach(this.esportsDb, this.config.blueTeamTag, this.config.seasonId),
+      RED: resolveTeamCoach(this.esportsDb, this.config.redTeamTag, this.config.seasonId),
+    };
 
     this.bp = createBpState({
       banCountPerTeam: mech.banCountPerTeam,
@@ -676,6 +701,7 @@ export class EsportsMatchApp {
           const move = pickAiBpMove(this.bp, this.champions, {
             protagonistSignatures: this.getCombinedTargetSignatures(),
             opChampIds: this.seasonMeta[this.config.seasonId] || [],
+            coachDraftRating: this.bpCoaches?.[cur.side]?.coachStats?.draft || 82,
           });
           if (move) {
             const res = applyBpAction(this.bp, move, this.championsById);
@@ -704,6 +730,7 @@ export class EsportsMatchApp {
       mechanics: mech,
       championsById: this.championsById,
       seasonInfo: this.seasons[this.config.seasonId],
+      coaches: this.bpCoaches,
       extraNote: this.bpExtraNote,
       sideSelectionNote: this.sideSelectionNote || '',
       isScrim: Boolean(this.isScrim),
@@ -763,7 +790,12 @@ export class EsportsMatchApp {
       userRole: this.config.userRole,
       opChampIds: this.seasonMeta[this.config.seasonId] || [],
       loadouts: this.loadouts,
+      coaches: this.bpCoaches,
     });
+    this.showShopModal = false;
+    this.shopCategory = 'RECOMMENDED';
+    this.shopStatFilter = 'ALL';
+    this.shopSelectedItemId = null;
     this.simViewMode = 'MAP';
 
     const casters = pickSeasonCasters(this.seasons[this.config.seasonId]);
@@ -1334,8 +1366,16 @@ export class EsportsMatchApp {
     const renderRosterCol = (side) => {
       const isRed = side === 'RED';
       const picks = bp.picks[side];
+      const coach = this.bpCoaches?.[side];
+      const coachHtml = coach
+        ? `<div style="padding:4px 8px;margin-bottom:4px;border-radius:4px;border:1px solid ${isRed ? 'rgba(232,64,87,0.45)' : 'rgba(10,200,249,0.45)'};background:rgba(5,12,24,0.82);font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:4px;">
+             <span style="color:${isRed ? '#ff99a8' : '#7ce6ff'};font-weight:800;">👔 ${esc(coach.name)}</span>
+             <span style="color:#dfc184;font-size:10.5px;">BP ${coach.coachStats?.draft ?? 82} · 运营 ${coach.coachStats?.macro ?? 82}</span>
+           </div>`
+        : '';
       return `
         <div class="em-roster-col">
+          ${coachHtml}
           ${picks
             .map((slot, idx) => {
               const c = slot.champId ? this.championsById[slot.champId] : null;
@@ -1703,6 +1743,14 @@ export class EsportsMatchApp {
           ${cutinHtml}
           ${flashGhosts}
           ${heroNodes}
+          ${
+            (sk.dualTrack?.text || (sk.championMechanics && sk.championMechanics.length))
+              ? `<div style="position:absolute;left:12px;right:12px;bottom:56px;z-index:12;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none;">
+                   ${sk.dualTrack?.text ? `<span style="padding:3px 9px;border-radius:4px;background:rgba(5,12,24,0.92);border:1px solid #0ac8f9;color:#bfefff;font-size:11px;font-weight:800;">${esc(sk.dualTrack.text)}</span>` : ''}
+                   ${(sk.championMechanics || []).map((cm) => `<span style="padding:3px 9px;border-radius:4px;background:rgba(38,24,4,0.92);border:1px solid #ffd875;color:#ffd875;font-size:11px;font-weight:800;">✨ ${esc(cm.playerIgn)}(${esc(cm.champName)}) · ${esc(cm.title)}</span>`).join('')}
+                 </div>`
+              : ''
+          }
           <div class="em-bt-footer">
             <div class="em-bt-caption" style="padding:6px 12px;background:rgba(4,10,20,0.92);border-left:3px solid #dfc184;font-size:13px;color:#fff5dc;max-width:66%;font-weight:700;">
               ${esc(frame.caption)}
@@ -1735,7 +1783,14 @@ export class EsportsMatchApp {
             <div style="font-size:12px;color:#b2bfd0;line-height:1.5;">
               ${curNode ? `即将进入 <strong style="color:#fff5dc;">${curNode.minute} 分钟 · ${esc(curNode.title)}</strong>，核心争夺：<strong style="color:#7ce6ff;">${esc(curNode.objective)}</strong>。请在下方选择战术决策卡开战！` : `本局比赛已结束！点击下方按钮查看 MVP 并生成第 2 轮赛后导演战报。`}
             </div>
-            ${sim.lastSkirmish ? `<button class="em-btn" style="align-self:flex-start;" data-act="show-skirmish">🎬 回看上波实战特写</button>` : ''}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              ${sim.lastSkirmish ? `<button class="em-btn" data-act="show-skirmish">🎬 回看上波实战特写</button>` : ''}
+              ${
+                sim.events.length > 0 && !sim.finished
+                  ? `<button class="em-btn em-btn-blue" data-act="send-stage-report">${(sim.sentStageIndices || []).includes(sim.events.length - 1) ? `✅ 已发第 ${sim.events.length} 阶段（可重发）` : `📤 发送第 ${sim.events.length} 阶段战报给 AI`}</button>`
+                  : ''
+              }
+            </div>
             <div style="max-height:175px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-top:4px;">
               ${sim.events.slice(-3).reverse().map((ev) => `<div style="font-size:11.5px;padding:6px 8px;background:rgba(255,255,255,0.05);border-left:2.5px solid #c8aa6e;line-height:1.45;">${esc(ev.summary)}</div>`).join('')}
             </div>
@@ -1801,7 +1856,22 @@ export class EsportsMatchApp {
         <div class="em-battle-stage-wide">
           ${renderMainCanvas()}
           ${drawerHtml}
+          ${this.showShopModal ? this.renderShopModal() : ''}
         </div>
+
+        ${
+          sim.pendingSpecialChoice
+            ? `<div style="margin:6px 0;padding:10px 14px;border-radius:6px;border:1.5px solid #ffd875;background:linear-gradient(135deg,rgba(46,24,6,0.95),rgba(16,12,24,0.95));display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;box-shadow:0 0 18px rgba(255,216,117,0.22);">
+                 <div style="flex:1;min-width:220px;">
+                   <div style="font-size:13.5px;font-weight:900;color:#ffd875;">${esc(sim.pendingSpecialChoice.title)}</div>
+                   <div style="font-size:11.5px;color:#e6d5b2;margin-top:3px;line-height:1.45;">${esc(sim.pendingSpecialChoice.desc)}</div>
+                 </div>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                   ${(sim.pendingSpecialChoice.options || []).map((opt, idx) => `<button class="em-btn ${idx === 0 ? 'em-btn-gold' : 'em-btn-blue'}" data-act="sim-special-choice" data-special-opt="${esc(opt.id)}">${esc(opt.label)}</button>`).join('')}
+                 </div>
+               </div>`
+            : ''
+        }
 
         <div class="em-battle-deck">
           <div class="em-my5-strip">
@@ -1845,10 +1915,160 @@ export class EsportsMatchApp {
               : `<button class="em-btn em-btn-gold" style="font-size:15px;font-weight:900;" data-act="to-match-report">🏆 ${esc(sim.teams[sim.winner].tag)} 获胜！查看 MVP 并生成第 2 轮赛后战报 →</button>`
           }
 
-          <button class="em-btn" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;" data-act="toggle-stats">
-            <span style="font-size:16px;">📊</span>
-            <span>${this.showStatsDrawer ? '收起数据' : '详细KDA/装备'}</span>
-          </button>
+          <div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+            <button class="em-btn em-btn-gold" style="padding:6px 10px;font-size:11.5px;font-weight:800;" data-act="toggle-shop">
+              🛒 装备商店 (💰${sim.shop?.unspentGold ?? 0}G)
+            </button>
+            <button class="em-btn" style="padding:5px 10px;font-size:11.5px;" data-act="toggle-stats">
+              📊 ${this.showStatsDrawer ? '收起数据' : '详细KDA/装备'}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  renderShopModal() {
+    const sim = this.sim;
+    if (!sim) return '';
+    const seasonNum = sim.mechanics?.seasonNum || 15;
+    const protag = sim.teams[sim.userSide].players.find((p) => p.isProtagonist) || sim.teams[sim.userSide].players[0];
+    const allSeasonItems = getSeasonShopItems(seasonNum);
+    const recIds = new Set(getRecommendedItemIds(protag?.role || sim.userRole, protag?.champArchetype || 'balanced', seasonNum));
+    const invIds = sim.shop?.inventoryIds || [];
+    const gold = sim.shop?.unspentGold ?? 0;
+    const invEval = evaluateInventoryCombatState(invIds);
+    const invState = { ...invEval.flags, flashReady: sim.shop?.flashReady !== false };
+
+    const eraLabel = seasonNum <= 4 ? 'S1-S4 远古商店（含冥火/400先知）' : seasonNum <= 10 ? 'S5-S10 经典商店' : seasonNum <= 13 ? 'S11-S13 神话商店' : 'S14-S16 现代商店';
+
+    const filtered = allSeasonItems.filter((it) => {
+      if (this.shopCategory === 'RECOMMENDED') {
+        if (!recIds.has(it.id) && it.tier !== 'consumable' && it.tier !== 'boots') return false;
+      } else if (this.shopCategory !== 'ALL') {
+        if (!(it.cat || []).includes(this.shopCategory)) return false;
+      }
+      if (this.shopStatFilter !== 'ALL') {
+        if (!(it.stats || []).includes(this.shopStatFilter)) return false;
+      }
+      return true;
+    });
+
+    const selectedItem =
+      (this.shopSelectedItemId ? SHOP_ITEMS_BY_ID[this.shopSelectedItemId] : null) ||
+      filtered[0] ||
+      allSeasonItems[0];
+    const selCostInfo = selectedItem ? calcEffectiveItemCost(selectedItem, invIds) : { cost: 0, consumedIndices: [] };
+    const canBuySel = selectedItem && gold >= selCostInfo.cost && (invIds.length < 6 || selCostInfo.consumedIndices.length > 0);
+
+    const invSlotsHtml = Array.from({ length: 6 }, (_, idx) => {
+      const id = invIds[idx];
+      const it = id ? SHOP_ITEMS_BY_ID[id] : null;
+      if (!it) {
+        return `<div style="width:40px;height:40px;border-radius:4px;border:1px dashed rgba(200,170,110,0.35);background:rgba(4,10,20,0.6);display:flex;align-items:center;justify-content:center;color:#4a5568;font-size:10px;">空</div>`;
+      }
+      return `<button data-act="shop-sell" data-slot="${idx}" title="点击出售 ${esc(it.name)}（返还 ${Math.round(it.cost * 0.7)}G）" style="position:relative;width:40px;height:40px;padding:0;border-radius:4px;border:1.5px solid #dfc184;background:#08101d;cursor:pointer;overflow:hidden;">
+        <img src="${esc(getItemIconUrl(it))}" style="width:100%;height:100%;object-fit:cover;" />
+        <span style="position:absolute;bottom:0;right:0;background:rgba(0,0,0,0.82);color:#fca5a5;font-size:9px;padding:0 2px;">卖</span>
+      </button>`;
+    }).join('');
+
+    return `
+      <div class="em-shop-overlay">
+        <div class="em-shop-header">
+          <div>
+            <strong style="color:#ffd875;font-size:14px;">🛒 召唤师峡谷装备商店 · ${esc(eraLabel)}</strong>
+            <span style="margin-left:10px;font-size:12px;color:#7ce6ff;">主角：${esc(protag?.fullName || '')}（${esc(protag?.champName || '')}）</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:13px;font-weight:900;color:#ffd875;padding:3px 10px;border-radius:4px;background:rgba(200,170,110,0.18);border:1px solid #dfc184;">💰 可用金币：${gold} G</span>
+            <button class="em-btn em-btn-blue" style="padding:4px 10px;font-size:11.5px;" data-act="shop-auto-buy">⚡ 一键推荐购买</button>
+            <button class="em-btn" style="padding:4px 10px;font-size:11.5px;" data-act="toggle-shop">✕ 关闭商店</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
+          ${SHOP_CATEGORIES.map((c) => `<button class="em-btn ${this.shopCategory === c.id ? 'em-btn-gold' : ''}" style="padding:3px 9px;font-size:11px;" data-act="shop-cat" data-cat="${esc(c.id)}">${esc(c.label)}</button>`).join('')}
+        </div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;">
+          ${SHOP_STAT_FILTERS.map((f) => `<button class="em-btn ${this.shopStatFilter === f.id ? 'em-btn-blue' : ''}" style="padding:2px 7px;font-size:10.5px;" data-act="shop-stat" data-stat="${esc(f.id)}">${esc(f.label)}</button>`).join('')}
+        </div>
+
+        <div class="em-shop-body">
+          <div class="em-shop-grid">
+            ${filtered
+              .map((it) => {
+                const cInfo = calcEffectiveItemCost(it, invIds);
+                const isSel = selectedItem && selectedItem.id === it.id;
+                const affordable = gold >= cInfo.cost;
+                const isOwned = invIds.includes(it.id);
+                return `
+                  <div class="em-shop-item ${isSel ? 'selected' : ''} ${affordable ? '' : 'too-expensive'}" data-act="shop-select" data-item-id="${esc(it.id)}">
+                    <img src="${esc(getItemIconUrl(it))}" alt="${esc(it.name)}" />
+                    <div class="em-shop-item-name">${esc(it.name)}</div>
+                    <div class="em-shop-item-cost" style="color:${affordable ? '#ffd875' : '#8d9aab'};">
+                      ${cInfo.cost < it.cost ? `<span style="color:#6ee7b7;">${cInfo.cost}G</span>` : `${it.cost}G`}
+                      ${isOwned ? ' ✓' : ''}
+                    </div>
+                  </div>
+                `;
+              })
+              .join('') || '<div style="color:#8d9aab;font-size:12px;padding:16px;">当前筛选下暂无装备</div>'}
+          </div>
+
+          <div class="em-shop-detail">
+            ${
+              selectedItem
+                ? `
+                  <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
+                    <img src="${esc(getItemIconUrl(selectedItem))}" style="width:46px;height:46px;border-radius:5px;border:1.5px solid #dfc184;" />
+                    <div>
+                      <div style="font-size:13.5px;font-weight:900;color:#fff5dc;">${esc(selectedItem.name)}</div>
+                      <div style="font-size:12px;color:#ffd875;font-weight:700;">
+                        原价 ${selectedItem.cost}G ${selCostInfo.cost < selectedItem.cost ? `→ 合成抵扣后 <span style="color:#6ee7b7;">${selCostInfo.cost}G</span>` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <div style="font-size:11.5px;color:#93c5fd;margin-bottom:6px;line-height:1.5;">
+                    ${esc(selectedItem.desc || '实用装备')}
+                  </div>
+                  ${
+                    (selectedItem.from || []).length
+                      ? `<div style="margin-bottom:8px;">
+                           <div style="font-size:10.5px;color:#8d9aab;margin-bottom:4px;">合成路线（已拥有件自动抵扣金币）：</div>
+                           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                             ${selectedItem.from
+                               .map((cid) => {
+                                 const comp = SHOP_ITEMS_BY_ID[cid];
+                                 if (!comp) return '';
+                                 const hasIt = invIds.includes(cid);
+                                 return `<div data-act="shop-select" data-item-id="${esc(comp.id)}" style="cursor:pointer;display:flex;align-items:center;gap:4px;padding:3px 6px;border-radius:4px;border:1px solid ${hasIt ? '#34d399' : 'rgba(148,163,184,0.35)'};background:rgba(5,12,24,0.8);font-size:10.5px;">
+                                   <img src="${esc(getItemIconUrl(comp))}" style="width:20px;height:20px;border-radius:2px;" />
+                                   <span style="color:${hasIt ? '#6ee7b7' : '#cbd5e1'};">${esc(comp.name)} (${comp.cost}G)${hasIt ? ' ✓' : ''}</span>
+                                 </div>`;
+                               })
+                               .join('')}
+                           </div>
+                         </div>`
+                      : ''
+                  }
+                  <button class="em-btn em-btn-gold" style="width:100%;padding:8px;font-weight:900;" data-act="shop-buy" data-item-id="${esc(selectedItem.id)}" ${canBuySel ? '' : 'disabled'}>
+                    ${canBuySel ? `💰 购买 ${esc(selectedItem.name)}（花费 ${selCostInfo.cost}G）` : gold < selCostInfo.cost ? `金币不足（还差 ${selCostInfo.cost - gold}G）` : '装备栏已满（请先点击下方出售）'}
+                  </button>
+                `
+                : ''
+            }
+
+            <div style="margin-top:auto;padding-top:10px;border-top:1px solid rgba(200,170,110,0.28);">
+              <div style="font-size:11px;color:#dfc184;font-weight:800;margin-bottom:5px;">🎒 主角当前装备栏（点击可 70% 出售）：</div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">${invSlotsHtml}</div>
+              <div style="font-size:10.5px;color:#b2bfd0;display:flex;flex-wrap:wrap;gap:6px;">
+                <span style="color:${invState.hasControlWard ? '#6ee7b7' : '#fca5a5'};">${invState.hasControlWard ? '👁️ 已带真眼（防Gank）' : '⚠️ 未带真眼（易被抓）'}</span>
+                <span style="color:${invState.hasZhonya || invState.hasGA || invState.hasQss || invState.hasMaw ? '#6ee7b7' : '#9ba7b8'};">${invState.hasZhonya || invState.hasGA || invState.hasQss || invState.hasMaw ? '🛡️ 已有保命装' : '⚔️ 纯输出装'}</span>
+                <span style="color:${invState.flashReady ? '#ffd875' : '#9ba7b8'};">${invState.flashReady ? '⚡ 闪现就绪' : '⏳ 闪现冷却中'}</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -2167,9 +2387,11 @@ export class EsportsMatchApp {
         }
         if (act === 'bp-undo') { undoBpAction(this.bp); return this.render(); }
         if (act === 'bp-ai-step') {
+          const curStep = getCurrentBpStep(this.bp);
           const move = pickAiBpMove(this.bp, this.champions, {
             protagonistSignatures: this.getCombinedTargetSignatures(),
             opChampIds: this.seasonMeta[this.config.seasonId] || [],
+            coachDraftRating: this.bpCoaches?.[curStep?.side]?.coachStats?.draft || 82,
           });
           if (move) {
             const res = applyBpAction(this.bp, move, this.championsById);
@@ -2188,9 +2410,11 @@ export class EsportsMatchApp {
           }
           let lastStep = null, lastMove = null;
           while (!this.bp.finished) {
+            const curStep = getCurrentBpStep(this.bp);
             const move = pickAiBpMove(this.bp, this.champions, {
               protagonistSignatures: this.getCombinedTargetSignatures(),
               opChampIds: this.seasonMeta[this.config.seasonId] || [],
+              coachDraftRating: this.bpCoaches?.[curStep?.side]?.coachStats?.draft || 82,
             });
             if (!move) break;
             const res = applyBpAction(this.bp, move, this.championsById);
@@ -2343,6 +2567,68 @@ export class EsportsMatchApp {
           this.simViewMode = 'SKIRMISH';
           this.playSkirmishTimeline();
           return;
+        }
+        if (act === 'toggle-shop') {
+          this.showShopModal = !this.showShopModal;
+          if (this.showShopModal) this.showStatsDrawer = false;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'shop-cat') { this.shopCategory = el.getAttribute('data-cat') || 'ALL'; return this.render(); }
+        if (act === 'shop-stat') { this.shopStatFilter = el.getAttribute('data-stat') || 'ALL'; return this.render(); }
+        if (act === 'shop-select') { this.shopSelectedItemId = el.getAttribute('data-item-id'); return this.render(); }
+        if (act === 'shop-buy') {
+          const id = el.getAttribute('data-item-id');
+          const r = protagonistBuyItem(this.sim, id);
+          if (r.ok) {
+            soundEngine.playClick();
+            this.toast(`✅ 已购买【${r.item.name}】（花费 ${r.spent}G，余额 ${r.gold}G）`);
+          } else {
+            this.toast(`⚠️ ${r.reason}`);
+          }
+          return this.render();
+        }
+        if (act === 'shop-sell') {
+          const slot = Number(el.getAttribute('data-slot'));
+          const r = protagonistSellItem(this.sim, slot);
+          if (r.ok) {
+            soundEngine.playClick();
+            this.toast(`💰 已出售【${r.soldItem.name}】，返还 ${r.refund}G`);
+          }
+          return this.render();
+        }
+        if (act === 'shop-auto-buy') {
+          const r = protagonistAutoBuy(this.sim);
+          this.toast(r.ok ? `⚡ 已一键购入：${r.bought.join('、')}` : '当前金币暂不足以购买下一件推荐装备');
+          return this.render();
+        }
+        if (act === 'sim-special-choice') {
+          const optId = el.getAttribute('data-special-opt');
+          const r = resolveSpecialChoice(this.sim, optId);
+          if (r.ok) {
+            soundEngine.playClick();
+            if (r.message) this.toast(r.message);
+            if (r.openShop) this.showShopModal = true;
+            if (r.finished) return this.enterMatchReportStage();
+          }
+          return this.render();
+        }
+        if (act === 'send-stage-report') {
+          const stageIdx = (this.sim?.events?.length || 1) - 1;
+          const stageDir = compileStageDirective({
+            sim: this.sim,
+            stageIndex: stageIdx,
+            seasonInfo: this.seasons[this.config.seasonId],
+            isScrim: Boolean(this.isScrim),
+          });
+          if (!stageDir) return this.toast('暂无可发送的阶段战报');
+          const r = await sendDirectiveToSillyTavern(stageDir, null);
+          if (r.ok) {
+            if (!this.sim.sentStageIndices) this.sim.sentStageIndices = [];
+            if (!this.sim.sentStageIndices.includes(stageIdx)) this.sim.sentStageIndices.push(stageIdx);
+          }
+          this.toast(r.ok ? `📤 第 ${stageIdx + 1} 阶段战报已发给正文 AI！写完后可回到这里买装备打下一阶段` : r.message);
+          return this.render();
         }
         if (act === 'to-match-report') return this.enterMatchReportStage();
         if (act === 'rebuild-match-report') {

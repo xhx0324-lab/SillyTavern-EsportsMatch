@@ -24,6 +24,7 @@ export function compileBpDirective({
   mechanics,
   championsById,
   seasonInfo = null,
+  coaches = null,
   extraNote = '',
   sideSelectionNote = '',
   isScrim = false,
@@ -60,6 +61,9 @@ export function compileBpDirective({
     `- **赛季与规则**：${mechanics.seasonId}（${mechanics.date}）｜${mechanics.summaryTags.join(' / ')}${bp.fearless ? '（全局无畏征召已生效）' : ''}`,
     ``,
     `### 二、禁用与最终阵容（含基石符文与召唤师技能）`,
+    coaches?.BLUE || coaches?.RED
+      ? `- **双方主教练**：蓝方 ${coaches?.BLUE ? `${coaches.BLUE.name}（BP ${coaches.BLUE.coachStats?.draft ?? 82} / 运营 ${coaches.BLUE.coachStats?.macro ?? 82} · ${coaches.BLUE.coachStats?.style || '均衡'}）` : '待定'} ｜ 红方 ${coaches?.RED ? `${coaches.RED.name}（BP ${coaches.RED.coachStats?.draft ?? 82} / 运营 ${coaches.RED.coachStats?.macro ?? 82} · ${coaches.RED.coachStats?.style || '均衡'}）` : '待定'}`
+      : '',
     `- **蓝方 ${blueTag} Ban**：${fmtBans(bp.bans.BLUE)}`,
     `- **红方 ${redTag} Ban**：${fmtBans(bp.bans.RED)}`,
     ``,
@@ -111,8 +115,31 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
       : '';
 
   const timelineText = sim.events
-    .map((ev, idx) => `${idx + 1}. ${ev.summary}${ev.kills.length ? `\n   · 关键击杀：${ev.kills.slice(0, 3).join('；')}` : ''}`)
+    .map((ev, idx) => {
+      const extraParts = [];
+      if (ev.dualTrack?.text) extraParts.push(`   · 双轨结果：${ev.dualTrack.text}`);
+      if (ev.championMechanics?.length) {
+        extraParts.push(
+          `   · 英雄专属高光：${ev.championMechanics.map((cm) => `${cm.playerIgn}(${cm.champName})触发「${cm.title}」`).join('；')}`
+        );
+      }
+      if (ev.itemEvents?.length) {
+        extraParts.push(`   · 装备/视野事件：${ev.itemEvents.join('；')}`);
+      }
+      if (ev.kills?.length) extraParts.push(`   · 关键击杀：${ev.kills.slice(0, 3).join('；')}`);
+      return `${idx + 1}. ${ev.summary}${extraParts.length ? '\n' + extraParts.join('\n') : ''}`;
+    })
     .join('\n');
+
+  const specialEndingMap = {
+    SPEEDRUN_1557: '🔥 【名场面速通 · 1557 级极速平推】（请重点渲染 16 分钟极速碾压、全场观众与解说震惊失声、对手心态崩盘！）',
+    BLADDER_50M: '⏱️ 【50 分钟史诗大膀胱局】（全员六神装+合剂+65 秒复活时间，请重点渲染令人窒息的后期运营与屏息团战！）',
+    NEXUS_50HP: '💥 【基地 50 滴血史诗翻盘/绝命换家】（主水晶仅剩 50 滴血时的绝境瞬间，请拉满全场沸腾与解说破音的史诗张力！）',
+    MID_STOMP: '⚡ 【中期大龙一波碾压终结】',
+  };
+  const specialEndingLine = sim.specialEnding && specialEndingMap[sim.specialEnding]
+    ? `- **特殊终局标签**：${specialEndingMap[sim.specialEnding]}`
+    : '';
 
   const dailyCast = pickDailyBroadcastTeam(seasonInfo, (typeof mechanics !== 'undefined' ? mechanics : sim?.mechanics)?.date || '');
   const castHint = dailyCast.casters.join('、') + (dailyCast.host ? ` ｜ 赛后采访主持：${dailyCast.host}` : '');
@@ -126,6 +153,7 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     `### 一、赛事与终局概览`,
     `- **对阵与胜负**：${isScrim ? '内部训练赛（Scrims · 保密）' : (m.tournament || 'LPL 常规赛')}｜${m.round || '第 1 局'}（${m.bo || 'BO3'}）｜**${winnerTag} 击败 ${loserTag}**（时长 ${sim.minute} 分钟，主角方${userWon ? '获胜' : '落败'}）`,
     `- **版本红线**：${mech.seasonId}（${mech.date}）｜${mech.hasAtakhan ? '有厄塔汗' : '无厄塔汗'}｜${mech.hasGrubs ? '有巢虫' : '无巢虫'}｜${mech.hasDragonSoul ? '有龙魂' : '无龙魂'}`,
+    specialEndingLine,
     `- **团队数据**：蓝方 ${blue.tag}（人头 ${blue.kills}｜推塔 ${blue.towers}｜小龙 ${blue.dragons}｜大龙 ${blue.barons}｜经济 ${(blue.gold / 1000).toFixed(1)}k） vs 红方 ${red.tag}（人头 ${red.kills}｜推塔 ${red.towers}｜小龙 ${red.dragons}｜大龙 ${red.barons}｜经济 ${(red.gold / 1000).toFixed(1)}k）`,
     comboLine,
     sim.mvp
@@ -177,7 +205,66 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     lines.push(`- **玩家补充剧情要求**：${extraNote.trim()}`);
   }
 
-  return lines.filter((l) => l !== undefined).join('\n');
+  return lines.filter((l) => l !== undefined && l !== '').join('\n');
+}
+
+/**
+ * V2.4 新增：单阶段实时分段战报导演指令（不限制字数，由玩家预设自由控制篇幅；严格在当前阶段末尾停笔）
+ */
+export function compileStageDirective({
+  sim,
+  stageIndex = null,
+  seasonInfo = null,
+  extraNote = '',
+  isScrim = false,
+}) {
+  const idx = stageIndex !== null && stageIndex !== undefined ? stageIndex : sim.events.length - 1;
+  const ev = sim.events[idx];
+  if (!ev) return '';
+
+  const m = sim.matchMeta;
+  const mech = sim.mechanics;
+  const blue = sim.teams.BLUE;
+  const red = sim.teams.RED;
+  const protag = sim.teams[sim.userSide].players.find((p) => p.isProtagonist) || sim.teams[sim.userSide].players[0];
+  const dailyCast = pickDailyBroadcastTeam(seasonInfo, mech?.date || '');
+  const castHint = dailyCast.casters.join('、');
+
+  const protagItemsText = (protag?.items || []).map((it) => it.name).join('、') || '出门装';
+  const stageNum = idx + 1;
+
+  const lines = [
+    isScrim
+      ? `[内部训练赛分阶段战报 · 第 ${stageNum} 阶段 · 严格保密 · 唯一事实源]`
+      : `[前端分阶段战报 · 第 ${stageNum} 阶段 · 唯一事实源]`,
+    `本局正在按阶段实时推进。请承接上文，**只描写当前阶段（截至比赛第 ${ev.minute} 分钟）的赛场画面、操作博弈、队内语音与${isScrim ? '教练组观察' : '解说反应'}**，严禁篡改下方事实！`,
+    ``,
+    `### 一、当前阶段实况（第 ${stageNum} 阶段 · ${ev.minute} 分钟）`,
+    `- **对阵**：${isScrim ? '内部训练赛（保密）' : (m.tournament || 'LPL 常规赛')}｜${m.round || '第 1 局'}｜蓝方 ${blue.tag} vs 红方 ${red.tag}（${mech.seasonId}）`,
+    `- **阶段标题**：${ev.title}`,
+    `- **双方战术抉择**：我方执行「${ev.userChoice}」 vs 敌方应对「${ev.enemyChoice}」${ev.tacticDuel?.summary ? `（${ev.tacticDuel.summary}）` : ''}`,
+    ev.dualTrack?.text ? `- **双轨结果（资源 vs 团战）**：${ev.dualTrack.text}` : '',
+    `- **阶段战况**：${ev.summary}`,
+    ev.kills?.length ? `- **本阶段关键击杀**：${ev.kills.join('；')}` : '',
+    ev.championMechanics?.length
+      ? `- **英雄专属机制高光**：${ev.championMechanics.map((cm) => `${cm.playerIgn}(${cm.champName}) 触发【${cm.title}】— ${cm.desc}`).join('；')}`
+      : '',
+    ev.itemEvents?.length ? `- **装备与视野事件**：${ev.itemEvents.join('；')}` : '',
+    `- **实时比分与经济**：${blue.tag} ${blue.kills}:${red.kills} ${red.tag}｜推塔 ${blue.towers}:${red.towers}｜小龙 ${blue.dragons}:${red.dragons}｜大龙 ${blue.barons}:${red.barons}｜当前经济差 ${ev.goldDiff >= 0 ? blue.tag : red.tag} 领先 ${(Math.abs(ev.goldDiff) / 1000).toFixed(1)}k`,
+    protag ? `- **主角当前状态**：${protag.fullName}（${protag.champName}）｜KDA ${protag.k}/${protag.d}/${protag.a}｜补刀 ${protag.cs}｜当前装备：${protagItemsText}` : '',
+    ``,
+    `### 二、正文描写与【强制阶段停笔门禁】`,
+    `- 篇幅与细节由当前预设自由发挥，请充分刻画主角（${ROLE_CN[sim.userRole] || sim.userRole}）第一视角微操、兵线/视野博弈与队内麦克风语音。`,
+    isScrim
+      ? `- **【训练赛保密红线】** 无观众、无官方直播、无解说席，严禁出现公开弹幕与评分面板！`
+      : `- 解说席参考当季解说（${castHint}），无需输出 \`<live_panel>\` / \`<map_tracker>\` / \`<game_scoreboard>\`。`,
+    `- **【强制停笔门禁（铁律）】写完本阶段（截至第 ${ev.minute} 分钟）后必须立即停笔！严禁提前编造后续阶段团战、严禁提前结束比赛、严禁在本阶段输出 \`<hupu_rating>\` 或 \`<tieba_rating>\`！** 停笔后提示玩家回到局内模拟器购买装备并进入下一阶段。`,
+  ];
+
+  if (extraNote && extraNote.trim()) {
+    lines.push(`- **玩家补充剧情要求**：${extraNote.trim()}`);
+  }
+  return lines.filter((l) => l !== undefined && l !== '').join('\n');
 }
 
 export function buildMvuSyncPatch(sim) {
