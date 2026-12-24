@@ -815,7 +815,7 @@ export function evaluateTeamTacticalBonus({
     if (p.champArchetype === 'hypercarry') hyperCount++;
     if (p.champArchetype === 'poke') pokeCount++;
     if (p.champArchetype === 'assassin' || p.champArchetype === 'bruiser') earlyCount++;
-    const items = computePlayerItems(p, seasonNum);
+    const items = p.isProtagonist && Array.isArray(p.items) ? p.items : computePlayerItems(p, seasonNum);
     // 仅统计已合成的核心大件/二级鞋数量（散件、药水、真眼不虚增成装战力）
     completedItems += items.filter((it) => it.isCompleted).length;
   }
@@ -844,16 +844,16 @@ export function evaluateTeamTacticalBonus({
     }
   }
 
-  // 3. 阵容前中后期曲线 & 缺前排惩罚
-  if (nodeIndex <= 1 && earlyCount >= 2) {
+  // 3. 阵容前中后期曲线 & 缺前排惩罚（适配 12 节点 4 阶段节奏）
+  if (nodeIndex <= 2 && earlyCount >= 2) {
     bonus += 2.4;
     tags.push('前期强势阵容 (+2.4)');
   }
-  if (nodeIndex >= 4 && hyperCount >= 2) {
+  if (nodeIndex >= 6 && hyperCount >= 2) {
     bonus += 3.6;
     tags.push('后期双大核接管 (+3.6)');
   }
-  const isHardEngageChoice = ['CONTEST_HERALD', 'FRONT_TO_BACK', 'FORCE_BARON', 'ALL_IN_ENGAGE', 'CLUTCH_TEAMFIGHT'].includes(choiceId);
+  const isHardEngageChoice = ['CONTEST_HERALD', 'CONTEST_DRAGON', 'FRONT_TO_BACK', 'FORCE_BARON', 'ALL_IN_ENGAGE', 'CLUTCH_TEAMFIGHT'].includes(choiceId);
   if (isHardEngageChoice) {
     if (engageCount >= 2) {
       bonus += 3.0;
@@ -863,9 +863,18 @@ export function evaluateTeamTacticalBonus({
       tags.push('⚠️缺前排强开 (-3.2)');
     }
   }
-  if (['POKE_SIEGE', 'SETUP_VISION_TRAP'].includes(choiceId) && pokeCount >= 1) {
-    bonus += 2.5;
-    tags.push('Poke拉扯契合 (+2.5)');
+  if (['POKE_SIEGE', 'SETUP_VISION_TRAP'].includes(choiceId)) {
+    if (pokeCount >= 1) {
+      bonus += 2.5;
+      tags.push('Poke拉扯契合 (+2.5)');
+    } else if (hyperCount >= 1) {
+      bonus += 1.8;
+      tags.push('远程推塔拉扯 (+1.8)');
+    }
+  }
+  if (['SAFE_FARM', 'DEFEND_SCALE'].includes(choiceId) && hyperCount >= 1) {
+    bonus += 2.0;
+    tags.push('后期大核发育契合 (+2.0)');
   }
 
   // 4. 召唤师技能真实加成
@@ -896,7 +905,7 @@ export function evaluateTeamTacticalBonus({
     bonus += 2.8;
     tags.push(`多TP支援牵制 (+2.8)`);
   }
-  if (['SAFE_FARM', 'DEFEND_SCALE', 'COUNTER_ENGAGE'].includes(choiceId) && (defSpellCount >= 2 || tankRune >= 1 || scaleRune >= 2)) {
+  if (['SAFE_FARM', 'DEFEND_SCALE', 'COUNTER_ENGAGE'].includes(choiceId) && (defSpellCount >= 1 || tankRune >= 1 || scaleRune >= 1)) {
     bonus += 2.4;
     tags.push('防守技能/发育符文 (+2.4)');
   }
@@ -904,9 +913,14 @@ export function evaluateTeamTacticalBonus({
     bonus += 2.2;
     tags.push('持续团战符文 (+2.2)');
   }
-  if (['JUNGLE_OBJECTIVE', 'FORCE_BARON', 'SMITE_OBJECTIVE'].includes(choiceId) && smiteCount === 0 && Object.keys(loadouts || {}).length > 0) {
-    bonus -= 4.5;
-    tags.push('⚠️无惩戒控龙大劣 (-4.5)');
+  if (['JUNGLE_OBJECTIVE', 'CONTEST_DRAGON', 'FORCE_BARON', 'SMITE_OBJECTIVE'].includes(choiceId) && Object.keys(loadouts || {}).length > 0) {
+    if (smiteCount === 0) {
+      bonus -= 4.5;
+      tags.push('⚠️无惩戒控龙大劣 (-4.5)');
+    } else if (choiceId === 'CONTEST_DRAGON' || choiceId === 'JUNGLE_OBJECTIVE') {
+      bonus += 1.6;
+      tags.push('惩戒控龙视野 (+1.6)');
+    }
   }
 
   // 5. 装备成型度强势期加成（每件成装 +0.7 团队均摊）
