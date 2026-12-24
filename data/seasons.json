@@ -5613,6 +5613,13 @@
           "MID": "Knight",
           "ADC": "Elk",
           "SUP": "ON"
+        },
+        "summerRoster": {
+          "TOP": "Bin",
+          "JUG": "Shad0w",
+          "MID": "Knight",
+          "ADC": "Elk",
+          "SUP": "ON"
         }
       },
       {
@@ -5626,6 +5633,13 @@
           "MID": "Creme",
           "ADC": "JackeyLove",
           "SUP": "Crisp"
+        },
+        "summerRoster": {
+          "TOP": "369",
+          "JUG": "Kanavi",
+          "MID": "Creme",
+          "ADC": "JackeyLove",
+          "SUP": "Hang"
         }
       },
       {
@@ -5639,6 +5653,13 @@
           "MID": "Scout",
           "ADC": "Peyz",
           "SUP": "MISSING"
+        },
+        "summerRoster": {
+          "TOP": "Xiaoxu",
+          "JUG": "Xun",
+          "MID": "Scout",
+          "ADC": "Peyz",
+          "SUP": "Wink"
         }
       },
       {
@@ -5652,6 +5673,13 @@
           "MID": "Xiaohu",
           "ADC": "Light",
           "SUP": "Hang"
+        },
+        "summerRoster": {
+          "TOP": "Breathe",
+          "JUG": "Tian",
+          "MID": "Xiaohu",
+          "ADC": "Light",
+          "SUP": "Crisp"
         }
       },
       {
@@ -5662,6 +5690,13 @@
         "roster": {
           "TOP": "TheShy",
           "JUG": "Jiejie",
+          "MID": "Rookie",
+          "ADC": "GALA",
+          "SUP": "Meiko"
+        },
+        "summerRoster": {
+          "TOP": "TheShy",
+          "JUG": "Wei",
           "MID": "Rookie",
           "ADC": "GALA",
           "SUP": "Meiko"
@@ -5802,7 +5837,13 @@
         "tier": "老牌豪门",
         "style": "四保一/团战",
         "result": "LPL 下游",
-        "roster": null
+        "roster": {
+          "TOP": "Xiaoxu",
+          "JUG": "milkyway",
+          "MID": "Tangyuan",
+          "ADC": "JiaQi",
+          "SUP": "Lele"
+        }
       },
       {
         "tag": "T1",
@@ -5945,6 +5986,32 @@
           "MID": "Emo",
           "ADC": "Easylove",
           "SUP": "Elio"
+        }
+      },
+      {
+        "tag": "DK",
+        "tier": "一线强队",
+        "style": "中野节奏/野辅联动",
+        "result": "LCK 季后赛/冒泡赛",
+        "roster": {
+          "TOP": "Siwoo",
+          "JUG": "Lucid",
+          "MID": "ShowMaker",
+          "ADC": "Aiming",
+          "SUP": "BeryL"
+        }
+      },
+      {
+        "tag": "NS",
+        "tier": "中游",
+        "style": "上辅开团/稳健运营",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "Kingen",
+          "JUG": "Gideon",
+          "MID": "Fisher",
+          "ADC": "Jiwoo",
+          "SUP": "Lehends"
         }
       }
     ],
@@ -6487,6 +6554,32 @@
           "MID": "Tutsz",
           "ADC": "Ayu",
           "SUP": "Jojo"
+        }
+      },
+      {
+        "tag": "KT",
+        "tier": "一线强队",
+        "style": "中核节奏/后期团战",
+        "result": "LCK 季后赛强队（主教练 Score）",
+        "roster": {
+          "TOP": "PerfecT",
+          "JUG": "Cuzz",
+          "MID": "Bdd",
+          "ADC": "Aiming",
+          "SUP": "Ghost"
+        }
+      },
+      {
+        "tag": "NS",
+        "tier": "中上游",
+        "style": "中上双核/老将指挥",
+        "result": "LCK 季后赛竞争者（主教练 DanDy）",
+        "roster": {
+          "TOP": "Kingen",
+          "JUG": "Sponge",
+          "MID": "Scout",
+          "ADC": "Jiwoo",
+          "SUP": "Lehends"
         }
       }
     ],

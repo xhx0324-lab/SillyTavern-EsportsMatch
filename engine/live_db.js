@@ -363,10 +363,73 @@ export function resolvePlayerSeasonProfile({
   };
 }
 
+function clauseHasFutureTime(clause, cutYear, cutSeason) {
+  const s = String(clause || '');
+  if (!s) return false;
+  // 忽略出生年份（如 "1997年生" / "1997-03-11"）
+  const years = [...s.matchAll(/(20\d{2})(?:年|[-./]\d{1,2}|起|赛季|底|初|夏|春|秋|冬|\s|｜|\||[）\)，,。；;])/g)].map((m) => Number(m[1]));
+  if (years.some((y) => y >= cutYear)) return true;
+  const seasons = [...s.matchAll(/S(\d{1,2})(?:全球总决赛|世界赛|总决赛|冠军|亚军|四强|八强|十六强|十七强|夺冠|春季赛|夏季赛|MSI|冒泡赛|入围赛|瑞士轮|资格赛|后|期间|赛季|[\s-–—])/g)].map((m) => Number(m[1]));
+  if (seasons.some((sn) => sn >= cutSeason)) return true;
+  return false;
+}
+
+function pruneSlashFieldLine(prefix, body, cutYear, cutSeason) {
+  const parts = body.split(/\s+\/\s+/).map((x) => x.trim()).filter(Boolean);
+  const kept = parts.filter((part) => !clauseHasFutureTime(part, cutYear, cutSeason));
+  if (!kept.length) return '';
+  return `${prefix} ${kept.join(' / ')}`;
+}
+
+function prunePlaystyleLine(prefix, body, cutYear, cutSeason) {
+  // 拆分主叙事与 "代表英雄：" 两段
+  const repSplit = body.split(/(?=代表英雄[:：])/);
+  let mainText = repSplit[0] || '';
+  let repText = repSplit[1] || '';
+
+  // 主叙事按句号/分号/竖线切分，仅删含未来年份的小句，保留基础打法风格与已发生赛场实绩
+  const mainSentences = mainText.split(/(?<=[。；;｜\|])/).map((x) => x.trim()).filter(Boolean);
+  const keptMain = mainSentences
+    .filter((sent) => !clauseHasFutureTime(sent, cutYear, cutSeason))
+    .map((sent) => sent.replace(/截至20\d{2}[.\d]*[，,、]?/g, '').trim())
+    .filter(Boolean);
+
+  // 代表英雄按顿号拆分，保留 fromS <= cutSeason 的英雄并把结束赛季上限裁剪到 cutSeason
+  let keptRep = '';
+  if (repText) {
+    const repBody = repText.replace(/^代表英雄[:：]\s*/, '').replace(/（注：[^）]*）/g, '').trim();
+    const heroItems = repBody.split('、').map((x) => x.trim()).filter(Boolean);
+    const filteredHeroes = [];
+    for (const hi of heroItems) {
+      const sm = hi.match(/S(\d{1,2})(?:\s*[-–—~]\s*S(\d{1,2}))?/);
+      if (sm) {
+        const fromS = Number(sm[1]);
+        const toS = sm[2] ? Number(sm[2]) : fromS;
+        if (fromS > cutSeason) continue;
+        let cleaned = hi;
+        if (sm[2] && toS > cutSeason) {
+          cleaned = cleaned.replace(sm[0], `S${fromS}-S${cutSeason}`);
+        }
+        // 去掉括号内夹带的未来年份补充（如 "2026年S16淘汰TES建功"）
+        cleaned = cleaned.replace(/[，,][^，,（）]*?(?:20\d{2}|S\d{1,2})[^（）]*/g, (seg) =>
+          clauseHasFutureTime(seg, cutYear, cutSeason) ? '' : seg
+        );
+        filteredHeroes.push(cleaned);
+      } else if (!clauseHasFutureTime(hi, cutYear, cutSeason)) {
+        filteredHeroes.push(hi);
+      }
+    }
+    if (filteredHeroes.length) keptRep = `代表英雄：${filteredHeroes.join('、')}`;
+  }
+
+  const combined = [keptMain.join('').replace(/[｜\|]+$/, '').trim(), keptRep].filter(Boolean).join('｜');
+  return combined ? `${prefix} ${combined}` : '';
+}
+
 /**
- * 双轨蝴蝶效应时间线裁剪：
- * - 轨道 A：裁掉所有包含 >= startYear 年份或 > currentYear 年份的原历史赛果/夺冠/争议/情感事件行
- * - 保留基础静态人设（真名、生日、性格、打法风格、绝活）以及 < startYear 的已成定局历史
+ * 双轨蝴蝶效应时间线裁剪（升级为分句级精准裁剪）：
+ * - 轨道 A：裁掉所有包含 >= startYear 年份或 >= cutSeason 赛季的原历史赛果/夺冠/争议/情感小句
+ * - 保留基础静态人设（真名、生日、基础性格、打法风格、当期绝活）以及 < startYear 的已成定局历史
  * - 追加本存档已记录的蝴蝶效应重大变故与实时状态
  */
 export function filterProfileByDivergence(summary, { startYear = 2025, currentYear = 2025, majorEvents = [], liveStatusLine = '' } = {}) {
@@ -380,7 +443,7 @@ export function filterProfileByDivergence(summary, { startYear = 2025, currentYe
     const t = ln.trim();
     if (!t) continue;
 
-    // 识别纯分组标题行（如 "曾用与现用ID:" / "黑料争议:" / "口头禅与语录:" / "情感状态:"）
+    // 识别纯分组标题行（如 "曾用与现用ID:" / "黑料争议:" / "口头禅与语录:" / "情感状态:" / "梗:"）
     const isSectionHeader = /^[^:：\-\s][^:：]{0,18}[:：]\s*$/.test(t);
     if (isSectionHeader) {
       curSection = t.replace(/[:：]\s*$/, '');
@@ -388,36 +451,75 @@ export function filterProfileByDivergence(summary, { startYear = 2025, currentYe
       continue;
     }
 
-    // 曾用与现用ID 属于基础身份信息：若起始年份 < cutYear 则保留，并把 >= cutYear 的结束年份裁为“至今”
+    // 曾用与现用ID 属于基础身份信息：若起始年份 < cutYear 则保留，并把 >= cutYear 的结束年份裁为“至今”，同时剃除括号内未来转会句
     if (curSection === '曾用与现用ID' && t.startsWith('-')) {
-      const rangeM = t.match(/(20\d{2})(?:\.\d{1,2})?\s*[-~至—]\s*(20\d{2})(?:\.\d{1,2})?/);
+      const rangeM = t.match(/(20\d{2})(?:\.\d{1,2}(?:\.\d{1,2})?)?\s*[-~至—–]\s*(20\d{2}|至今)(?:\.\d{1,2}(?:\.\d{1,2})?)?/);
       if (rangeM) {
         const startY = Number(rangeM[1]);
-        const endY = Number(rangeM[2]);
+        const endY = rangeM[2] === '至今' ? 2099 : Number(rangeM[2]);
         if (startY > cutYear) continue;
+        let outLine = ln;
         if (endY >= cutYear) {
-          kept.push(ln.replace(rangeM[0], `${rangeM[1]}-至今`));
-          continue;
+          outLine = outLine.replace(rangeM[0], `${rangeM[1]}-至今`);
         }
+        // 清理括号内 ｜ 后面的未来年份小句
+        const pipeIdx = outLine.indexOf('｜');
+        if (pipeIdx > 0) {
+          const head = outLine.slice(0, pipeIdx + 1);
+          const tail = outLine.slice(pipeIdx + 1).replace(/）\s*$/, '');
+          const hasClose = /）\s*$/.test(outLine);
+          const subParts = tail.split(/[；;，,]/).map((x) => x.trim()).filter(Boolean);
+          const keptSubs = subParts.filter((sp) => !clauseHasFutureTime(sp, cutYear, cutSeason));
+          outLine = keptSubs.length ? `${head}${keptSubs.join('，')}${hasClose ? '）' : ''}` : head.replace(/｜$/, hasClose ? '）' : '');
+        }
+        kept.push(outLine);
+        continue;
       }
-      kept.push(ln);
+      if (!clauseHasFutureTime(t, cutYear, cutSeason)) kept.push(ln);
+      continue;
+    }
+
+    // 多段斜杠字段（昵称 / 黑称 / 性格标签）：分句级裁剪，仅删含未来年份的分项
+    const slashFieldM = t.match(/^((?:昵称|黑称|性格标签)[:：])\s*(.+)$/);
+    if (slashFieldM) {
+      curSection = '';
+      const prunedLine = pruneSlashFieldLine(slashFieldM[1], slashFieldM[2], cutYear, cutSeason);
+      if (prunedLine) kept.push(prunedLine);
+      continue;
+    }
+
+    // 打法与绝活：按句与代表英雄精准裁剪，不整段抹杀
+    const playstyleM = t.match(/^(打法与绝活[:：])\s*(.+)$/);
+    if (playstyleM) {
+      curSection = '';
+      const prunedLine = prunePlaystyleLine(playstyleM[1], playstyleM[2], cutYear, cutSeason);
+      if (prunedLine) kept.push(prunedLine);
+      continue;
+    }
+
+    // 常用位置：保留基础位置，剃除括号里未来年份转型说明（如 "2026年转型主教练"）
+    const posM = t.match(/^(常用位置[:：])\s*(.+)$/);
+    if (posM) {
+      curSection = '';
+      const cleanedPos = posM[2]
+        .split(/\s*\/\s*/)
+        .filter((seg) => !clauseHasFutureTime(seg, cutYear, cutSeason))
+        .map((seg) => seg.replace(/（[^）]*）/g, (paren) => (clauseHasFutureTime(paren, cutYear, cutSeason) ? '' : paren)))
+        .filter(Boolean)
+        .join(' / ');
+      if (cleanedPos) kept.push(`${posM[1]} ${cleanedPos}`);
       continue;
     }
 
     // 生日/出生年月日/成立日期/基础静态属性不受年份裁剪
-    if (/^(生日|出生年月日|成立|ID|姓名|常用位置|位置|性格标签|打法与绝活|昵称|黑称|执教风格|招牌体系|简称|名称|赛区|城市)/.test(t)) {
+    if (/^(生日|出生年月日|成立|ID|姓名|位置|执教风格|招牌体系|简称|名称|赛区|城市|身高与三围)/.test(t)) {
       curSection = '';
       kept.push(ln);
       continue;
     }
 
-    // 检查该行是否包含 >= 分歧点年份的明确历史事件（如 "2017年..." / "2023-11｜..." / "S16 全球总决赛"）
-    const yearsInLine = [...t.matchAll(/(20\d{2})(?:年|[-./]\d{1,2}|起|赛季|\s|｜|\|)/g)].map((m) => Number(m[1]));
-    if (yearsInLine.some((y) => y >= cutYear)) {
-      continue;
-    }
-    const seasonsInLine = [...t.matchAll(/S(\d{1,2})(?:全球总决赛|世界赛|总决赛|冠军|亚军|四强|夺冠|春季赛|夏季赛|MSI)/g)].map((m) => Number(m[1]));
-    if (seasonsInLine.some((sn) => sn >= cutSeason)) {
+    // 其余事件行（黑料争议 / 梗 / 口头禅与语录 / 情感状态 / 伤病隐患等）：出现 >= 分歧点年份或赛季即整条裁剪
+    if (clauseHasFutureTime(t, cutYear, cutSeason)) {
       continue;
     }
     kept.push(ln);
@@ -441,6 +543,103 @@ export function filterProfileByDivergence(summary, { startYear = 2025, currentYe
     pruned.push(`本存档蝴蝶效应/重大变故: ${majorEvents.slice(-3).join('；')}`);
   }
   return pruned.join('\n').trim();
+}
+
+/**
+ * 判定某位选手在当前游戏年份是否已处于转型教练/监督阶段（跨时代自动身份切换）
+ */
+export function resolveCoachStatus(person, currentYear = 2025) {
+  const yr = Number(currentYear) || 2025;
+  const periods = person?.coachPeriods;
+  if (!Array.isArray(periods) || !periods.length) return null;
+  for (const cp of periods) {
+    const fromY = Number(cp.from) || 2099;
+    const toY = Number(cp.to) || 2099;
+    if (yr >= fromY && (yr <= toY || toY >= 2026)) {
+      return { isCoach: true, role: cp.role || '教练', note: cp.note || '', from: fromY, to: toY };
+    }
+  }
+  return null;
+}
+
+/**
+ * 动态分级精华截取器：
+ * - 焦点人物（budget >= 1800）：几乎完整保留时间过滤后的全部丰满细节（绝不缩水）
+ * - 配角（budget ~ 750）：按板块均衡抽取（昵称/黑称 + 性格 + 打法 + 黑料/梗 + 语录），避免硬截丢尾巴
+ * - 路人/背景（budget ~ 280）：保留基础定位、外号、1句核心性格与打法
+ */
+export function formatTieredPersonSnippet(filteredText, maxChars = 750) {
+  const full = String(filteredText || '').trim();
+  if (!full || full.length <= maxChars) return full;
+
+  // 若预算宽裕（焦点人物 1800~2500 字），优先保留全板块并仅对超长单段温和裁剪
+  const lines = full.split(/\r?\n/);
+  const sec = {
+    meta: [],
+    nick: '',
+    black: '',
+    persona: '',
+    playstyle: '',
+    drama: [],
+    meme: [],
+    quote: [],
+    other: [],
+  };
+  let cur = '';
+  for (const ln of lines) {
+    const t = ln.trim();
+    if (!t) continue;
+    if (/^(黑料争议|黑料与梗)[:：]\s*$/.test(t)) { cur = 'drama'; continue; }
+    if (/^梗[:：]\s*$/.test(t)) { cur = 'meme'; continue; }
+    if (/^(口头禅与语录|代表语录)[:：]\s*$/.test(t)) { cur = 'quote'; continue; }
+    if (/^(曾用与现用ID|伤病隐患|情感状态)[:：]\s*$/.test(t)) { cur = 'skip_list'; continue; }
+    if (/^(ID|姓名|常用位置|当前存档实时状态|本存档蝴蝶效应)/.test(t)) { cur = ''; sec.meta.push(t); continue; }
+    if (/^昵称[:：]/.test(t)) { cur = ''; sec.nick = t; continue; }
+    if (/^黑称[:：]/.test(t)) { cur = ''; sec.black = t; continue; }
+    if (/^性格标签[:：]/.test(t)) { cur = ''; sec.persona = t; continue; }
+    if (/^打法与绝活[:：]/.test(t)) { cur = ''; sec.playstyle = t; continue; }
+    if (cur === 'drama' && t.startsWith('-')) { sec.drama.push(t); continue; }
+    if (cur === 'meme' && t.startsWith('-')) { sec.meme.push(t); continue; }
+    if (cur === 'quote' && t.startsWith('-')) { sec.quote.push(t); continue; }
+    if (cur !== 'skip_list') sec.other.push(t);
+  }
+
+  // 非职业选手模板（如余霜体女性模板）直接按预算温和截断
+  if (!sec.persona && !sec.playstyle) {
+    return full.slice(0, maxChars) + '…';
+  }
+
+  const cap = (str, n) => (str && str.length > n ? str.slice(0, n) + '…' : str);
+  const out = [];
+  if (maxChars >= 1600) {
+    // 焦点档：极高完整度（保留全部性格/黑称/代表黑料/梗/语录）
+    if (sec.meta.length) out.push(sec.meta.join(' ｜ '));
+    if (sec.nick) out.push(cap(sec.nick, 180));
+    if (sec.black) out.push(cap(sec.black, 280));
+    if (sec.persona) out.push(cap(sec.persona, 480));
+    if (sec.playstyle) out.push(cap(sec.playstyle, 460));
+    if (sec.drama.length) out.push(`黑料争议:\n${sec.drama.slice(0, 3).map((x) => cap(x, 220)).join('\n')}`);
+    if (sec.meme.length) out.push(`梗:\n${sec.meme.slice(0, 4).map((x) => cap(x, 120)).join('\n')}`);
+    if (sec.quote.length) out.push(`口头禅与语录:\n${sec.quote.slice(0, 3).map((x) => cap(x, 150)).join('\n')}`);
+  } else if (maxChars >= 550) {
+    // 配角档：板块均衡精华
+    if (sec.meta.length) out.push(sec.meta.join(' ｜ '));
+    if (sec.nick) out.push(cap(sec.nick, 90));
+    if (sec.black) out.push(cap(sec.black, 120));
+    if (sec.persona) out.push(cap(sec.persona, 220));
+    if (sec.playstyle) out.push(cap(sec.playstyle, 160));
+    if (sec.drama.length) out.push(`黑料: ${cap(sec.drama[0], 110)}`);
+    if (sec.quote.length) out.push(`语录: ${cap(sec.quote[0], 100)}`);
+  } else {
+    // 路人/背景档：极简卡片
+    if (sec.meta.length) out.push(sec.meta.join(' ｜ '));
+    if (sec.nick) out.push(cap(sec.nick, 60));
+    if (sec.persona) out.push(cap(sec.persona, 110));
+    if (sec.playstyle) out.push(cap(sec.playstyle, 95));
+  }
+
+  const joined = out.join('\n').trim();
+  return joined.length > maxChars ? joined.slice(0, maxChars) + '…' : joined;
 }
 
 const GENDER_BEND_PERSONAS = {
@@ -506,13 +705,18 @@ const PARTNER_LINKS = {
   rookie: ['小钰'],
   泽元: ['余霜'],
   管泽元: ['余霜'],
-  ning: ['李礼', '徐蜜乐'],
-  mystic: ['兮兮'],
+  ning: ['徐乐鑫'],
+  mystic: ['金提莫', '刘慧迪'],
   white: ['uu妹'],
   pdd: ['沈灵敏'],
-  ambition: ['孟洁'],
+  ambition: ['孟率智'],
   doublelift: ['leena_xu'],
   perkz: ['lola'],
+  sofm: ['lily'],
+  knight: ['弯小弯', '贝贝'],
+  zoom: ['徐小盼'],
+  lovelin: ['徐可'],
+  xun: ['小虞姬'],
   // 5 对库里已有但未关联的伴侣
   bang: ['朴志宣'],
   weixiao: ['苏小妍'],
@@ -523,8 +727,8 @@ const PARTNER_LINKS = {
   // 新增核实公开亲属与伴侣
   oner: ['文慧真'],
   gumayusi: ['mongi'],
-  misaya: ['戚蓝伊'],
-  若风: ['戚蓝伊'],
+  misaya: ['戚蓝尹'],
+  若风: ['戚蓝尹'],
   letme: ['墨子'],
   mlxg: ['紫琪'],
   imp: ['井田烧肉'],
@@ -679,12 +883,16 @@ export function buildAiContextInjection({
 
   // 1. 优先收集最近 2 轮正文里明确提到的人物（支持 ID/真名/外号/黑称），再纳入今日值班采访主持，再补齐当前比赛核心选手
   const pickedPeopleKeys = [];
-  const addPersonKey = (k) => {
+  const explicitMentionKeys = new Set();
+  const addPersonKey = (k, isExplicit = false) => {
     if (!k || pickedPeopleKeys.includes(k) || pickedPeopleKeys.length >= maxPeople) return;
-    if (db.people[k] || overlay?.customPeople?.[k]) pickedPeopleKeys.push(k);
+    if (db.people[k] || overlay?.customPeople?.[k]) {
+      pickedPeopleKeys.push(k);
+      if (isExplicit) explicitMentionKeys.add(k);
+    }
   };
 
-  // 0. 扫描存档自定义人物（支持通过 ID/别名、触发关键词 或 关联人物自动命中注入）
+  // 0. 扫描存档自定义人物（支持通过 ID/别名、触发关键词 或 关联人物自动命中注入，始终享焦点级预算）
   if (overlay?.customPeople && typeof overlay.customPeople === 'object') {
     for (const [ck, cp] of Object.entries(overlay.customPeople)) {
       if (pickedPeopleKeys.length >= maxPeople) break;
@@ -692,7 +900,7 @@ export function buildAiContextInjection({
       const linkedNorm = String(cp.linkedTo || '').trim().toLowerCase();
       const hitByText = tokens.some((t) => String(t).length >= 2 && textLower.includes(String(t).toLowerCase()));
       const hitByLink = linkedNorm && (textLower.includes(linkedNorm) || pickedPeopleKeys.includes(linkedNorm));
-      if (hitByText || hitByLink) addPersonKey(ck);
+      if (hitByText || hitByLink) addPersonKey(ck, true);
     }
   }
 
@@ -705,9 +913,9 @@ export function buildAiContextInjection({
       if (/^[a-z0-9_]+$/.test(alias)) {
         if (alias.length <= 2) continue;
         const re = new RegExp(`(?:^|[^a-z0-9_])${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9_])`, 'i');
-        if (re.test(textLower)) addPersonKey(keys[0]);
+        if (re.test(textLower)) addPersonKey(keys[0], true);
       } else if (textLower.includes(alias)) {
-        addPersonKey(keys[0]);
+        addPersonKey(keys[0], true);
       }
     }
   }
@@ -715,7 +923,7 @@ export function buildAiContextInjection({
   // 把今日值班采访女主持自动纳入本轮档案注入，方便赛前/赛后自然互动
   if (broadcast?.host) {
     const hostHit = findPersonInDb(db, index, broadcast.host, overlay);
-    if (hostHit) addPersonKey(hostHit.key);
+    if (hostHit) addPersonKey(hostHit.key, false);
   }
 
   // 补齐当前对阵双方中的关键选手（如主角队友与对手核心）
@@ -723,7 +931,7 @@ export function buildAiContextInjection({
     if (pickedPeopleKeys.length >= maxPeople) break;
     if (!p?.ign || p.isProtagonist) continue;
     const hit = findPersonInDb(db, index, p.ign, overlay);
-    if (hit) addPersonKey(hit.key);
+    if (hit) addPersonKey(hit.key, false);
   }
 
   // 2. 收集相关俱乐部（当前蓝红双方 + 正文提到的俱乐部）
@@ -754,22 +962,37 @@ export function buildAiContextInjection({
   ];
 
   const matchedPeople = [];
+  let focusAssigned = 0;
   for (const key of pickedPeopleKeys) {
+    const isCustom = Boolean(overlay?.customPeople?.[key]);
     const p = overlay?.customPeople?.[key] || db.people[key];
     if (!p) continue;
     matchedPeople.push(p.id);
     const ch = overlay?.playerChanges?.[key];
+    const coachInfo = !isCustom ? resolveCoachStatus(p, currentYear) : null;
     const prof = resolvePlayerSeasonProfile({ db, index, ign: p.id, seasonId, role: p.role || 'MID', overlay });
-    const liveLine = ch ? `${ch.team ? ch.team + ' / ' : ''}${ch.status || '正常'}（当前估算OVR ${prof.ovr}）` : (prof.foundInDb ? `${seasonId} 综合 OVR ${prof.ovr}` : '');
+    let liveLine = ch ? `${ch.team ? ch.team + ' / ' : ''}${ch.status || '正常'}（当前估算OVR ${prof.ovr}）` : (prof.foundInDb ? `${seasonId} 综合 OVR ${prof.ovr}` : '');
+    if (coachInfo) {
+      liveLine = `已退役转型为${coachInfo.role}（${coachInfo.note}），剧情中请以教练/监督身份出场${liveLine ? '；选手期参考：' + liveLine : ''}`;
+    }
     const filtered = filterProfileByDivergence(p.summary, {
       startYear,
       currentYear,
       majorEvents: ch?.majorEvents || [],
       liveStatusLine: liveLine,
     });
-    // 控制单人注入长度 <= 360 字，极致省 Token
-    const compact = filtered.length > 360 ? filtered.slice(0, 360) + '…' : filtered;
-    lines.push(`[人物·${p.id}${p.name ? `(${p.name})` : ''}]\n${compact}`);
+    // 动态分级预算：焦点互动人物（最多2人+自定义人物）最高 2200 字保持100%丰满；同场配角 750 字；背景名单 280 字
+    const isExplicit = explicitMentionKeys.has(key);
+    let charBudget = 280;
+    if (isCustom || (isExplicit && focusAssigned < 2)) {
+      charBudget = 2200;
+      if (!isCustom) focusAssigned++;
+    } else if (isExplicit) {
+      charBudget = 750;
+    }
+    const compact = formatTieredPersonSnippet(filtered, charBudget);
+    const coachBadge = coachInfo ? `｜🎓现任${coachInfo.role}` : '';
+    lines.push(`[人物·${p.id}${p.name ? `(${p.name})` : ''}${coachBadge}]\n${compact}`);
   }
 
   // 自动关联伴侣与亲属注入（非“纯电竞”模式启用：亲属全部保留；选手性转时原配伴侣依然保留并转为【百合伴侣】）

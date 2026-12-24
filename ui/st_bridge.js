@@ -150,6 +150,8 @@ export function readProtagonistContext() {
         mechanicsBonus,
         condition: avgCond,
         opponentTag: String(sd.比赛?.当前?.对手 || ''),
+        currentMatchEvent: String(sd.比赛?.当前?.赛事 || ''),
+        currentMatchRound: String(sd.比赛?.当前?.轮次 || ''),
         ntlMode: String(sd.主角?.NTL倾向 || sd.世界?.私生活倾向 || '自然暗流'),
         genderBendMode: String(sd.世界?.性转模式 || sd.主角?.性转模式 || '关闭'),
         ownLineup,
@@ -179,6 +181,8 @@ export function readProtagonistContext() {
     mechanicsBonus: {},
     condition: 92,
     opponentTag: 'TES',
+    currentMatchEvent: '',
+    currentMatchRound: '',
     ntlMode: '自然暗流',
     genderBendMode: '关闭',
     ownLineup: {},
@@ -432,6 +436,36 @@ export function detectSideFromChatText(recentText = '', userTeamTag = '', enemyT
   if (/主角方[^\\n。！？]{0,6}(?:蓝方|蓝色方)|我方[^\\n。！？]{0,6}(?:蓝方|蓝色方|选蓝)/.test(txt)) return 'BLUE';
   if (/主角方[^\\n。！？]{0,6}(?:红方|红色方)|我方[^\\n。！？]{0,6}(?:红方|红色方|选红)/.test(txt)) return 'RED';
   return null;
+}
+
+/**
+ * 全自动识别当前对局属于「内部训练赛（Scrim）」还是「正式公开赛（Official）」
+ * - 优先读角色卡 MVU 变量 /比赛/当前/赛事 与 轮次
+ * - 其次扫描最近 2–3 条正文，若同时出现则以靠后（最新）出现的语境为准
+ */
+export function detectMatchTypeFromChatText(recentText = '', currentMatchObj = null) {
+  const mvuStr = `${currentMatchObj?.赛事 || currentMatchObj?.event || ''} ${currentMatchObj?.轮次 || currentMatchObj?.round || ''}`.trim();
+  const scrimRe = /(?:训练赛|队内对抗|队内赛|试训赛|试训对抗|内部对抗|内部赛|约战训练|热身训练|\bscrims?\b)/gi;
+  const officialRe = /(?:常规赛|季后赛|冒泡赛|资格赛|升降级赛|德玛西亚杯|德杯|先锋赛|全球总决赛|世界赛|季中冠军赛|\bMSI\b|全明星|洲际赛|登台调试|官方解说|解说席|现场观众|场馆舞台)/gi;
+
+  if (mvuStr) {
+    if (scrimRe.test(mvuStr)) return 'scrim';
+    if (officialRe.test(mvuStr)) return 'official';
+  }
+
+  const txt = String(recentText || '');
+  if (!txt) return 'official';
+
+  let lastScrimIdx = -1;
+  let lastOfficialIdx = -1;
+  scrimRe.lastIndex = 0;
+  officialRe.lastIndex = 0;
+  let m;
+  while ((m = scrimRe.exec(txt)) !== null) lastScrimIdx = m.index;
+  while ((m = officialRe.exec(txt)) !== null) lastOfficialIdx = m.index;
+
+  if (lastScrimIdx >= 0 && lastScrimIdx > lastOfficialIdx) return 'scrim';
+  return 'official';
 }
 
 /**

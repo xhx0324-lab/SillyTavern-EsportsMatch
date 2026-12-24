@@ -26,6 +26,7 @@ export function compileBpDirective({
   seasonInfo = null,
   extraNote = '',
   sideSelectionNote = '',
+  isScrim = false,
 }) {
   const champName = (id) => championsById?.[id]?.name || id || '未选';
   const fmtBans = (arr) => arr.filter(Boolean).map(champName).join('、') || '无';
@@ -48,11 +49,13 @@ export function compileBpDirective({
   const castHint = dailyCast.casters.join('、') + (dailyCast.host ? ` ｜ 赛后采访主持：${dailyCast.host}` : '');
 
   const lines = [
-    `[前端 BP 战报 · 唯一事实源]`,
-    `本局 BP 与赛前符文整备已由独立赛场模拟器完成。请严格以以下阵容为唯一事实源，描写本局 BP 博弈、队内语音、解说锐评、教练握手与进入加载界面的赛前氛围。`,
+    isScrim ? `[内部训练赛 BP 战报 · 严格保密 · 唯一事实源]` : `[前端 BP 战报 · 唯一事实源]`,
+    isScrim
+      ? `本局为【俱乐部内部训练赛（Scrims）】，BP 与符文整备已由独立赛场模拟器完成。无观众、无官方直播、无解说席！请严格以以下阵容为唯一事实源，描写训练室内教练组试阵思路、队内语音沟通与进入加载界面的氛围。`
+      : `本局 BP 与赛前符文整备已由独立赛场模拟器完成。请严格以以下阵容为唯一事实源，描写本局 BP 博弈、队内语音、解说锐评、教练握手与进入加载界面的赛前氛围。`,
     ``,
     `### 一、赛事与版本红线`,
-    `- **赛事**：${matchMeta.tournament || 'LPL 常规赛'}｜${matchMeta.round || '第 1 局'}（${matchMeta.bo || 'BO3'}）｜**蓝方 ${blueTag} vs 红方 ${redTag}**`,
+    `- **赛事**：${isScrim ? '内部训练赛（Scrims · 保密）' : (matchMeta.tournament || 'LPL 常规赛')}｜${matchMeta.round || '第 1 局'}（${matchMeta.bo || 'BO3'}）｜**蓝方 ${blueTag} vs 红方 ${redTag}**`,
     sideSelectionNote ? `- **选边换边说明**：${sideSelectionNote}（请在赛前休息室/BP 开场自然描写双方选边博弈）` : '',
     `- **赛季与规则**：${mechanics.seasonId}（${mechanics.date}）｜${mechanics.summaryTags.join(' / ')}${bp.fearless ? '（全局无畏征召已生效）' : ''}`,
     ``,
@@ -68,8 +71,10 @@ export function compileBpDirective({
     ``,
     `### 三、正文描写与强制停笔要求（铁律）`,
     `- 正文叙事遵循角色卡原命名规则（直接写选手 ID 或对话中的真名/昵称，不必在正文里反复加战队前缀）。`,
-    `- 解说席参考当季解说（${castHint}），可附带一段赛前 \`<live_panel>\` 直播弹幕热议双方阵容优劣。`,
-    `- **【强制停笔门禁】本轮回复必须在「教练握手下台 / 双方进入召唤师峡谷加载界面」处立即停笔！严禁提前编造一血、对线结果、团战过程或比赛胜负！** 停笔后提示玩家回到模拟器完成局内比赛。`,
+    isScrim
+      ? `- **【训练赛保密红线】** 本局无官方直播、无观众、无解说席，严禁出现官方解说、现场欢呼或直播弹幕！`
+      : `- 解说席参考当季解说（${castHint}），无需输出 \`<live_panel>\`。`,
+    `- **【强制停笔门禁】本轮回复必须在「${isScrim ? '双方确认阵容进入训练赛加载界面' : '教练握手下台 / 双方进入召唤师峡谷加载界面'}」处立即停笔！严禁提前编造一血、对线结果、团战过程或比赛胜负！** 停笔后提示玩家回到模拟器完成局内比赛。`,
   ];
 
   if (extraNote && extraNote.trim()) {
@@ -81,7 +86,7 @@ export function compileBpDirective({
 /**
  * 第 2 轮：比赛进程与赛后结算导演指令
  */
-export function compileMatchDirective({ sim, bp, championsById, seasonInfo = null, extraNote = '', genderBendMode = '关闭', defeatGbConfig = null }) {
+export function compileMatchDirective({ sim, bp, championsById, seasonInfo = null, extraNote = '', genderBendMode = '关闭', defeatGbConfig = null, isScrim = false }) {
   const m = sim.matchMeta;
   const mech = sim.mechanics;
   const blue = sim.teams.BLUE;
@@ -113,11 +118,13 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
   const castHint = dailyCast.casters.join('、') + (dailyCast.host ? ` ｜ 赛后采访主持：${dailyCast.host}` : '');
 
   const lines = [
-    `[前端比赛战报 · 唯一事实源]`,
-    `本局局内进程与赛后数据已由独立模拟引擎精确结算。请承接上轮 BP 画面，严格以下方时间线与 KDA/MVP 为唯一事实源续写本局赛场高光、解说反应、虎扑评分与赛后剧情，严禁篡改胜负与数据。`,
+    isScrim ? `[内部训练赛战报 · 严格保密 · 唯一事实源]` : `[前端比赛战报 · 唯一事实源]`,
+    isScrim
+      ? `本局为【俱乐部内部训练赛（Scrims）】，局内进程与数据已由模拟引擎结算。请承接上轮训练赛 BP，严格以下方时间线与 KDA 为唯一事实源续写局内操作与基地内部复盘，严禁篡改胜负与数据，并绝对禁止输出任何公开舆论/评分面板！`
+      : `本局局内进程与赛后数据已由独立模拟引擎精确结算。请承接上轮 BP 画面，严格以下方时间线与 KDA/MVP 为唯一事实源续写本局赛场高光、解说反应、虎扑评分与赛后剧情，严禁篡改胜负与数据。`,
     ``,
     `### 一、赛事与终局概览`,
-    `- **对阵与胜负**：${m.tournament || 'LPL 常规赛'}｜${m.round || '第 1 局'}（${m.bo || 'BO3'}）｜**${winnerTag} 击败 ${loserTag}**（时长 ${sim.minute} 分钟，主角方${userWon ? '获胜' : '落败'}）`,
+    `- **对阵与胜负**：${isScrim ? '内部训练赛（Scrims · 保密）' : (m.tournament || 'LPL 常规赛')}｜${m.round || '第 1 局'}（${m.bo || 'BO3'}）｜**${winnerTag} 击败 ${loserTag}**（时长 ${sim.minute} 分钟，主角方${userWon ? '获胜' : '落败'}）`,
     `- **版本红线**：${mech.seasonId}（${mech.date}）｜${mech.hasAtakhan ? '有厄塔汗' : '无厄塔汗'}｜${mech.hasGrubs ? '有巢虫' : '无巢虫'}｜${mech.hasDragonSoul ? '有龙魂' : '无龙魂'}`,
     `- **团队数据**：蓝方 ${blue.tag}（人头 ${blue.kills}｜推塔 ${blue.towers}｜小龙 ${blue.dragons}｜大龙 ${blue.barons}｜经济 ${(blue.gold / 1000).toFixed(1)}k） vs 红方 ${red.tag}（人头 ${red.kills}｜推塔 ${red.towers}｜小龙 ${red.dragons}｜大龙 ${red.barons}｜经济 ${(red.gold / 1000).toFixed(1)}k）`,
     comboLine,
@@ -141,10 +148,17 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     `### 四、正文描写与输出要求`,
     `- 正文叙事遵循角色卡原命名规则（直接写选手 ID 或对话中的真名/昵称，不必在正文里反复加战队前缀）。`,
     `- 围绕关键转折团战与主角（${ROLE_CN[sim.userRole] || sim.userRole}）第一视角操作描写，不要流水账复读全部数字。`,
-    `- 解说席参考（${castHint}），正文无需再输出 \`<live_panel>\`、\`<bp_board>\`、\`<map_tracker>\`、\`<game_scoreboard>\`、\`<mvp_board>\`、\`<announcement>\`。`,
-    `- 赛后请同时输出 \`<hupu_rating>\`（**虎扑老哥语料**：重操作/数据/金句玩梗/神评风格）和 \`<tieba_rating>\`（**抗压背锅吧老哥语料**：尖锐拷打/分锅/黑称/串子/逆天锐评风格），两者均须严格使用竖线方括号格式（\`[赛事|...]\`、\`[对阵|${sim.teams.BLUE.tag}|${sim.teams.RED.tag}]\`、\`[比分|${sim.winner === 'BLUE' ? '1|0' : '0|1'}]\`、\`[MVP|...]\` 及 \`[蓝上|ID|英雄|评分|短评|K/D/A|伤害|补刀|承伤|经济|参团率]\` 共10行，严禁自创 XML 子标签，严禁与上方 KDA/胜负矛盾）。`,
-    `- **真实评分尺度红线**：胜方常规 7.5–9.9 分；**败方严禁端水打 5–6 分**——虎扑败方除 1 名真正“尽力局院长”可给 5.5–7.6 外，其余正常落败打 **2.2–3.6 分**，最大战犯直接打 **1.1–2.1 分**；贴吧抗压背锅吧更尖锐，败方战犯直接 **0.5–1.9 分** 并允许自然使用电竞圈常见黑称、分锅与冥场面玩梗清算！`,
-    `- **赛后人气二路解说 & B站吹逼/清算切片（拒绝打完比赛直接跳日常）**：在两张评分之后，请用 1–2 段生动描写【人气二路直播间实时反应】（按 ${mech.seasonId} 时代自然选取当季活跃二路如姿态/水晶哥/严君泽/Doinb/Uzi/宁王/德云色等抱头惊呼、复盘狂吹或拷打战犯的台词）+【B站赛后爆款复盘/吹逼视频】（列出 2–3 条高播放量切片标题与高赞神评，如逐帧解析主角神级操作或全网清算败方战犯）。`,
+    ...(isScrim
+      ? [
+          `- **【训练赛绝密红线（严禁越界）】** 本局为俱乐部内部训练赛，无观众、无官方直播！**严禁输出 \`<hupu_rating>\`、\`<tieba_rating>\`、官方解说反应、人气二路直播间与 B 站复盘切片！**`,
+          `- 赛后请重点描写：基地训练室摘耳机后的真实氛围、教练拉进度条复盘失误与阵容得失、队友间坦诚沟通/甩锅/互相鼓励，以及与对面教练或熟人选手私聊约下一局。`,
+        ]
+      : [
+          `- 解说席参考（${castHint}），正文无需再输出 \`<live_panel>\`、\`<bp_board>\`、\`<map_tracker>\`、\`<game_scoreboard>\`、\`<mvp_board>\`、\`<announcement>\`。`,
+          `- 赛后请同时输出 \`<hupu_rating>\`（**虎扑老哥语料**：重操作/数据/金句玩梗/神评风格）和 \`<tieba_rating>\`（**抗压背锅吧老哥语料**：尖锐拷打/分锅/黑称/串子/逆天锐评风格），两者均须严格使用竖线方括号格式（\`[赛事|...]\`、\`[对阵|${sim.teams.BLUE.tag}|${sim.teams.RED.tag}]\`、\`[比分|${sim.winner === 'BLUE' ? '1|0' : '0|1'}]\`、\`[MVP|...]\` 及 \`[蓝上|ID|英雄|评分|短评|K/D/A|伤害|补刀|承伤|经济|参团率]\` 共10行，严禁自创 XML 子标签，严禁与上方 KDA/胜负矛盾）。`,
+          `- **真实评分尺度红线**：胜方常规 7.5–9.9 分；**败方严禁端水打 5–6 分**——虎扑败方除 1 名真正“尽力局院长”可给 5.5–7.6 外，其余正常落败打 **2.2–3.6 分**，最大战犯直接打 **1.1–2.1 分**；贴吧抗压背锅吧更尖锐，败方战犯直接 **0.5–1.9 分** 并允许自然使用电竞圈常见黑称、分锅与冥场面玩梗清算！`,
+          `- **赛后人气二路解说 & B站吹逼/清算切片（拒绝打完比赛直接跳日常）**：在两张评分之后，请用 1–2 段生动描写【人气二路直播间实时反应】（按 ${mech.seasonId} 时代自然选取当季活跃二路如姿态/水晶哥/严君泽/Doinb/Uzi/宁王/德云色等抱头惊呼、复盘狂吹或拷打战犯的台词）+【B站赛后爆款复盘/吹逼视频】（列出 2–3 条高播放量切片标题与高赞神评，如逐帧解析主角神级操作或全网清算败方战犯）。`,
+        ]),
   ];
 
   const defeatGbEnabled = defeatGbConfig ? Boolean(defeatGbConfig.enabled) : String(genderBendMode || '').includes('战败');

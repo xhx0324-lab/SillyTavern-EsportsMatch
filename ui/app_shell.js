@@ -57,6 +57,7 @@ import {
   saveCustomPerson,
   deleteCustomPerson,
   buildCustomPersonAiPrompt,
+  resolveCoachStatus,
 } from '../engine/live_db.js';
 import {
   readProtagonistContext,
@@ -68,6 +69,7 @@ import {
   applyLiveDbExtensionPrompt,
   subscribeStLiveDbHook,
   detectSideFromChatText,
+  detectMatchTypeFromChatText,
   generateWithMainApi,
 } from './st_bridge.js';
 
@@ -449,13 +451,18 @@ export class EsportsMatchApp {
       this.config = this.buildDefaultConfig(fresh);
       const uTag = this.config.userSide === 'BLUE' ? this.config.blueTeamTag : this.config.redTeamTag;
       const eTag = this.config.userSide === 'BLUE' ? this.config.redTeamTag : this.config.blueTeamTag;
-      const detected = detectSideFromChatText(getRecentChatText(2), uTag, eTag);
+      const recentChat = getRecentChatText(3);
+      const detected = detectSideFromChatText(recentChat, uTag, eTag);
       if (detected && detected !== this.config.userSide) {
         this.config.userSide = detected;
         this.config.blueTeamTag = detected === 'BLUE' ? uTag : eTag;
         this.config.redTeamTag = detected === 'BLUE' ? eTag : uTag;
         this.sideSelectionNote = `根据正文自动识别：主角方 ${uTag} 位于${detected === 'BLUE' ? '蓝色方' : '红色方'}`;
       }
+      this.isScrim = detectMatchTypeFromChatText(recentChat, {
+        赛事: fresh.currentMatchEvent,
+        轮次: fresh.currentMatchRound,
+      }) === 'scrim';
     }
     this.overlayEl?.classList.add('em-open');
     this.syncMobileViewport();
@@ -699,6 +706,7 @@ export class EsportsMatchApp {
       seasonInfo: this.seasons[this.config.seasonId],
       extraNote: this.bpExtraNote,
       sideSelectionNote: this.sideSelectionNote || '',
+      isScrim: Boolean(this.isScrim),
     });
     this.stage = 'BP_REPORT';
     soundEngine.playClick();
@@ -796,6 +804,7 @@ export class EsportsMatchApp {
       extraNote: this.matchExtraNote,
       genderBendMode: this.ctx.genderBendMode || '关闭',
       defeatGbConfig: this.defeatGbConfig,
+      isScrim: Boolean(this.isScrim),
     });
     soundEngine.playPhysicalImpact(true);
     setTimeout(() => {
@@ -865,6 +874,7 @@ export class EsportsMatchApp {
           <div class="em-phase-title">${titles[this.stage] || ''}</div>
           <div class="em-toolbar-row">
             <span class="em-score-pill">${esc(this.config.bo)} · 第 ${this.series.gameNum} 局｜${esc(this.config.blueTeamTag)} ${this.series.scoreBlue} : ${this.series.scoreRed} ${esc(this.config.redTeamTag)}${this.config.bo === 'BO5' && this.series.gameNum === 5 && (parseInt(String(this.config.seasonId || 'S15').replace(/\D/g, ''), 10) || 15) >= 2 ? ' · 🔥 战歌响起' : ''}</span>
+            ${this.isScrim ? `<button class="em-btn" data-act="toggle-scrim-override" style="border-color:#38bdf8;color:#7dd3fc;background:rgba(14,165,233,0.16);" title="已根据正文自动识别为内部训练赛（禁止出虎扑/抗吧/二路），点击可手动切回正式赛">🧪 自动识别：内部训练赛</button>` : ''}
             <button class="em-btn" data-act="toggle-db-panel">📚 联盟资料库 (${Object.keys(this.esportsDb?.people || {}).length})</button>
             <button class="em-btn" data-act="toggle-sfx">${soundEngine.sfxEnabled ? '🔊 音效/语音' : '🔇 静音'}</button>
             <button class="em-btn" data-act="toggle-bgm">${soundEngine.bgmEnabled ? '🎵 官方BP曲' : '🎵 音乐关'}</button>
@@ -1013,6 +1023,7 @@ export class EsportsMatchApp {
             <div>
               <strong style="color:${active ? '#ffd875' : '#e6d5b2'};">${esc(p.id)}</strong>
               ${isGb ? `<span style="color:#f472b6;font-size:11px;margin-left:4px;" title="已单独设定为性转">⚧</span>` : ''}
+              ${resolveCoachStatus(p, curYear) ? `<span style="color:#fbbf24;font-size:10.5px;margin-left:4px;" title="当前时代已转型教练">🎓教练</span>` : ''}
               ${p.name ? `<span style="color:#8d9aab;font-size:11px;margin-left:5px;">${esc(p.name)}</span>` : ''}
             </div>
             <span style="font-size:10.5px;color:#7ce6ff;">${esc((p.types || []).join('/'))}${ch?.ovrDelta ? ` (${ch.ovrDelta > 0 ? '+' : ''}${ch.ovrDelta})` : ''}</span>
@@ -1066,7 +1077,15 @@ export class EsportsMatchApp {
                 <div style="color:#cbd5e1;font-size:10.5px;margin-top:4px;opacity:0.9;">※ 原配伴侣完整保留并自动转为【百合伴侣】关系，亲属关系全部保留；完整保留原 ID、逐赛季十维实力与打法黑话。</div>
               </div>`
           : '';
+        const coachEraInfo = !sel.isCustom ? resolveCoachStatus(sel, curYear) : null;
+        const coachCardHtml = coachEraInfo
+          ? `<div style="margin-bottom:8px;padding:7px 10px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.45);border-radius:6px;font-size:11.5px;color:#fde68a;">
+              <strong>🎓 跨时代身份已自动切换：当前年份（${curYear}）已转型为【${esc(coachEraInfo.role)}】</strong>
+              <div style="color:#e2e8f0;margin-top:2px;">${esc(coachEraInfo.note)}（AI 剧情中将自动以教练/监督身份出场；旧赛季存档仍自动还原为现役选手）</div>
+            </div>`
+          : '';
         detailHtml = `
+          ${coachCardHtml}
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
             <div>
               <strong style="font-size:18px;color:#ffd875;">${esc(sel.id)}</strong>
@@ -1915,7 +1934,7 @@ export class EsportsMatchApp {
         if (!this.defeatGbConfig) return;
         this.defeatGbConfig.enabled = Boolean(e.target.checked);
         this.matchExtraNote = this.shellEl.querySelector('#em-match-extra')?.value || this.matchExtraNote;
-        this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig });
+        this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig, isScrim: Boolean(this.isScrim) });
         this.render();
       });
     }
@@ -1924,7 +1943,7 @@ export class EsportsMatchApp {
       gbTarget.addEventListener('change', (e) => {
         if (!this.defeatGbConfig) return;
         this.defeatGbConfig.targetIgn = e.target.value;
-        this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig });
+        this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig, isScrim: Boolean(this.isScrim) });
         this.render();
       });
     }
@@ -1933,7 +1952,7 @@ export class EsportsMatchApp {
       gbDur.addEventListener('change', (e) => {
         if (!this.defeatGbConfig) return;
         this.defeatGbConfig.duration = e.target.value;
-        this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig });
+        this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig, isScrim: Boolean(this.isScrim) });
         this.render();
       });
     }
@@ -2285,6 +2304,11 @@ export class EsportsMatchApp {
           return this.render();
         }
 
+        if (act === 'toggle-scrim-override') {
+          this.isScrim = !this.isScrim;
+          this.toast(this.isScrim ? '已切换为内部训练赛模式（禁出虎扑/抗吧）' : '已手动切回正式公开赛模式');
+          return this.render();
+        }
         if (act === 'to-bp-report') return this.enterBpReportStage();
         if (act === 'back-to-bp') { this.stage = 'BP'; return this.render(); }
         if (act === 'rebuild-bp-report') { this.bpExtraNote = this.shellEl.querySelector('#em-bp-extra')?.value || ''; return this.enterBpReportStage(); }
@@ -2323,7 +2347,7 @@ export class EsportsMatchApp {
         if (act === 'to-match-report') return this.enterMatchReportStage();
         if (act === 'rebuild-match-report') {
           this.matchExtraNote = this.shellEl.querySelector('#em-match-extra')?.value || '';
-          this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig });
+          this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig, isScrim: Boolean(this.isScrim) });
           return this.render();
         }
         if (act === 'copy-match-report') {
