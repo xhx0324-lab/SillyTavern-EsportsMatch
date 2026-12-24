@@ -209,18 +209,34 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
 }
 
 /**
- * V2.4 新增：单阶段实时分段战报导演指令（不限制字数，由玩家预设自由控制篇幅；严格在当前阶段末尾停笔）
+ * V2.4 新增：分阶段实时战报导演指令（支持单阶段 3 波完整决策，或将之前攒着的多个未发阶段一次性合并发送；不限制字数，严格在当前时间点停笔）
  */
 export function compileStageDirective({
   sim,
   stageIndex = null,
+  fromEventIndex = null,
+  toEventIndex = null,
   seasonInfo = null,
   extraNote = '',
   isScrim = false,
 }) {
-  const idx = stageIndex !== null && stageIndex !== undefined ? stageIndex : sim.events.length - 1;
-  const ev = sim.events[idx];
-  if (!ev) return '';
+  const totalEv = sim?.events?.length || 0;
+  if (!totalEv) return '';
+
+  let startIdx = 0;
+  let endIdx = totalEv - 1;
+  if (fromEventIndex !== null && fromEventIndex !== undefined) {
+    startIdx = Math.max(0, Math.min(totalEv - 1, fromEventIndex));
+    endIdx = toEventIndex !== null && toEventIndex !== undefined ? Math.max(startIdx, Math.min(totalEv - 1, toEventIndex)) : totalEv - 1;
+  } else if (stageIndex !== null && stageIndex !== undefined) {
+    startIdx = Math.max(0, Math.min(totalEv - 1, stageIndex));
+    endIdx = startIdx;
+  }
+
+  const slice = sim.events.slice(startIdx, endIdx + 1);
+  if (!slice.length) return '';
+  const lastEv = slice[slice.length - 1];
+  const firstEv = slice[0];
 
   const m = sim.matchMeta;
   const mech = sim.mechanics;
@@ -230,35 +246,46 @@ export function compileStageDirective({
   const dailyCast = pickDailyBroadcastTeam(seasonInfo, mech?.date || '');
   const castHint = dailyCast.casters.join('、');
 
-  const protagItemsText = (protag?.items || []).map((it) => it.name).join('、') || '出门装';
-  const stageNum = idx + 1;
+  const protagItemsText = (protag?.items || []).map((it) => it.name).join('、') || '暂无成装';
+  const stageNumLabel = slice.length > 1 ? `第 ${Math.floor(startIdx / 3) + 1}–${Math.floor(endIdx / 3) + 1} 阶段（共 ${slice.length} 波交锋 · ${firstEv.minute}m→${lastEv.minute}m）` : `第 ${Math.floor(endIdx / 3) + 1} 阶段（${lastEv.minute}m）`;
+
+  const beatsText = slice
+    .map((ev, i) => {
+      const sub = [
+        `${i + 1}. **${ev.minute} 分钟 · ${ev.title}**`,
+        `   · 双方决策对拼：我方「${ev.userChoice}」 vs 敌方「${ev.enemyChoice}」${ev.tacticDuel?.summary ? ` → ${ev.tacticDuel.summary}` : ''}`,
+        ev.dualTrack?.text ? `   · 双轨结果：${ev.dualTrack.text}` : '',
+        `   · 战况摘要：${ev.summary}`,
+        ev.kills?.length ? `   · 关键击杀：${ev.kills.join('；')}` : '',
+        ev.championMechanics?.length
+          ? `   · 英雄专属高光：${ev.championMechanics.map((cm) => `${cm.playerIgn}(${cm.champName}) 触发【${cm.title}】— ${cm.desc}`).join('；')}`
+          : '',
+        ev.itemEvents?.length ? `   · 装备与视野事件：${ev.itemEvents.join('；')}` : '',
+      ].filter(Boolean);
+      return sub.join('\n');
+    })
+    .join('\n\n');
 
   const lines = [
     isScrim
-      ? `[内部训练赛分阶段战报 · 第 ${stageNum} 阶段 · 严格保密 · 唯一事实源]`
-      : `[前端分阶段战报 · 第 ${stageNum} 阶段 · 唯一事实源]`,
-    `本局正在按阶段实时推进。请承接上文，**只描写当前阶段（截至比赛第 ${ev.minute} 分钟）的赛场画面、操作博弈、队内语音与${isScrim ? '教练组观察' : '解说反应'}**，严禁篡改下方事实！`,
+      ? `[内部训练赛分阶段战报 · ${stageNumLabel} · 严格保密 · 唯一事实源]`
+      : `[前端分阶段战报 · ${stageNumLabel} · 唯一事实源]`,
+    `本局正在按阶段实时推进。请承接上文，**完整描写以下 ${slice.length} 波关键交锋（截至比赛第 ${lastEv.minute} 分钟）的赛场操作、战术博弈、队内语音与${isScrim ? '教练组观察' : '解说反应'}**，严禁篡改下方事实！`,
     ``,
-    `### 一、当前阶段实况（第 ${stageNum} 阶段 · ${ev.minute} 分钟）`,
+    `### 一、本阶段完整战况（截至 ${lastEv.minute} 分钟）`,
     `- **对阵**：${isScrim ? '内部训练赛（保密）' : (m.tournament || 'LPL 常规赛')}｜${m.round || '第 1 局'}｜蓝方 ${blue.tag} vs 红方 ${red.tag}（${mech.seasonId}）`,
-    `- **阶段标题**：${ev.title}`,
-    `- **双方战术抉择**：我方执行「${ev.userChoice}」 vs 敌方应对「${ev.enemyChoice}」${ev.tacticDuel?.summary ? `（${ev.tacticDuel.summary}）` : ''}`,
-    ev.dualTrack?.text ? `- **双轨结果（资源 vs 团战）**：${ev.dualTrack.text}` : '',
-    `- **阶段战况**：${ev.summary}`,
-    ev.kills?.length ? `- **本阶段关键击杀**：${ev.kills.join('；')}` : '',
-    ev.championMechanics?.length
-      ? `- **英雄专属机制高光**：${ev.championMechanics.map((cm) => `${cm.playerIgn}(${cm.champName}) 触发【${cm.title}】— ${cm.desc}`).join('；')}`
-      : '',
-    ev.itemEvents?.length ? `- **装备与视野事件**：${ev.itemEvents.join('；')}` : '',
-    `- **实时比分与经济**：${blue.tag} ${blue.kills}:${red.kills} ${red.tag}｜推塔 ${blue.towers}:${red.towers}｜小龙 ${blue.dragons}:${red.dragons}｜大龙 ${blue.barons}:${red.barons}｜当前经济差 ${ev.goldDiff >= 0 ? blue.tag : red.tag} 领先 ${(Math.abs(ev.goldDiff) / 1000).toFixed(1)}k`,
+    beatsText,
+    ``,
+    `### 二、当前实时比分与主角状态（截至 ${lastEv.minute} 分钟）`,
+    `- **实时比分与资源**：${blue.tag} ${blue.kills}:${red.kills} ${red.tag}｜推塔 ${blue.towers}:${red.towers}｜小龙 ${blue.dragons}:${red.dragons}｜大龙 ${blue.barons}:${red.barons}｜当前经济差 ${lastEv.goldDiff >= 0 ? blue.tag : red.tag} 领先 ${(Math.abs(lastEv.goldDiff) / 1000).toFixed(1)}k`,
     protag ? `- **主角当前状态**：${protag.fullName}（${protag.champName}）｜KDA ${protag.k}/${protag.d}/${protag.a}｜补刀 ${protag.cs}｜当前装备：${protagItemsText}` : '',
     ``,
-    `### 二、正文描写与【强制阶段停笔门禁】`,
-    `- 篇幅与细节由当前预设自由发挥，请充分刻画主角（${ROLE_CN[sim.userRole] || sim.userRole}）第一视角微操、兵线/视野博弈与队内麦克风语音。`,
+    `### 三、正文描写与【强制阶段停笔门禁】`,
+    `- 篇幅与细节由当前预设自由发挥（绝不限制字数），请充分刻画主角（${ROLE_CN[sim.userRole] || sim.userRole}）第一视角微操、兵线/视野博弈与队内麦克风语音。`,
     isScrim
       ? `- **【训练赛保密红线】** 无观众、无官方直播、无解说席，严禁出现公开弹幕与评分面板！`
       : `- 解说席参考当季解说（${castHint}），无需输出 \`<live_panel>\` / \`<map_tracker>\` / \`<game_scoreboard>\`。`,
-    `- **【强制停笔门禁（铁律）】写完本阶段（截至第 ${ev.minute} 分钟）后必须立即停笔！严禁提前编造后续阶段团战、严禁提前结束比赛、严禁在本阶段输出 \`<hupu_rating>\` 或 \`<tieba_rating>\`！** 停笔后提示玩家回到局内模拟器购买装备并进入下一阶段。`,
+    `- **【强制停笔门禁（铁律）】写完截至第 ${lastEv.minute} 分钟的战况后必须立即停笔！严禁提前编造后续阶段团战、严禁提前结束比赛、严禁在本阶段输出 \`<hupu_rating>\` 或 \`<tieba_rating>\`！** 停笔后提示玩家回到局内模拟器买装备并进入下一阶段。`,
   ];
 
   if (extraNote && extraNote.trim()) {

@@ -121,6 +121,9 @@ export class EsportsMatchApp {
     this.shopStatFilter = 'ALL';
     this.shopSearchQuery = '';
     this.shopSelectedItemId = null;
+    this.shopSelectedBagSlot = null;
+    this.activeClashPopup = null;
+    this.pendingStageSendModal = null;
     this.reportSendMode = 'STAGE'; // 'STAGE' 分段实时发AI | 'FULL' 整场统一发AI
     this.bpCoaches = { BLUE: null, RED: null };
     this.danmakuEnabled = true;
@@ -1006,7 +1009,9 @@ export class EsportsMatchApp {
 
     const dbModalHtml = this.showDbPanel ? this.renderDbPanelOverlay() : '';
     const shopModalHtml = this.stage === 'SIM' && this.showShopModal ? this.renderShopModal() : '';
-    this.shellEl.innerHTML = `${bpBgHtml}${this.renderTopBroadcast()}<div class="em-body" style="z-index:1;">${bodyHtml}</div>${footerHtml}${dbModalHtml}${shopModalHtml}${cinematicHtml}`;
+    const clashModalHtml = this.stage === 'SIM' && this.activeClashPopup ? this.renderClashPopupModal() : '';
+    const stageSendModalHtml = this.stage === 'SIM' && this.pendingStageSendModal ? this.renderStageSendModal() : '';
+    this.shellEl.innerHTML = `${bpBgHtml}${this.renderTopBroadcast()}<div class="em-body" style="z-index:1;">${bodyHtml}</div>${footerHtml}${dbModalHtml}${shopModalHtml}${clashModalHtml}${stageSendModalHtml}${cinematicHtml}`;
     const cVid = this.shellEl.querySelector('#em-cinematic-vid');
     if (cVid) {
       cVid.addEventListener('ended', () => this.closeCinematic());
@@ -1856,18 +1861,28 @@ export class EsportsMatchApp {
 
         <div class="em-stage-bar">
           <div class="em-stage-steps">
-            ${sim.nodes
-              .map((nd, idx) => {
-                const isDone = idx < sim.nodeIndex;
-                const isCur = idx === sim.nodeIndex && !sim.finished;
-                const shortName = nd.title.replace(/^第.+?阶段[（(]?.*?[）)]?\s*·\s*/, '');
-                return `<span class="em-stage-pill ${isDone ? 'done' : isCur ? 'active' : ''} ${nd.isOvertime ? 'overtime' : ''}">${isDone ? '✓ ' : isCur ? '▶ ' : ''}${idx + 1}. ${esc(shortName)} (${nd.minute}m)</span>`;
-              })
-              .join('<span style="color:#4a5568;font-size:10px;">→</span>')}
+            ${(() => {
+              const groups = [];
+              const seen = new Set();
+              for (const nd of sim.nodes) {
+                const g = nd.stageGroup ?? 0;
+                if (!seen.has(g)) {
+                  seen.add(g);
+                  const gNodes = sim.nodes.filter((x) => (x.stageGroup ?? 0) === g);
+                  const doneCnt = gNodes.filter((x) => sim.nodes.indexOf(x) < sim.nodeIndex).length;
+                  const isCur = !sim.finished && sim.nodes[sim.nodeIndex]?.stageGroup === g;
+                  const isDone = doneCnt >= gNodes.length;
+                  const shortTitle = (nd.stageName || nd.title).replace(/^第.+?阶段\s*·\s*/, '');
+                  groups.push(`<span class="em-stage-pill ${isDone ? 'done' : isCur ? 'active' : ''} ${nd.isOvertime ? 'overtime' : ''}">${isDone ? '✓ ' : isCur ? '▶ ' : ''}${g + 1}. ${esc(shortTitle)} (${doneCnt}/${gNodes.length})</span>`);
+                }
+              }
+              return groups.join('<span style="color:#4a5568;font-size:10px;">→</span>');
+            })()}
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <button class="em-btn ${this.reportSendMode === 'STAGE' ? 'em-btn-gold' : ''}" style="padding:3px 9px;font-size:11px;" data-act="toggle-report-mode" title="点击切换：分段发送（每打完1个阶段直接发给AI细写）或整场发送（打完全部4阶段再统一发）">
-              ${this.reportSendMode === 'STAGE' ? '📤 当前：分阶段发给 AI（点击切换整场）' : '📦 当前：整场统一发给 AI（点击切换分段）'}
+            <span style="font-size:11px;color:#93c5fd;">未发波次：${Math.max(0, sim.events.length - (sim.sentEventUpTo || 0))} 波</span>
+            <button class="em-btn ${this.reportSendMode === 'STAGE' ? 'em-btn-gold' : ''}" style="padding:3px 9px;font-size:11px;" data-act="toggle-report-mode">
+              ${this.reportSendMode === 'STAGE' ? '📤 阶段结束弹窗提醒发AI' : '📦 静默攒到终局一起发'}
             </button>
           </div>
         </div>
@@ -2077,11 +2092,15 @@ export class EsportsMatchApp {
       if (!it) {
         return `<div class="em-bag-slot empty">空</div>`;
       }
-      return `<button class="em-bag-slot filled" data-act="shop-sell" data-slot="${idx}" title="点击出售 ${esc(it.name)}（返还 ${Math.round(it.cost * 0.7)}G）">
+      const isBagSel = this.shopSelectedBagSlot === idx;
+      return `<button class="em-bag-slot filled ${isBagSel ? 'bag-selected' : ''}" data-act="shop-bag-select" data-slot="${idx}" data-item-id="${esc(it.id)}" title="点击选中 ${esc(it.name)}（可查看升级路线或在右侧出售）">
         <img src="${esc(getItemIconUrl(it))}" />
-        <span class="em-bag-sell-tag">卖</span>
+        ${isBagSel ? '<span class="em-bag-sell-tag" style="background:#0ac8f9;color:#02101d;">已选</span>' : ''}
       </button>`;
     }).join('');
+    const selectedBagItem = this.shopSelectedBagSlot !== null && invIds[this.shopSelectedBagSlot]
+      ? SHOP_ITEMS_BY_ID[String(invIds[this.shopSelectedBagSlot])]
+      : null;
 
     return `
       <div class="em-shop-overlay">
@@ -2133,21 +2152,88 @@ export class EsportsMatchApp {
                     ${esc(selectedItem.desc || '实用装备')}
                   </div>
                   <button class="em-btn em-btn-gold" style="width:100%;padding:8px;font-weight:900;" data-act="shop-buy" data-item-id="${esc(selectedItem.id)}" ${canBuySel ? '' : 'disabled'}>
-                    ${canBuySel ? `💰 购买 ${esc(selectedItem.name)}（花费 ${selCostInfo.cost}G）` : gold < selCostInfo.cost ? `金币不足（还差 ${selCostInfo.cost - gold}G）` : '装备栏已满（请先点击下方出售）'}
+                    ${canBuySel ? `💰 购买 ${esc(selectedItem.name)}（花费 ${selCostInfo.cost}G）` : gold < selCostInfo.cost ? `金币不足（还差 ${selCostInfo.cost - gold}G）` : '装备栏已满（请先选中下方装备出售）'}
                   </button>
+                  ${
+                    selectedBagItem
+                      ? `<button class="em-btn" style="width:100%;margin-top:6px;padding:6px;border-color:#ef4444;color:#fca5a5;font-weight:800;" data-act="shop-sell" data-slot="${this.shopSelectedBagSlot}">
+                           💸 出售已选背包装备【${esc(selectedBagItem.name)}】（返还 ${Math.round(selectedBagItem.cost * 0.7)}G）
+                         </button>`
+                      : ''
+                  }
                 `
                 : ''
             }
 
             <div style="margin-top:auto;padding-top:9px;border-top:1px solid rgba(200,170,110,0.28);">
-              <div style="font-size:11px;color:#dfc184;font-weight:800;margin-bottom:5px;">🎒 装备栏（3×2 · 点击 70% 出售）：</div>
+              <div style="font-size:11px;color:#dfc184;font-weight:800;margin-bottom:5px;">🎒 装备栏（点击查看升级路线 · 不会误卖）：</div>
               <div class="em-bag-grid">${invSlotsHtml}</div>
               <div style="font-size:10.5px;color:#b2bfd0;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
-                <span style="color:${invState.hasControlWard ? '#6ee7b7' : '#fca5a5'};">${invState.hasControlWard ? '👁️ 已带真眼' : '⚠️ 未带真眼'}</span>
+                <span style="color:${invState.hasControlWard ? '#6ee7b7' : '#fca5a5'};">${invState.hasControlWard ? '👁️ 已带真眼（本波生效后消耗）' : '⚠️ 未带真眼'}</span>
                 <span style="color:${invState.hasZhonya || invState.hasGA || invState.hasQss || invState.hasMaw ? '#6ee7b7' : '#9ba7b8'};">${invState.hasZhonya || invState.hasGA || invState.hasQss || invState.hasMaw ? '🛡️ 已有保命装' : '⚔️ 纯输出'}</span>
                 <span style="color:${invState.flashReady ? '#ffd875' : '#9ba7b8'};">${invState.flashReady ? '⚡ 闪现就绪' : '⏳ 闪现冷却'}</span>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  renderClashPopupModal() {
+    const cp = this.activeClashPopup;
+    if (!cp) return '';
+    const duel = cp.tacticDuel || {};
+    const isWin = duel.verdict === 'COUNTER';
+    const isLose = duel.verdict === 'COUNTERED';
+    return `
+      <div class="em-center-popup-mask" data-act="dismiss-clash-popup">
+        <div class="em-clash-modal">
+          <div style="font-size:12px;color:#dfc184;font-weight:800;letter-spacing:1px;text-align:center;margin-bottom:10px;">⚔️ 双方临场决策亮牌对拼</div>
+          <div class="em-clash-cards">
+            <div class="em-clash-side blue">
+              <div style="font-size:11px;color:#7ce6ff;font-weight:800;">🟦 我方决策</div>
+              <div style="font-size:16px;font-weight:900;color:#fff;margin:5px 0;">${esc(duel.userChoiceLabel || '')}</div>
+              <div style="font-size:11.5px;color:#bae6fd;">${esc(duel.userEffect || '')}</div>
+            </div>
+            <div class="em-clash-vs">VS</div>
+            <div class="em-clash-side red">
+              <div style="font-size:11px;color:#ff8c9b;font-weight:800;">🟥 敌方 AI 决策</div>
+              <div style="font-size:16px;font-weight:900;color:#fff;margin:5px 0;">${esc(duel.enemyChoiceLabel || '')}</div>
+              <div style="font-size:11.5px;color:#fecdd3;">${esc(duel.enemyEffect || '')}</div>
+            </div>
+          </div>
+          <div style="margin-top:12px;padding:9px 12px;border-radius:6px;text-align:center;font-weight:900;font-size:14px;border:1.5px solid ${isWin ? '#34d399' : isLose ? '#f87171' : '#ffd875'};background:${isWin ? 'rgba(16,185,129,0.2)' : isLose ? 'rgba(239,68,68,0.2)' : 'rgba(200,170,110,0.18)'};color:${isWin ? '#6ee7b7' : isLose ? '#fca5a5' : '#ffd875'};">
+            ${esc(duel.summary || '')}
+            ${cp.areaLabel ? `<div style="font-size:12.5px;color:#fff5dc;margin-top:4px;">🎬 即将切入实战特写：【${esc(cp.areaLabel)}】</div>` : ''}
+          </div>
+          <div style="text-align:center;margin-top:10px;">
+            <button class="em-btn em-btn-gold" style="padding:6px 18px;" data-act="dismiss-clash-popup">⏭ 直接进入实战特写 →</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  renderStageSendModal() {
+    const m = this.pendingStageSendModal;
+    if (!m || !this.sim) return '';
+    const unsentCount = Math.max(1, this.sim.events.length - (this.sim.sentEventUpTo || 0));
+    const startStage = Math.floor((this.sim.sentEventUpTo || 0) / 3) + 1;
+    const endStage = Math.floor((this.sim.events.length - 1) / 3) + 1;
+    const rangeLabel = startStage === endStage ? `第 ${endStage} 阶段（${unsentCount} 波决策）` : `第 ${startStage}–${endStage} 阶段（合并 ${unsentCount} 波决策）`;
+    return `
+      <div class="em-center-popup-mask">
+        <div class="em-clash-modal" style="max-width:520px;">
+          <div style="font-size:16px;font-weight:900;color:#ffd875;text-align:center;">🏁 ${esc(m.stageName)} 已打完！</div>
+          <div style="font-size:12.5px;color:#e6d5b2;margin:10px 0 14px;line-height:1.6;text-align:center;">
+            当前已累计未发送战报：<strong style="color:#7ce6ff;">${esc(rangeLabel)}</strong>（截至第 ${this.sim.minute} 分钟）。<br/>
+            你可以现在发给正文 AI 细写完本阶段并停笔，也可以先攒着不发、等下一阶段或终局一起发！
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button class="em-btn em-btn-gold" style="padding:9px 14px;font-size:13px;font-weight:900;" data-act="stage-modal-send">📤 立刻发送给正文 AI（${esc(rangeLabel)}）</button>
+            <button class="em-btn em-btn-blue" style="padding:8px 14px;font-size:12.5px;" data-act="stage-modal-save">📦 先攒着不发，继续打下一阶段（后续一起发）</button>
+            <button class="em-btn" style="padding:7px 14px;font-size:12px;" data-act="stage-modal-shop">🛒 先打开装备商店买装备</button>
           </div>
         </div>
       </div>
@@ -2644,13 +2730,39 @@ export class EsportsMatchApp {
             this.simViewMode = 'SKIRMISH';
             const casters = pickSeasonCasters(this.seasons[this.config.seasonId]);
             this.pushLiveReaction(reactToSimEvent({ event: res.event, sim: this.sim, casters }));
-            this.playSkirmishTimeline();
+            this.activeClashPopup = {
+              tacticDuel: res.event.tacticDuel,
+              areaLabel: res.skirmish?.areaLabel || '',
+              stageCompleted: res.stageCompleted,
+              completedStageName: res.completedStageName,
+            };
+            this.pendingStageAfterSkirmish = res.stageCompleted && this.reportSendMode === 'STAGE'
+              ? { stageName: res.completedStageName }
+              : null;
+            this.render();
+            clearTimeout(this._clashPopupTimer);
+            this._clashPopupTimer = setTimeout(() => {
+              if (this.activeClashPopup) {
+                this.activeClashPopup = null;
+                this.playSkirmishTimeline();
+              }
+            }, 1750);
           }
+          return;
+        }
+        if (act === 'dismiss-clash-popup') {
+          clearTimeout(this._clashPopupTimer);
+          this.activeClashPopup = null;
+          this.playSkirmishTimeline();
           return;
         }
         if (act === 'back-to-map') {
           this.clearSkirmishTimers();
           this.simViewMode = 'MAP';
+          if (this.pendingStageAfterSkirmish && !this.sim?.finished) {
+            this.pendingStageSendModal = this.pendingStageAfterSkirmish;
+            this.pendingStageAfterSkirmish = null;
+          }
           soundEngine.playClick();
           return this.render();
         }
@@ -2673,11 +2785,22 @@ export class EsportsMatchApp {
         }
         if (act === 'shop-cat') { this.shopCategory = el.getAttribute('data-cat') || 'ALL'; return this.render(); }
         if (act === 'shop-stat') { this.shopStatFilter = el.getAttribute('data-stat') || 'ALL'; return this.render(); }
-        if (act === 'shop-select') { this.shopSelectedItemId = el.getAttribute('data-item-id'); return this.render(); }
+        if (act === 'shop-select') {
+          this.shopSelectedItemId = el.getAttribute('data-item-id');
+          this.shopSelectedBagSlot = null;
+          return this.render();
+        }
+        if (act === 'shop-bag-select') {
+          this.shopSelectedBagSlot = Number(el.getAttribute('data-slot'));
+          this.shopSelectedItemId = el.getAttribute('data-item-id');
+          soundEngine.playClick();
+          return this.render();
+        }
         if (act === 'shop-buy') {
           const id = el.getAttribute('data-item-id');
           const r = protagonistBuyItem(this.sim, id);
           if (r.ok) {
+            this.shopSelectedBagSlot = null;
             soundEngine.playClick();
             this.toast(`✅ 已购买【${r.item.name}】（花费 ${r.spent}G，余额 ${r.gold}G）`);
           } else {
@@ -2689,6 +2812,7 @@ export class EsportsMatchApp {
           const slot = Number(el.getAttribute('data-slot'));
           const r = protagonistSellItem(this.sim, slot);
           if (r.ok) {
+            this.shopSelectedBagSlot = null;
             soundEngine.playClick();
             this.toast(`💰 已出售【${r.soldItem.name}】，返还 ${r.refund}G`);
           }
@@ -2710,21 +2834,38 @@ export class EsportsMatchApp {
           }
           return this.render();
         }
-        if (act === 'send-stage-report') {
-          const stageIdx = (this.sim?.events?.length || 1) - 1;
+        if (act === 'send-stage-report' || act === 'stage-modal-send') {
+          const fromIdx = this.sim?.sentEventUpTo || 0;
+          const toIdx = (this.sim?.events?.length || 1) - 1;
           const stageDir = compileStageDirective({
             sim: this.sim,
-            stageIndex: stageIdx,
+            fromEventIndex: fromIdx <= toIdx ? fromIdx : toIdx,
+            toEventIndex: toIdx,
             seasonInfo: this.seasons[this.config.seasonId],
             isScrim: Boolean(this.isScrim),
           });
           if (!stageDir) return this.toast('暂无可发送的阶段战报');
           const r = await sendDirectiveToSillyTavern(stageDir, null);
           if (r.ok) {
+            this.sim.sentEventUpTo = this.sim.events.length;
+            this.pendingStageSendModal = null;
+            this.pendingStageAfterSkirmish = null;
             if (!this.sim.sentStageIndices) this.sim.sentStageIndices = [];
-            if (!this.sim.sentStageIndices.includes(stageIdx)) this.sim.sentStageIndices.push(stageIdx);
+            if (!this.sim.sentStageIndices.includes(toIdx)) this.sim.sentStageIndices.push(toIdx);
           }
-          this.toast(r.ok ? `📤 第 ${stageIdx + 1} 阶段战报已发给正文 AI！写完后可回到这里买装备打下一阶段` : r.message);
+          this.toast(r.ok ? `📤 已发送截至第 ${this.sim.minute} 分钟的完整阶段战报给正文 AI！` : r.message);
+          return this.render();
+        }
+        if (act === 'stage-modal-save') {
+          this.pendingStageSendModal = null;
+          soundEngine.playClick();
+          this.toast('📦 已暂存本阶段战报，下个阶段结束后可一键合并发送！');
+          return this.render();
+        }
+        if (act === 'stage-modal-shop') {
+          this.pendingStageSendModal = null;
+          this.showShopModal = true;
+          soundEngine.playClick();
           return this.render();
         }
         if (act === 'to-match-report') return this.enterMatchReportStage();

@@ -799,8 +799,10 @@ test('V2.4 全面回归：79教练4维+6维BP + 42英雄时代机制 + 全时代
     redPlayers: ROLES.map((r) => mkP('SKT', r, 74, false)),
     seed: 1557,
   });
+  assert.equal(sim.nodes.length, 12, '4 macro stages x 3 decisions = 12 core nodes');
   const s0 = stepSimNode(sim, sim.nodes[0].choices[0].id);
   assert.equal(s0.ok, true);
+  assert.equal(s0.stageCompleted, false, 'Wave 1/3 must not complete stage yet');
   assert.ok(s0.event.dualTrack && s0.event.dualTrack.code, 'Must compute dual-track objective vs fight result');
   assert.ok(s0.event.tacticDuel.userEffect && s0.event.tacticDuel.enemyEffect, 'Tactic duel must expose both sides effects');
   // 主角不买装备绝不白嫖自动出装
@@ -810,17 +812,31 @@ test('V2.4 全面回归：79教练4维+6维BP + 42英雄时代机制 + 全时代
   assert.equal(buyWard.ok, true, 'Protagonist must be able to buy Control Ward in-game');
   assert.equal(protagMid.items.length, 1, 'Protagonist items must strictly mirror shop inventory');
 
-  // 第 3 阶段抓单（PICK_OFF）大胜必须形成 3v1 完美抓单特写（3 蓝打 1 红）
-  stepSimNode(sim, sim.nodes[1].choices[0].id);
-  const s2PickOff = stepSimNode(sim, 'PICK_OFF');
-  assert.equal(s2PickOff.ok, true);
-  assert.equal(s2PickOff.skirmish.fighters.filter((f) => f.side === 'BLUE').length, 3, 'Winning PICK_OFF must put 3 user fighters');
-  assert.equal(s2PickOff.skirmish.fighters.filter((f) => f.side === 'RED').length, 1, 'Winning PICK_OFF must isolate 1 enemy fighter');
-  assert.ok(s2PickOff.skirmish.areaLabel.includes('3v1'), 'Winning PICK_OFF skirmish label must show 3v1');
-  const stageDir = compileStageDirective({ sim, stageIndex: 0, seasonInfo: seasons.S15, isScrim: false });
-  assert.ok(stageDir.includes('[前端分阶段战报 · 第 1 阶段 · 唯一事实源]'));
+  // 打完一阶段第 2 波后：真眼（2055）必须自动消耗掉！
+  const s1 = stepSimNode(sim, sim.nodes[1].choices[0].id);
+  assert.equal(s1.ok, true);
+  assert.equal(sim.shop.inventoryIds.includes('2055'), false, 'Control Ward must be consumed after decision');
+
+  // 打完一阶段第 3 波：触发 stageCompleted=true，并支持 3 波打包发送分段战报
+  const s2 = stepSimNode(sim, sim.nodes[2].choices[0].id);
+  assert.equal(s2.ok, true);
+  assert.equal(s2.stageCompleted, true, 'Wave 3/3 must mark stageCompleted=true');
+  const stageDir = compileStageDirective({ sim, fromEventIndex: 0, toEventIndex: 2, seasonInfo: seasons.S15, isScrim: false });
+  assert.ok(stageDir.includes('[前端分阶段战报 · 第 1–1 阶段（共 3 波交锋'));
   assert.ok(stageDir.includes('强制停笔门禁'));
   assert.ok(!stageDir.includes('字以内') && !stageDir.includes('字左右'), 'Stage directive must NOT impose word-count limits');
+
+  // 推进到第 3 阶段第 1 波（index 6）执行抓单（PICK_OFF）：大胜形成 3v1 且击杀数严格 <= 1（绝不出现 3v1 四杀！）
+  stepSimNode(sim, sim.nodes[3].choices[0].id);
+  stepSimNode(sim, sim.nodes[4].choices[0].id);
+  stepSimNode(sim, sim.nodes[5].choices[0].id);
+  const s6PickOff = stepSimNode(sim, 'PICK_OFF');
+  assert.equal(s6PickOff.ok, true);
+  assert.equal(s6PickOff.skirmish.fighters.filter((f) => f.side === 'BLUE').length, 3, 'Winning PICK_OFF must put 3 user fighters');
+  assert.equal(s6PickOff.skirmish.fighters.filter((f) => f.side === 'RED').length, 1, 'Winning PICK_OFF must isolate 1 enemy fighter');
+  assert.ok(s6PickOff.skirmish.areaLabel.includes('3v1'), 'Winning PICK_OFF skirmish label must show 3v1');
+  assert.ok(s6PickOff.event.kills.length <= 1, `3v1 pick-off kills must be <=1, got ${s6PickOff.event.kills.length}`);
+  assert.notEqual(s6PickOff.event.calloutType, 'QUADRA_KILL', '3v1 must NEVER emit QUADRA_KILL');
 
   // 触发 1557 速通抉择并执行一波平推
   sim.pendingSpecialChoice = { type: 'SPEEDRUN_1557', leadSide: 'BLUE' };
