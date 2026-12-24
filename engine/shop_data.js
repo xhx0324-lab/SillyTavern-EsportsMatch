@@ -106,9 +106,12 @@ export function calcEffectiveItemCost(item, inventoryIds = []) {
   return { cost: Math.max(0, item.cost - discount), consumedIndices: [...used] };
 }
 
-export function buyShopItem(inventoryIds = [], gold = 0, itemId) {
+export function buyShopItem(inventoryIds = [], gold = 0, itemId, opts = {}) {
   const item = SHOP_ITEMS_BY_ID[String(itemId)];
   if (!item) return { ok: false, reason: '装备不存在' };
+  if (item.requiresFeatsQuest && !opts.featsUnlocked) {
+    return { ok: false, reason: '【先机任务未完成】三阶进化鞋需比赛 ≥20 分钟（第 3 阶段）且持有 ≥2 件传说装后解锁！' };
+  }
   const { cost, consumedIndices } = calcEffectiveItemCost(item, inventoryIds);
   if (gold < cost) return { ok: false, reason: `金币不足（还差 ${cost - gold}G）` };
   const nextInv = inventoryIds.filter((_, i) => !consumedIndices.includes(i));

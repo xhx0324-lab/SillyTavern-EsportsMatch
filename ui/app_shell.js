@@ -26,6 +26,7 @@ import {
   protagonistBuyItem,
   protagonistSellItem,
   protagonistAutoBuy,
+  isFeatsQuestUnlocked,
   formatPlayerFullName,
   RIFT_TOWERS,
 } from '../engine/sim_engine.js';
@@ -1755,8 +1756,18 @@ export class EsportsMatchApp {
 
         const unsentCount = Math.max(0, sim.events.length - (sim.sentEventUpTo || 0));
         return `
-          <img class="em-bt-map-zoom ${isMacro ? 'macro-full' : ''}" src="${esc(mapUrl)}" style="${isMacro ? 'transform:none;' : `transform-origin:${fx}% ${fy}%;transform:scale(1.85);`}" alt="召唤师峡谷实战画面" />
-          <div class="em-bt-vignette"></div>
+          ${
+            isMacro
+              ? `<div class="em-macro-square-stage">
+                   <img class="em-bt-map-zoom macro-full" src="${esc(mapUrl)}" alt="召唤师峡谷全景运营沙盘" />
+                   ${heroNodes}
+                 </div>`
+              : `<img class="em-bt-map-zoom" src="${esc(mapUrl)}" style="transform-origin:${fx}% ${fy}%;transform:scale(1.85);" alt="召唤师峡谷实战画面" />
+                 <div class="em-bt-vignette"></div>
+                 ${cutinHtml}
+                 ${flashGhosts}
+                 ${heroNodes}`
+          }
           <div class="em-bt-hud-top">
             <div style="display:flex;flex-direction:column;gap:5px;">
               <span class="em-bt-pill">${isMacro ? '🗺️ 全景运营沙盘' : '⚔️ 实战特写'} · ${esc(sk.areaLabel)}（第 ${this.skirmishFrameIdx + 1}/${sk.frames.length} 拍）</span>
@@ -1770,9 +1781,6 @@ export class EsportsMatchApp {
                 : `<span class="em-bt-pill" style="color:#8ceaff;">${isMacro ? '运营转线推演中…' : '交锋进行中…'}</span>`
             }
           </div>
-          ${cutinHtml}
-          ${flashGhosts}
-          ${heroNodes}
           ${
             (sk.dualTrack?.text || (sk.championMechanics && sk.championMechanics.length))
               ? `<div style="position:absolute;left:12px;right:12px;bottom:56px;z-index:12;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none;">
@@ -2026,12 +2034,14 @@ export class EsportsMatchApp {
       return true;
     });
 
+    const featsUnlocked = isFeatsQuestUnlocked(sim);
     const selectedItem =
       (this.shopSelectedItemId ? SHOP_ITEMS_BY_ID[String(this.shopSelectedItemId)] : null) ||
       filtered[0] ||
       allSeasonItems[0];
     const selCostInfo = selectedItem ? calcEffectiveItemCost(selectedItem, invIds) : { cost: 0, consumedIndices: [] };
-    const canBuySel = selectedItem && gold >= selCostInfo.cost && (invIds.length < 6 || selCostInfo.consumedIndices.length > 0);
+    const selFeatsLocked = Boolean(selectedItem?.requiresFeatsQuest && !featsUnlocked);
+    const canBuySel = selectedItem && !selFeatsLocked && gold >= selCostInfo.cost && (invIds.length < 6 || selCostInfo.consumedIndices.length > 0);
 
     // 递归渲染 1:1 LOL 树状合成图（最多展示 3 层：大件 -> 史诗件 -> 基础小件）
     const renderTreeNode = (itemId, depth = 0) => {
@@ -2089,12 +2099,13 @@ export class EsportsMatchApp {
                 const isSel = selectedItem && String(selectedItem.id) === String(it.id);
                 const affordable = gold >= cInfo.cost;
                 const isOwned = invIds.some((x) => String(x) === String(it.id));
+                const isFeatsLocked = Boolean(it.requiresFeatsQuest && !featsUnlocked);
                 return `
-                  <div class="em-shop-item ${isSel ? 'selected' : ''} ${affordable ? '' : 'too-expensive'}" data-act="shop-select" data-item-id="${esc(it.id)}" title="${esc(it.name)} · ${it.cost}G">
+                  <div class="em-shop-item ${isSel ? 'selected' : ''} ${affordable && !isFeatsLocked ? '' : 'too-expensive'}" data-act="shop-select" data-item-id="${esc(it.id)}" title="${esc(it.name)} · ${it.cost}G${isFeatsLocked ? '（需第3阶段20m+先机任务解锁）' : ''}">
                     <img src="${esc(getItemIconUrl(it))}" alt="${esc(it.name)}" />
                     <div class="em-shop-item-name">${esc(it.name)}</div>
-                    <div class="em-shop-item-cost" style="color:${affordable ? '#ffd875' : '#8d9aab'};">
-                      ${cInfo.cost < it.cost ? `<span style="color:#6ee7b7;">${cInfo.cost}G</span>` : `${it.cost}G`}
+                    <div class="em-shop-item-cost" style="color:${isFeatsLocked ? '#f87171' : affordable ? '#ffd875' : '#8d9aab'};">
+                      ${isFeatsLocked ? '🔒先机' : cInfo.cost < it.cost ? `<span style="color:#6ee7b7;">${cInfo.cost}G</span>` : `${it.cost}G`}
                       ${isOwned ? ' ✓' : ''}
                     </div>
                   </div>
@@ -2172,7 +2183,7 @@ export class EsportsMatchApp {
                     ${esc(selectedItem.desc || '实用装备')}
                   </div>
                   <button class="em-btn em-btn-gold" style="width:100%;padding:8px;font-weight:900;" data-act="shop-buy" data-item-id="${esc(selectedItem.id)}" ${canBuySel ? '' : 'disabled'}>
-                    ${canBuySel ? `💰 购买 ${esc(selectedItem.name)}（花费 ${selCostInfo.cost}G）` : gold < selCostInfo.cost ? `金币不足（还差 ${selCostInfo.cost - gold}G）` : '装备栏已满（请先选中下方装备出售）'}
+                    ${selFeatsLocked ? '🔒 需先机任务解锁（第3阶段 20m+ 且持有≥2件传说装）' : canBuySel ? `💰 购买 ${esc(selectedItem.name)}（花费 ${selCostInfo.cost}G）` : gold < selCostInfo.cost ? `金币不足（还差 ${selCostInfo.cost - gold}G）` : '装备栏已满（请先选中下方装备出售）'}
                   </button>
                   ${
                     selectedBagItem

@@ -344,7 +344,7 @@ function buildFinalChoices(mechanics, userRole) {
 }
 
 /**
- * 构建 S1-S16 全时代自适应 4 大阶段 × 每阶段 3 次决策（共 12 节点，后续视战局可追加加时赛）
+ * 构建 S1-S16 全时代自适应 4 大阶段 × 每阶段 3 波差异化决策（共 12 节点，每波独立战术卡池 + 完整小龙团 + 四阶段逻辑递进）
  */
 export function buildMatchNodes(mechanics, userRole = 'MID') {
   const hasGrubs = Boolean(mechanics?.hasGrubs);
@@ -358,6 +358,120 @@ export function buildMatchNodes(mechanics, userRole = 'MID') {
   const midChoices = buildMidTransitionChoices(mechanics, userRole);
   const baronChoices = buildBaronChoices(mechanics, userRole);
   const finalChoices = buildFinalChoices(mechanics, userRole);
+
+  // 第 1 阶段差异化决策：Wave 1 对线抢权 / Wave 2 首龙与巢虫 / Wave 3 边路游走与镀层收官
+  const earlyWave2Choices = [
+    {
+      id: 'CONTEST_DRAGON',
+      label: hasGrubs ? '全员下靠强抢首条元素小龙' : '集结下河道强控首条小龙',
+      desc: '拼支援与团战，优先拿下首条小龙建立前期龙区节奏',
+      mods: { 团战: 6, 支援: 7, 沟通: 4, 发育: -2 },
+      variance: 1.15,
+    },
+    earlyChoices[1],
+    earlyChoices[2],
+  ];
+  const earlyWave3Choices = [
+    earlyChoices[0],
+    {
+      id: 'DIVE_SIDELANE',
+      label: hasPlates ? '联动中野越塔吃满塔皮' : '联动中野越塔强杀边路',
+      desc: '拼进攻与操作，对线期收官前打穿一路拉开经济差',
+      mods: { 进攻: 8, 操作: 6, 防守: -4 },
+      variance: 1.35,
+    },
+    earlyChoices[2],
+  ];
+
+  // 第 2 阶段差异化决策：Wave 1 二龙与边塔 / Wave 2 先锋团 / Wave 3 中一塔与视野转线
+  const midWave1Choices = [
+    {
+      id: 'CONTEST_DRAGON',
+      label: '提前落位强接第二条小龙团',
+      desc: '拼团战与沟通，围绕下河道小龙坑打响中期第一场正面团',
+      mods: { 团战: 7, 沟通: 6, 支援: 4, 发育: -2 },
+      variance: 1.2,
+    },
+    midChoices[1],
+    midChoices[2],
+  ];
+  const midWave3Choices = [
+    {
+      id: 'PICK_OFF',
+      label: '排光河道视野蹲草抓单开团',
+      desc: '拼意识与爆发，中一塔拉扯期先秒敌方转线落单英雄',
+      mods: { 操作: 8, 进攻: 6, 意识: 5, 防守: -3 },
+      variance: 1.3,
+    },
+    midChoices[1],
+    {
+      id: 'POKE_SIEGE',
+      label: '中路抱团推进强拆中一塔',
+      desc: '拼沟通与推进，凭兵线与射程优势稳步拔掉中路关键外塔',
+      mods: { 沟通: 7, 发育: 6, 意识: 4 },
+      variance: 0.95,
+    },
+  ];
+
+  // 第 3 阶段差异化决策：Wave 1 听牌龙/厄塔汗 / Wave 2 纳什男爵逼团 / Wave 3 大龙推进与抓单
+  const baronWave1Choices = [
+    {
+      id: 'CONTEST_DRAGON',
+      label: hasDragonSoul ? '全力争夺听牌小龙（龙魂前哨战）' : '全员集结争夺关键元素小龙',
+      desc: hasDragonSoul ? '拼团战与沟通，抢下听牌龙给对手施加巨大龙魂压力' : '拼团战与沟通，掌控下半区小龙资源与视野',
+      mods: { 团战: 8, 沟通: 6, 支援: 4, 发育: -2 },
+      variance: 1.25,
+    },
+    baronChoices[1],
+    baronChoices[2],
+  ];
+  const baronWave3Choices = [
+    {
+      id: 'POKE_SIEGE',
+      label: '借兵线优势稳步磨掉二塔/高地塔',
+      desc: '拼沟通与意识，不给对手强开机会，用兵线运营蚕食外塔',
+      mods: { 沟通: 7, 意识: 7, 防守: 4 },
+      variance: 0.95,
+    },
+    baronChoices[1],
+    baronChoices[0],
+  ];
+
+  // 第 4 阶段逻辑递进：Wave 1 龙魂/高地拉扯（绝不写一战定乾坤！） / Wave 2 远古龙双龙博弈 / Wave 3 基地水晶一战定乾坤！
+  const finalWave1Choices = [
+    {
+      id: 'CONTEST_DRAGON',
+      label: hasDragonSoul ? '龙魂团决胜 · 争夺终极龙魂' : '高地外围强接关键龙区团战',
+      desc: hasDragonSoul ? '拼团战与反应，拿下龙魂增益为最终推进奠定胜局' : '拼团战与沟通，赢下关键团战直逼高地防线',
+      mods: { 团战: 8, 反应: 6, 沟通: 5, 防守: -3 },
+      variance: 1.3,
+    },
+    {
+      id: 'POKE_SIEGE',
+      label: '分推拉扯消耗磨掉高地防御塔',
+      desc: '拼意识与运营，避免草率开团，利用超级兵与消耗压低敌方血线',
+      mods: { 意识: 8, 沟通: 7, 发育: 4 },
+      variance: 0.95,
+    },
+    {
+      id: 'PICK_OFF',
+      label: '绕后蹲伏抓单寻找破高地窗口',
+      desc: '拼操作与进攻，先抓死敌方核心 C 位再顺势破掉一路高地',
+      mods: { 操作: 8, 进攻: 7, 反应: 5, 防守: -3 },
+      variance: 1.35,
+    },
+  ];
+  const finalWave2Choices = [
+    finalChoices[1],
+    {
+      id: 'PICK_OFF',
+      label: '龙坑视野埋伏抓单减员',
+      desc: '拼意识与爆发，在终极资源刷新前抓死敌方打野或核心',
+      mods: { 意识: 8, 操作: 7, 进攻: 5, 防守: -3 },
+      variance: 1.3,
+    },
+    finalChoices[2],
+  ];
 
   const s1Name = '第一阶段 · 前期对线期';
   const s2Name = hasPlates
@@ -377,23 +491,23 @@ export function buildMatchNodes(mechanics, userRole = 'MID') {
   return [
     // === 第一阶段（3 波决策：4m / 8m / 11m） ===
     { id: 'EARLY_1', stageGroup: 0, subIndex: 1, subTotal: 3, stageName: s1Name, isStageEnd: false, phaseKey: 'early', minute: 4, title: '一阶段 ① · 开局抢线与首轮碰撞', objective: '一级线权与首波野区视野', choices: earlyChoices },
-    { id: 'EARLY_2', stageGroup: 0, subIndex: 2, subTotal: 3, stageName: s1Name, isStageEnd: false, phaseKey: 'early', minute: 8, title: '一阶段 ② · 首轮资源与野区博弈', objective: hasGrubs ? '第一波虚空巢虫 / 首条小龙' : '首条小龙与河道蟹控制', choices: earlyChoices },
-    { id: 'EARLY_3', stageGroup: 0, subIndex: 3, subTotal: 3, stageName: s1Name, isStageEnd: true, phaseKey: 'early', minute: 11, title: '一阶段 ③ · 对线期收官与边路游走', objective: hasPlates ? '对线压刀与首轮塔皮争夺' : '对线收官与全图游走节奏', choices: earlyChoices },
+    { id: 'EARLY_2', stageGroup: 0, subIndex: 2, subTotal: 3, stageName: s1Name, isStageEnd: false, phaseKey: 'early', minute: 8, title: '一阶段 ② · 首条小龙与野区资源', objective: hasGrubs ? '首条元素小龙 / 第一波虚空巢虫' : '首条小龙与河道蟹控制', choices: earlyWave2Choices },
+    { id: 'EARLY_3', stageGroup: 0, subIndex: 3, subTotal: 3, stageName: s1Name, isStageEnd: true, phaseKey: 'early', minute: 11, title: '一阶段 ③ · 对线收官与越塔游走', objective: hasPlates ? '对线压刀与首轮塔皮争夺' : '对线收官与边路越塔节奏', choices: earlyWave3Choices },
 
     // === 第二阶段（3 波决策：14m / 17m / 20m） ===
-    { id: 'MID_1', stageGroup: 1, subIndex: 1, subTotal: 3, stageName: s2Name, isStageEnd: false, phaseKey: 'mid', minute: 14, title: '二阶段 ① · 外塔压制与边路越塔', objective: hasPlates ? '镀层倒计时与一血塔争夺' : '边路外塔压制与转线', choices: midChoices },
-    { id: 'MID_2', stageGroup: 1, subIndex: 2, subTotal: 3, stageName: s2Name, isStageEnd: false, phaseKey: 'mid', minute: 17, title: hasHerald ? '二阶段 ② · 峡谷先锋团战' : '二阶段 ② · 第二条小龙团战', objective: hasHerald ? '峡谷先锋与中路外塔' : '第二条小龙与外塔推进', choices: midChoices },
-    { id: 'MID_3', stageGroup: 1, subIndex: 3, subTotal: 3, stageName: s2Name, isStageEnd: true, phaseKey: 'mid', minute: 20, title: '二阶段 ③ · 中期转线与视野压制', objective: '中一塔控制权与河道视野网', choices: midChoices },
+    { id: 'MID_1', stageGroup: 1, subIndex: 1, subTotal: 3, stageName: s2Name, isStageEnd: false, phaseKey: 'mid', minute: 14, title: '二阶段 ① · 第二条小龙与外塔压制', objective: hasPlates ? '第二条小龙与镀层倒计时' : '第二条小龙与边路外塔', choices: midWave1Choices },
+    { id: 'MID_2', stageGroup: 1, subIndex: 2, subTotal: 3, stageName: s2Name, isStageEnd: false, phaseKey: 'mid', minute: 17, title: hasHerald ? '二阶段 ② · 峡谷先锋团战' : '二阶段 ② · 中路抱团推进战', objective: hasHerald ? '峡谷先锋与中路外塔' : '中路外塔与视野控制', choices: midChoices },
+    { id: 'MID_3', stageGroup: 1, subIndex: 3, subTotal: 3, stageName: s2Name, isStageEnd: true, phaseKey: 'mid', minute: 20, title: '二阶段 ③ · 中一塔攻防与河道抓单', objective: '中一塔控制权与河道视野网', choices: midWave3Choices },
 
     // === 第三阶段（3 波决策：23m / 26m / 29m） ===
-    { id: 'BARON_1', stageGroup: 2, subIndex: 1, subTotal: 3, stageName: s3Name, isStageEnd: false, phaseKey: 'mid', minute: 23, title: hasAtakhan ? '三阶段 ① · 厄塔汗与边线抓单' : '三阶段 ① · 大龙前夕视野与抓单', objective: hasAtakhan ? '厄塔汗增益与野区抓单窗口' : '大龙区视野排布与抓单窗口', choices: baronChoices },
-    { id: 'BARON_2', stageGroup: 2, subIndex: 2, subTotal: 3, stageName: s3Name, isStageEnd: false, phaseKey: 'mid', minute: 26, title: '三阶段 ② · 纳什男爵逼团决战', objective: hasDragonSoul ? '首条纳什男爵 / 听牌小龙' : '首条纳什男爵控制权', choices: baronChoices },
-    { id: 'BARON_3', stageGroup: 2, subIndex: 3, subTotal: 3, stageName: s3Name, isStageEnd: true, phaseKey: 'mid', minute: 29, title: '三阶段 ③ · 大龙推进与二塔攻防', objective: '大龙增益推进与高地前哨战', choices: baronChoices },
+    { id: 'BARON_1', stageGroup: 2, subIndex: 1, subTotal: 3, stageName: s3Name, isStageEnd: false, phaseKey: 'mid', minute: 23, title: hasAtakhan ? '三阶段 ① · 听牌小龙与厄塔汗前哨' : '三阶段 ① · 听牌小龙与野区抓单', objective: hasAtakhan ? '听牌小龙 / 厄塔汗增益' : '听牌小龙与下半区视野', choices: baronWave1Choices },
+    { id: 'BARON_2', stageGroup: 2, subIndex: 2, subTotal: 3, stageName: s3Name, isStageEnd: false, phaseKey: 'mid', minute: 26, title: '三阶段 ② · 纳什男爵逼团决战', objective: '首条纳什男爵控制权', choices: baronChoices },
+    { id: 'BARON_3', stageGroup: 2, subIndex: 3, subTotal: 3, stageName: s3Name, isStageEnd: true, phaseKey: 'mid', minute: 29, title: '三阶段 ③ · 大龙推进与二塔攻防', objective: '大龙增益推进与高地前哨战', choices: baronWave3Choices },
 
     // === 第四阶段（3 波决策：32m / 35m / 38m） ===
-    { id: 'FINAL_1', stageGroup: 3, subIndex: 1, subTotal: 3, stageName: s4Name, isStageEnd: false, phaseKey: 'late', minute: 32, title: hasDragonSoul ? '四阶段 ① · 龙魂团与高地拉扯' : '四阶段 ① · 高地攻防前哨战', objective: hasDragonSoul ? '元素龙魂与外围高地塔' : '高地防御塔与兵线拉扯', choices: finalChoices },
-    { id: 'FINAL_2', stageGroup: 3, subIndex: 2, subTotal: 3, stageName: s4Name, isStageEnd: false, phaseKey: 'late', minute: 35, title: hasElder ? '四阶段 ② · 远古巨龙视野决战' : '四阶段 ② · 终极团战前夕博弈', objective: hasElder ? '远古巨龙斩杀增益' : '关键大龙与高地水晶', choices: finalChoices },
-    { id: 'FINAL_3', stageGroup: 3, subIndex: 3, subTotal: 3, stageName: s4Name, isStageEnd: true, phaseKey: 'late', minute: 38, title: '四阶段 ③ · 基地水晶终极决战', objective: '双门牙塔与敌方主水晶', choices: finalChoices },
+    { id: 'FINAL_1', stageGroup: 3, subIndex: 1, subTotal: 3, stageName: s4Name, isStageEnd: false, phaseKey: 'late', minute: 32, title: hasDragonSoul ? '四阶段 ① · 龙魂团与高地拉扯' : '四阶段 ① · 高地攻防前哨战', objective: hasDragonSoul ? '元素龙魂与外围高地塔' : '高地防御塔与兵线拉扯', choices: finalWave1Choices },
+    { id: 'FINAL_2', stageGroup: 3, subIndex: 2, subTotal: 3, stageName: s4Name, isStageEnd: false, phaseKey: 'late', minute: 35, title: hasElder ? '四阶段 ② · 远古巨龙视野决战' : '四阶段 ② · 终极前夕双龙博弈', objective: hasElder ? '远古巨龙斩杀增益' : '关键大龙与高地水晶', choices: finalWave2Choices },
+    { id: 'FINAL_3', stageGroup: 3, subIndex: 3, subTotal: 3, stageName: s4Name, isStageEnd: true, phaseKey: 'late', minute: 38, title: '四阶段 ③ · 基地水晶一战定乾坤', objective: '双门牙塔与敌方主水晶（直接决出胜负！）', choices: finalChoices },
   ];
 }
 
@@ -623,11 +737,27 @@ function syncProtagonistShopItemsToPlayer(sim) {
 }
 
 /**
- * 玩家在局内装备商店自由购买装备（实时扣除未花费金币 + 合成件自动抵扣）
+ * 判定 S15+ 先机任务（三阶进化鞋：灵能使之靴等）是否已解锁
+ * 条件：比赛推进到第 3 阶段（≥20 分钟）且主角已拥有 ≥2 件传说装备（或己方推塔≥2且控≥2组资源）
+ */
+export function isFeatsQuestUnlocked(sim) {
+  if (!sim) return false;
+  if ((sim.mechanics?.seasonNum || 15) < 15) return false;
+  if ((sim.minute || 0) < 20) return false;
+  const legendaryCnt = (sim.shop?.inventoryIds || []).filter((id) => SHOP_ITEMS_BY_ID[String(id)]?.tier === 'LEGENDARY').length;
+  const uTeam = sim.teams?.[sim.userSide];
+  const epicObj = (uTeam?.dragons || 0) + (uTeam?.heralds || 0) + (uTeam?.grubs >= 3 ? 1 : 0) + (uTeam?.barons || 0);
+  return legendaryCnt >= 2 || ((uTeam?.towers || 0) >= 2 && epicObj >= 2);
+}
+
+/**
+ * 玩家在局内装备商店自由购买装备（实时扣除未花费金币 + 合成件自动抵扣 + S15+三阶鞋先机校验）
  */
 export function protagonistBuyItem(sim, itemId) {
   if (!sim || !sim.shop) return { ok: false, reason: '商店未就绪' };
-  const res = buyShopItem(sim.shop.inventoryIds, sim.shop.unspentGold, itemId);
+  const res = buyShopItem(sim.shop.inventoryIds, sim.shop.unspentGold, itemId, {
+    featsUnlocked: isFeatsQuestUnlocked(sim),
+  });
   if (!res.ok) return res;
   sim.shop.unspentGold = res.gold;
   sim.shop.inventoryIds = res.inventoryIds;
@@ -721,9 +851,11 @@ const TACTIC_COUNTER_MAP = {
   AGGRESSIVE_LANE: 'SAFE_FARM',
   JUNGLE_OBJECTIVE: 'AGGRESSIVE_LANE',
   SAFE_FARM: 'JUNGLE_OBJECTIVE',
+  CONTEST_DRAGON: 'DIVE_SIDELANE',
   DIVE_SIDELANE: 'CROSS_MAP_TRADE',
   CONTEST_HERALD: 'DIVE_SIDELANE',
   CROSS_MAP_TRADE: 'CONTEST_HERALD',
+  POKE_SIEGE: 'PICK_OFF',
   PICK_OFF: 'DEFEND_SCALE',
   FORCE_BARON: 'PICK_OFF',
   DEFEND_SCALE: 'FORCE_BARON',
@@ -735,16 +867,18 @@ const TACTIC_COUNTER_MAP = {
 };
 
 const COMBAT_CHOICES = new Set(['AGGRESSIVE_LANE', 'DIVE_SIDELANE', 'PICK_OFF', 'ALL_IN_ENGAGE', 'CLUTCH_TEAMFIGHT']);
-const MACRO_CHOICES = new Set(['SAFE_FARM', 'CROSS_MAP_TRADE', 'DEFEND_SCALE', 'BASE_RACE']);
-const VISION_CHOICES = new Set(['JUNGLE_OBJECTIVE', 'CONTEST_HERALD', 'FORCE_BARON', 'SMITE_OBJECTIVE', 'COUNTER_ENGAGE']);
+const MACRO_CHOICES = new Set(['SAFE_FARM', 'CROSS_MAP_TRADE', 'DEFEND_SCALE', 'BASE_RACE', 'POKE_SIEGE']);
+const VISION_CHOICES = new Set(['JUNGLE_OBJECTIVE', 'CONTEST_HERALD', 'CONTEST_DRAGON', 'FORCE_BARON', 'SMITE_OBJECTIVE', 'COUNTER_ENGAGE']);
 
 const CHOICE_EFFECT_LABEL = {
   AGGRESSIVE_LANE: '强压换血·单杀爆发↑',
   JUNGLE_OBJECTIVE: '野区联动·控龙视野↑',
   SAFE_FARM: '稳健控线·补刀防守↑',
+  CONTEST_DRAGON: '集结龙坑·元素小龙↑',
   CONTEST_HERALD: '抱团接团·先锋推塔↑',
   CROSS_MAP_TRADE: '跨图换塔·发育牵制↑',
   DIVE_SIDELANE: '多人越塔·滚雪球爆发↑',
+  POKE_SIEGE: '兵线消耗·拆塔拉扯↑',
   FORCE_BARON: '大龙逼团·团战沟通↑',
   PICK_OFF: '蹲草抓单·先手秒核↑',
   DEFEND_SCALE: '守线发育·高地防守↑',
@@ -1278,7 +1412,11 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
 
   // 严格按「玩家位置 + 决策类型 + 阶段目标」锁定召唤师峡谷真实地形画面！
   let focusSpot = OBJECTIVE_SPOTS.MID_CLASH;
-  if (choice.id === 'PICK_OFF' || choice.id === 'CROSS_MAP_TRADE' || choice.id === 'BASE_RACE') {
+  if (choice.id === 'CONTEST_DRAGON') {
+    focusSpot = OBJECTIVE_SPOTS.DRAGON;
+  } else if (choice.id === 'CONTEST_HERALD' || choice.id === 'FORCE_BARON') {
+    focusSpot = OBJECTIVE_SPOTS.BARON;
+  } else if (choice.id === 'PICK_OFF' || choice.id === 'CROSS_MAP_TRADE' || choice.id === 'BASE_RACE') {
     focusSpot = (sim.userRole === 'TOP' || sim.userRole === 'JUG')
       ? { x: 18.0, y: 20.0, label: '上路边线带线区' }
       : { x: 80.0, y: 80.0, label: '下路边线带线区' };
@@ -1286,6 +1424,10 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     focusSpot = sim.userRole === 'TOP'
       ? { x: 18.0, y: 20.0, label: '上路防御塔下强越区' }
       : { x: 80.0, y: 80.0, label: '下路防御塔下四包二越塔区' };
+  } else if (choice.id === 'POKE_SIEGE') {
+    focusSpot = stageGroup >= 3
+      ? (fightWinnerSide === 'BLUE' ? OBJECTIVE_SPOTS.RED_HIGH : OBJECTIVE_SPOTS.BLUE_HIGH)
+      : OBJECTIVE_SPOTS.MID_CLASH;
   } else if (stageGroup === 0) {
     if (choice.id === 'JUNGLE_OBJECTIVE') {
       focusSpot = sim.mechanics.hasGrubs ? { x: 36.5, y: 31.5, label: '上河道虚空巢虫龙坑' } : OBJECTIVE_SPOTS.DRAGON;
@@ -1296,7 +1438,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   } else if (stageGroup === 1) {
     focusSpot = sim.mechanics.hasHerald ? OBJECTIVE_SPOTS.BARON : OBJECTIVE_SPOTS.DRAGON;
   } else if (stageGroup === 2) {
-    focusSpot = choice.id === 'FORCE_BARON' ? OBJECTIVE_SPOTS.BARON : OBJECTIVE_SPOTS.DRAGON;
+    focusSpot = OBJECTIVE_SPOTS.BARON;
   } else {
     focusSpot = choice.id === 'SMITE_OBJECTIVE'
       ? (sim.mechanics.hasElderDragon ? OBJECTIVE_SPOTS.DRAGON : OBJECTIVE_SPOTS.BARON)
@@ -1472,7 +1614,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const userGoldDelta = sim.userSide === 'BLUE' ? goldDiff - prevGoldDiff : -(goldDiff - prevGoldDiff);
   sim.goldTimeline.push({ minute: sim.minute, diff: goldDiff });
 
-  const allTriggeredMechs = [...blueMechs, ...redMechs];
+  // 跨图无伤互换/和平发育波不触发团战型英雄机制播报（防出现 0 阵亡却播报「绕后开团」）
+  const allTriggeredMechs = isMacroExchange ? [] : [...blueMechs, ...redMechs];
   const mechSummary = allTriggeredMechs.length
     ? `【英雄高光】${allTriggeredMechs.map((m) => `${m.playerIgn}(${m.champName})触发「${m.title}」`).join('；')}。`
     : '';
@@ -1671,9 +1814,10 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     const m0 = macroSnap((f) => LANE_SPOTS[f.side][f.role]);
     const getSideTarget = (side) => {
       const sideChoiceId = side === sim.userSide ? choice.id : enemyChoice.id;
-      if (sideChoiceId === 'CONTEST_HERALD' || sideChoiceId === 'FORCE_BARON') return { x: 37, y: 32 }; // 上河道先锋/大龙坑
-      if (sideChoiceId === 'CROSS_MAP_TRADE') return { x: 74, y: 74 }; // 下路边塔与小龙区
-      if (sideChoiceId === 'DEFEND_SCALE') return side === 'BLUE' ? { x: 24, y: 74 } : { x: 75, y: 26 }; // 高地守线
+      if (sideChoiceId === 'CONTEST_HERALD' || sideChoiceId === 'FORCE_BARON') return { x: 37.5, y: 33.5 }; // 精确锁定上河道先锋/大龙坑
+      if (sideChoiceId === 'CONTEST_DRAGON') return { x: 66.5, y: 64.0 }; // 精确锁定元素小龙坑
+      if (sideChoiceId === 'CROSS_MAP_TRADE') return { x: 74.0, y: 76.0 }; // 精确锁定下路边塔与小龙区
+      if (sideChoiceId === 'DEFEND_SCALE') return side === 'BLUE' ? { x: 25.0, y: 74.0 } : { x: 75.0, y: 26.0 }; // 精确锁定高地门牙防线
       return null; // SAFE_FARM 留在各自对线位置
     };
     const m1 = macroSnap((f, idx) => {
@@ -1790,11 +1934,10 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     };
   }
 
-  // (B) 第 3 阶段 29m 结束后：超大优势直接大龙一波结束
+  // (B) 第 3 阶段 29m 结束后超大优势，或第 4 阶段第 2 波（35m）碾压且推塔≥7：直接一波结束比赛！
   const midStompEnd =
-    node.id === 'BARON_3' &&
-    Math.abs(goldDiff) >= 9000 &&
-    Math.max(sim.teams.BLUE.towers, sim.teams.RED.towers) >= 7;
+    (node.id === 'BARON_3' && Math.abs(goldDiff) >= 9000 && Math.max(sim.teams.BLUE.towers, sim.teams.RED.towers) >= 7) ||
+    (node.id === 'FINAL_2' && outcomeTier === 'CRUSH' && Math.max(sim.teams.BLUE.towers, sim.teams.RED.towers) >= 7);
 
   // (C) 第 4 阶段 38m 结束后：若依然胶着，动态追加 Stage 5（45 分钟膀胱加时）
   if (node.id === 'FINAL_3' && sim.nodes.length === 12 && (Math.abs(goldDiff) <= 3200 || outcomeTier === 'EVEN')) {
