@@ -5,6 +5,7 @@
  */
 
 import { EsportsMatchApp } from './ui/app_shell.js';
+import { setShopItemsCatalog } from './engine/shop_data.js';
 
 // 暴露当前宿主真实扩展音乐目录 URL，供状态栏小喇叭播放器在 TauriTavern / SillyTavern 下精准读取
 try {
@@ -26,13 +27,17 @@ export async function bootEsportsMatch({ autoOpen = false } = {}) {
     return appInstance;
   }
 
-  const [seasons, champions, seasonMeta, highlightIndex, esportsDb] = await Promise.all([
+  const [seasons, champions, seasonMeta, highlightIndex, esportsDb, shopCatalog] = await Promise.all([
     loadJson('./data/seasons.json'),
     loadJson('./data/champions.json'),
     loadJson('./data/season_meta.json').catch(() => ({})),
     loadJson('./data/highlight_videos.json').catch(() => ({})),
     loadJson('./data/esports_db.json').catch(() => ({ people: {}, clubs: {} })),
+    loadJson('./data/shop_items.json').catch(() => ({ items: [] })),
   ]);
+  if (Array.isArray(shopCatalog?.items) && shopCatalog.items.length) {
+    setShopItemsCatalog(shopCatalog.items);
+  }
 
   appInstance = new EsportsMatchApp({
     seasons,

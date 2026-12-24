@@ -767,14 +767,15 @@ test('V2.4 全面回归：79教练4维+6维BP + 42英雄时代机制 + 全时代
   assert.ok(!s15Items.some((it) => it.id === '3128'), 'S15 shop must NOT include DFG');
   const buyComp = buyShopItem([], 3500, '1038'); // 暴风之剑 1300G
   assert.equal(buyComp.ok, true);
-  const ieCost = calcEffectiveItemCost(SHOP_ITEMS_BY_ID['3031'], buyComp.inventoryIds); // 无尽之刃 3400G -> 抵扣 1300G = 2100G
-  assert.equal(ieCost.cost, 2100, 'IE synthesis must deduct owned BF Sword 1300G');
+  const ieItem = SHOP_ITEMS_BY_ID['3031'];
+  const ieCost = calcEffectiveItemCost(ieItem, buyComp.inventoryIds); // 抵扣暴风之剑 1300G
+  assert.equal(ieCost.cost, ieItem.cost - 1300, 'IE synthesis must deduct owned BF Sword 1300G');
   const buyIE = buyShopItem(buyComp.inventoryIds, buyComp.gold, '3031');
   assert.equal(buyIE.ok, true);
   assert.equal(buyIE.inventoryIds.length, 1, 'Consumed BF Sword should merge into IE slot');
   const sellIE = sellShopItem(buyIE.inventoryIds, buyIE.gold, 0);
   assert.equal(sellIE.ok, true);
-  assert.equal(sellIE.refund, Math.round(3400 * 0.7), 'Selling IE must refund 70%');
+  assert.equal(sellIE.refund, Math.round(ieItem.cost * 0.7), 'Selling IE must refund 70%');
 
   // 4. 五位置专属决策 + 时代防穿越
   const s3TopNodes = buildMatchNodes(resolveSeasonMechanics('S3', '2013-08-15'), 'TOP');

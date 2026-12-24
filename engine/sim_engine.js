@@ -84,12 +84,13 @@ const LANE_SPOTS = {
 };
 
 const OBJECTIVE_SPOTS = {
-  TOP_LANE: { x: 21.0, y: 22.0, label: '上路河道与外塔' },
-  BARON: { x: 38.5, y: 34.0, label: '纳什男爵坑与上河道' },
+  TOP_LANE: { x: 18.0, y: 20.0, label: '上路边线与外塔草丛' },
+  BOT_LANE: { x: 80.0, y: 80.0, label: '下路边线与外塔草丛' },
+  BARON: { x: 36.5, y: 31.5, label: '纳什男爵 / 先锋龙坑' },
   MID_CLASH: { x: 49.5, y: 49.5, label: '中路核心交锋区' },
-  DRAGON: { x: 66.5, y: 64.0, label: '小龙坑与下河道' },
-  BLUE_HIGH: { x: 26.0, y: 72.0, label: '蓝方高地门牙防线' },
-  RED_HIGH: { x: 73.0, y: 27.0, label: '红方高地门牙防线' },
+  DRAGON: { x: 66.5, y: 65.5, label: '元素小龙坑与下河道' },
+  BLUE_HIGH: { x: 24.0, y: 74.0, label: '蓝方高地门牙防线' },
+  RED_HIGH: { x: 75.0, y: 25.0, label: '红方高地门牙防线' },
 };
 
 /**
@@ -1226,16 +1227,32 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   else if (godlikeHit) calloutType = 'GODLIKE';
   else if (outcomeTier === 'CRUSH') calloutType = 'ACE';
 
+  // 严格按「玩家位置 + 决策类型 + 阶段目标」锁定召唤师峡谷真实地形画面！
   let focusSpot = OBJECTIVE_SPOTS.MID_CLASH;
-  if (sim.nodeIndex === 0) {
-    if (sim.userRole === 'MID') focusSpot = { x: 50, y: 50, label: '中路核心对线区' };
-    else if (sim.userRole === 'TOP') focusSpot = OBJECTIVE_SPOTS.TOP_LANE;
-    else if (sim.userRole === 'ADC' || sim.userRole === 'SUP') focusSpot = { x: 75, y: 76, label: '下路核心对线区' };
-    else focusSpot = { x: 44, y: 44, label: '河道野区遭遇点' };
-  } else if (sim.nodeIndex === 1) focusSpot = sim.mechanics.hasHerald ? OBJECTIVE_SPOTS.BARON : OBJECTIVE_SPOTS.DRAGON;
-  else if (sim.nodeIndex === 2) focusSpot = OBJECTIVE_SPOTS.BARON;
-  else if (sim.nodeIndex === 3) focusSpot = fightWinnerSide === 'BLUE' ? OBJECTIVE_SPOTS.RED_HIGH : OBJECTIVE_SPOTS.BLUE_HIGH;
-  else focusSpot = OBJECTIVE_SPOTS.MID_CLASH;
+  if (choice.id === 'PICK_OFF' || choice.id === 'CROSS_MAP_TRADE' || choice.id === 'BASE_RACE') {
+    focusSpot = (sim.userRole === 'TOP' || sim.userRole === 'JUG')
+      ? { x: 18.0, y: 20.0, label: '上路边线带线区' }
+      : { x: 80.0, y: 80.0, label: '下路边线带线区' };
+  } else if (choice.id === 'DIVE_SIDELANE') {
+    focusSpot = sim.userRole === 'TOP'
+      ? { x: 18.0, y: 20.0, label: '上路防御塔下强越区' }
+      : { x: 80.0, y: 80.0, label: '下路防御塔下四包二越塔区' };
+  } else if (sim.nodeIndex === 0) {
+    if (choice.id === 'JUNGLE_OBJECTIVE') {
+      focusSpot = sim.mechanics.hasGrubs ? { x: 36.5, y: 31.5, label: '上河道虚空巢虫龙坑' } : OBJECTIVE_SPOTS.DRAGON;
+    } else if (sim.userRole === 'MID') focusSpot = { x: 49.5, y: 49.5, label: '中路核心对线区' };
+    else if (sim.userRole === 'TOP') focusSpot = { x: 18.0, y: 20.0, label: '上路核心对线区' };
+    else if (sim.userRole === 'ADC' || sim.userRole === 'SUP') focusSpot = { x: 80.0, y: 80.0, label: '下路双人组对线区' };
+    else focusSpot = { x: 43.0, y: 43.0, label: '河道野区遭遇点' };
+  } else if (sim.nodeIndex === 1) {
+    focusSpot = sim.mechanics.hasHerald ? OBJECTIVE_SPOTS.BARON : OBJECTIVE_SPOTS.DRAGON;
+  } else if (sim.nodeIndex === 2) {
+    focusSpot = choice.id === 'FORCE_BARON' ? OBJECTIVE_SPOTS.BARON : OBJECTIVE_SPOTS.DRAGON;
+  } else if (sim.nodeIndex >= 3) {
+    focusSpot = choice.id === 'SMITE_OBJECTIVE'
+      ? (sim.mechanics.hasElderDragon ? OBJECTIVE_SPOTS.DRAGON : OBJECTIVE_SPOTS.BARON)
+      : (fightWinnerSide === 'BLUE' ? OBJECTIVE_SPOTS.RED_HIGH : OBJECTIVE_SPOTS.BLUE_HIGH);
+  }
 
   for (const side of ['BLUE', 'RED']) {
     sim.teams[side].players.forEach((p, idx) => {
@@ -1387,12 +1404,12 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     battleScaleLabel = label;
   };
 
-  // 特写战斗人数与阵型严格匹配「我方决策 × 敌方决策 × 对拼胜负」
+  // 特写战斗人数与阵型严格匹配「我方决策 × 敌方决策 × 对拼胜负」（全面支持 1v1 / 1v2 / 2v1 / 2v2 / 3v1 / 1v3 / 2v4 / 4v2 / 5v5！）
   if (choice.id === 'PICK_OFF') {
     if (userWonNode) {
       setUserVsEnemyCounts(3, 1, '3v1 完美抓单包夹');
     } else {
-      setUserVsEnemyCounts(2, 3, '2v3 抓单惨遭敌方反包');
+      setUserVsEnemyCounts(2, 4, '2v4 抓单惨遭敌方反包');
     }
   } else if (enemyChoice.id === 'PICK_OFF' && !userWonNode) {
     setUserVsEnemyCounts(1, 3, '1v3 落单遭敌方精准抓单');
@@ -1402,22 +1419,28 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     } else {
       setUserVsEnemyCounts(1, 1, '1v1 极限对位单挑');
     }
+  } else if (sim.nodeIndex === 0 && choice.id === 'JUNGLE_OBJECTIVE') {
+    if (userWonNode) {
+      setUserVsEnemyCounts(3, 2, '3v2 河道多打少强控资源');
+    } else {
+      setUserVsEnemyCounts(2, 3, '2v3 河道少打多遭支援包夹');
+    }
   } else if (sim.nodeIndex === 0) {
     setUserVsEnemyCounts(2, 2, '2v2 中野河道联动');
   } else if (choice.id === 'DIVE_SIDELANE') {
     if (userWonNode) {
-      setUserVsEnemyCounts(3, 2, '3v2 越塔强杀滚雪球');
+      setUserVsEnemyCounts(4, 2, '4v2 经典四包二越塔强杀');
     } else {
-      setUserVsEnemyCounts(3, 3, '3v3 越塔遭敌方反蹲包夹');
+      setUserVsEnemyCounts(3, 4, '3v4 越塔惨遭敌方TP反蹲包夹');
     }
   } else if (choice.id === 'BASE_RACE' || choice.id === 'CROSS_MAP_TRADE') {
     if (userWonNode) {
       setUserVsEnemyCounts(2, 1, '2v1 边线强抓破塔牵制');
     } else {
-      setUserVsEnemyCounts(1, 2, '1v2 边线带线惨遭包夹');
+      setUserVsEnemyCounts(1, 3, '1v3 边线带线惨遭三人围剿');
     }
   } else {
-    setUserVsEnemyCounts(3, 3, '3v3 核心大团战');
+    setUserVsEnemyCounts(5, 5, '5v5 史诗级十人正面团战');
   }
 
   const SLOT_PRESETS = {
@@ -1425,11 +1448,15 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       1: [{ x: 34, y: 52 }],
       2: [{ x: 34, y: 40 }, { x: 28, y: 64 }],
       3: [{ x: 36, y: 34 }, { x: 28, y: 52 }, { x: 34, y: 69 }],
+      4: [{ x: 35, y: 30 }, { x: 27, y: 44 }, { x: 27, y: 60 }, { x: 36, y: 72 }],
+      5: [{ x: 38, y: 28 }, { x: 30, y: 40 }, { x: 24, y: 52 }, { x: 30, y: 64 }, { x: 38, y: 74 }],
     },
     RED: {
       1: [{ x: 66, y: 48 }],
       2: [{ x: 66, y: 40 }, { x: 72, y: 64 }],
       3: [{ x: 64, y: 34 }, { x: 72, y: 52 }, { x: 66, y: 69 }],
+      4: [{ x: 65, y: 30 }, { x: 73, y: 44 }, { x: 73, y: 60 }, { x: 64, y: 72 }],
+      5: [{ x: 62, y: 28 }, { x: 70, y: 40 }, { x: 76, y: 52 }, { x: 70, y: 64 }, { x: 62, y: 74 }],
     },
   };
 
@@ -1506,8 +1533,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     [w0.id]: { x: clampX(w0.initX + dirToEnemy * 13), y: clampY(l0.initY - 2), lunge: true, cast: w0OpenSkill },
     [l0.id]: { hp: 66, hit: true, dmg: d1 },
   };
-  if (w2) ov1[w2.id] = { x: clampX(w2.initX + dirToEnemy * 10), y: clampY(w2.initY - 4), lunge: true };
-  if (l2) ov1[l2.id] = { x: clampX(l2.initX - dirToEnemy * 8), y: clampY(l2.initY - 4), hp: 84, hit: true, dmg: 190 };
+  wList.slice(2).forEach((wf) => { ov1[wf.id] = { x: clampX(wf.initX + dirToEnemy * 9), y: clampY(wf.initY - 3), lunge: true }; });
+  lList.slice(2).forEach((lf) => { ov1[lf.id] = { x: clampX(lf.initX - dirToEnemy * 7), y: clampY(lf.initY - 3), hp: 85, hit: true, dmg: 185 }; });
   const f1 = snap(ov1);
 
   const lCounter = l1 !== l0 ? l1 : l0;
@@ -1520,10 +1547,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     [l0.id]: { x: l0FlashX, y: l0FlashY, hp: 66, flashGhost: { x: l0.initX, y: l0.initY }, cast: FLASH_SPELL },
   };
   if (l1 !== l0) ov2[l1.id] = { x: clampX(l1.initX - dirToEnemy * 12), y: clampY(w0.initY + 8), lunge: true, cast: lCounterSkill };
-  if (w2 && l2) {
-    ov2[w2.id] = { x: clampX(w2.initX + dirToEnemy * 12), y: clampY(l2.initY + 2), hp: 76, hit: true, dmg: 220 };
-    ov2[l2.id] = { x: clampX(l2.initX - dirToEnemy * 10), y: clampY(l2.initY), hp: 72, lunge: true, cast: l2.spells[1] || l2.spells[0] };
-  }
+  wList.slice(2).forEach((wf) => { ov2[wf.id] = { x: clampX(wf.initX + dirToEnemy * 11), y: clampY(wf.initY + 2), hp: 76, hit: true, dmg: 210 }; });
+  lList.slice(2).forEach((lf) => { ov2[lf.id] = { x: clampX(lf.initX - dirToEnemy * 10), y: clampY(lf.initY), hp: 72, lunge: true, cast: lf.spells[1] || lf.spells[0] }; });
   const f2 = snap(ov2);
 
   const wChase = w1 !== w0 ? w1 : w0;
@@ -1537,8 +1562,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   if (w1 !== w0) ov3[w1.id] = { x: clampX(l0FleeX - dirToEnemy * 14), y: clampY(l0FlashY - 12), hp: 82, lunge: true, cast: wChaseSkill };
   else ov3[w0.id].cast = wChaseSkill;
   if (l1 !== l0) ov3[l1.id] = { x: clampX(l1.initX - dirToEnemy * 4), y: clampY(l1.initY + 4), hp: 52, hit: true, dmg: 260 };
-  if (w2) ov3[w2.id] = { x: clampX(w2.initX + dirToEnemy * 15), y: clampY(w2.initY - 8), hp: 70, lunge: true, cast: w2.spells[0] };
-  if (l2) ov3[l2.id] = { x: clampX(l2.initX - dirToEnemy * 4), y: clampY(l2.initY + 6), hp: 44, hit: true, dmg: 290 };
+  wList.slice(2).forEach((wf) => { ov3[wf.id] = { x: clampX(wf.initX + dirToEnemy * 14), y: clampY(wf.initY - 6), hp: 70, lunge: true, cast: wf.spells[0] }; });
+  lList.slice(2).forEach((lf) => { ov3[lf.id] = { x: clampX(lf.initX - dirToEnemy * 4), y: clampY(lf.initY + 5), hp: 44, hit: true, dmg: 280 }; });
   const f3 = snap(ov3);
 
   const w0Ult = w0.spells[3] || w0.spells[0];
@@ -1550,8 +1575,11 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   };
   if (w1 !== w0) ov4[w1.id] = { x: clampX(l0FleeX - dirToEnemy * 15), y: clampY(l0FlashY - 13), hp: 78 };
   if (l1 !== l0) ov4[l1.id] = { x: clampX(l1.initX), y: clampY(l1.initY + 4), hp: l1Dead ? 0 : 28, alive: !l1Dead, hit: l1Dead, dmg: l1Dead ? 480 : 0 };
-  if (w2) ov4[w2.id] = { x: clampX(w2.initX + dirToEnemy * 18), y: clampY(w2.initY - 6), hp: 66 };
-  if (l2) ov4[l2.id] = { x: clampX(l2.initX + dirToEnemy * 4), y: clampY(l2.initY + 8), hp: 24, hit: true, dmg: 210 };
+  wList.slice(2).forEach((wf) => { ov4[wf.id] = { x: clampX(wf.initX + dirToEnemy * 16), y: clampY(wf.initY - 4), hp: 66 }; });
+  lList.slice(2).forEach((lf) => {
+    const dead = !lf.aliveFinal || outcomeTier === 'CRUSH';
+    ov4[lf.id] = { x: clampX(lf.initX + dirToEnemy * 4), y: clampY(lf.initY + 6), hp: dead ? 0 : 24, alive: !dead, hit: true, dmg: dead ? 410 : 210 };
+  });
   const f4 = snap(ov4);
 
   const frames = [
