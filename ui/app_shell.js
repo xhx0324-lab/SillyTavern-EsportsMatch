@@ -119,6 +119,7 @@ export class EsportsMatchApp {
     this.shopCategory = 'RECOMMENDED';
     this.shopStatFilter = 'ALL';
     this.shopSelectedItemId = null;
+    this.reportSendMode = 'STAGE'; // 'STAGE' 分段实时发AI | 'FULL' 整场统一发AI
     this.bpCoaches = { BLUE: null, RED: null };
     this.danmakuEnabled = true;
     this.roleFilter = 'ALL';
@@ -1001,7 +1002,8 @@ export class EsportsMatchApp {
       : '';
 
     const dbModalHtml = this.showDbPanel ? this.renderDbPanelOverlay() : '';
-    this.shellEl.innerHTML = `${bpBgHtml}${this.renderTopBroadcast()}<div class="em-body" style="z-index:1;">${bodyHtml}</div>${footerHtml}${dbModalHtml}${cinematicHtml}`;
+    const shopModalHtml = this.stage === 'SIM' && this.showShopModal ? this.renderShopModal() : '';
+    this.shellEl.innerHTML = `${bpBgHtml}${this.renderTopBroadcast()}<div class="em-body" style="z-index:1;">${bodyHtml}</div>${footerHtml}${dbModalHtml}${shopModalHtml}${cinematicHtml}`;
     const cVid = this.shellEl.querySelector('#em-cinematic-vid');
     if (cVid) {
       cVid.addEventListener('ended', () => this.closeCinematic());
@@ -1755,9 +1757,14 @@ export class EsportsMatchApp {
             <div class="em-bt-caption" style="padding:6px 12px;background:rgba(4,10,20,0.92);border-left:3px solid #dfc184;font-size:13px;color:#fff5dc;max-width:66%;font-weight:700;">
               ${esc(frame.caption)}
             </div>
-            <div style="display:flex;gap:8px;flex-shrink:0;">
-              <button class="em-btn" data-act="replay-skirmish">🔄 重播本波交锋</button>
-              <button class="em-btn em-btn-gold" data-act="back-to-map">${sim.finished ? '🏆 返回终局全景 →' : '🗺️ 返回全景继续指挥 →'}</button>
+            <div style="display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap;">
+              <button class="em-btn" data-act="replay-skirmish">🔄 重播</button>
+              ${
+                !sim.finished && sim.events.length > 0
+                  ? `<button class="em-btn ${this.reportSendMode === 'STAGE' ? 'em-btn-gold' : 'em-btn-blue'}" data-act="send-stage-report">${(sim.sentStageIndices || []).includes(sim.events.length - 1) ? `✅ 已发第 ${sim.events.length} 阶段` : `📤 发送第 ${sim.events.length} 阶段战报给 AI`}</button>`
+                  : ''
+              }
+              <button class="em-btn ${this.reportSendMode === 'STAGE' && !sim.finished ? '' : 'em-btn-gold'}" data-act="back-to-map">${sim.finished ? '🏆 返回终局全景 →' : '🗺️ 返回全景买装/下一阶段 →'}</button>
             </div>
           </div>
         `;
@@ -1784,10 +1791,10 @@ export class EsportsMatchApp {
               ${curNode ? `即将进入 <strong style="color:#fff5dc;">${curNode.minute} 分钟 · ${esc(curNode.title)}</strong>，核心争夺：<strong style="color:#7ce6ff;">${esc(curNode.objective)}</strong>。请在下方选择战术决策卡开战！` : `本局比赛已结束！点击下方按钮查看 MVP 并生成第 2 轮赛后导演战报。`}
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              ${sim.lastSkirmish ? `<button class="em-btn" data-act="show-skirmish">🎬 回看上波实战特写</button>` : ''}
+              ${sim.lastSkirmish ? `<button class="em-btn" data-act="show-skirmish">🎬 回看上波特写</button>` : ''}
               ${
                 sim.events.length > 0 && !sim.finished
-                  ? `<button class="em-btn em-btn-blue" data-act="send-stage-report">${(sim.sentStageIndices || []).includes(sim.events.length - 1) ? `✅ 已发第 ${sim.events.length} 阶段（可重发）` : `📤 发送第 ${sim.events.length} 阶段战报给 AI`}</button>`
+                  ? `<button class="em-btn ${this.reportSendMode === 'STAGE' ? 'em-btn-gold' : 'em-btn-blue'}" data-act="send-stage-report">${(sim.sentStageIndices || []).includes(sim.events.length - 1) ? `✅ 已发第 ${sim.events.length} 阶段（可重发）` : `📤 发送第 ${sim.events.length} 阶段战报给 AI`}</button>`
                   : ''
               }
             </div>
@@ -1844,11 +1851,35 @@ export class EsportsMatchApp {
           </div>
         </div>
 
+        <div class="em-stage-bar">
+          <div class="em-stage-steps">
+            ${sim.nodes
+              .map((nd, idx) => {
+                const isDone = idx < sim.nodeIndex;
+                const isCur = idx === sim.nodeIndex && !sim.finished;
+                const shortName = nd.title.replace(/^第.+?阶段[（(]?.*?[）)]?\s*·\s*/, '');
+                return `<span class="em-stage-pill ${isDone ? 'done' : isCur ? 'active' : ''} ${nd.isOvertime ? 'overtime' : ''}">${isDone ? '✓ ' : isCur ? '▶ ' : ''}${idx + 1}. ${esc(shortName)} (${nd.minute}m)</span>`;
+              })
+              .join('<span style="color:#4a5568;font-size:10px;">→</span>')}
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button class="em-btn ${this.reportSendMode === 'STAGE' ? 'em-btn-gold' : ''}" style="padding:3px 9px;font-size:11px;" data-act="toggle-report-mode" title="点击切换：分段发送（每打完1个阶段直接发给AI细写）或整场发送（打完全部4阶段再统一发）">
+              ${this.reportSendMode === 'STAGE' ? '📤 当前：分阶段发给 AI（点击切换整场）' : '📦 当前：整场统一发给 AI（点击切换分段）'}
+            </button>
+          </div>
+        </div>
+
         ${
           sim.lastTacticDuel
-            ? `<div style="margin-bottom:6px;padding:6px 12px;border-radius:4px;font-size:12px;font-weight:800;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;border:1px solid ${sim.lastTacticDuel.verdict === 'COUNTER' ? 'rgba(52,211,153,0.55)' : sim.lastTacticDuel.verdict === 'COUNTERED' ? 'rgba(248,113,113,0.55)' : 'rgba(223,193,132,0.4)'};background:${sim.lastTacticDuel.verdict === 'COUNTER' ? 'rgba(16,185,129,0.16)' : sim.lastTacticDuel.verdict === 'COUNTERED' ? 'rgba(239,68,68,0.16)' : 'rgba(200,170,110,0.12)'};color:${sim.lastTacticDuel.verdict === 'COUNTER' ? '#6ee7b7' : sim.lastTacticDuel.verdict === 'COUNTERED' ? '#fca5a5' : '#ffd875'};">
-                <span>${esc(sim.lastTacticDuel.summary)}</span>
-                <span style="font-size:11px;opacity:0.85;">战术克制链实时生效</span>
+            ? `<div class="em-clash-banner" style="border:1px solid ${sim.lastTacticDuel.verdict === 'COUNTER' ? 'rgba(52,211,153,0.55)' : sim.lastTacticDuel.verdict === 'COUNTERED' ? 'rgba(248,113,113,0.55)' : 'rgba(223,193,132,0.4)'};background:${sim.lastTacticDuel.verdict === 'COUNTER' ? 'rgba(16,185,129,0.14)' : sim.lastTacticDuel.verdict === 'COUNTERED' ? 'rgba(239,68,68,0.14)' : 'rgba(200,170,110,0.11)'};">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span style="color:#7ce6ff;font-weight:800;">🟦 我方：${esc(sim.lastTacticDuel.userChoiceLabel || '')} <span style="font-weight:500;opacity:0.85;">(${esc(sim.lastTacticDuel.userEffect || '')})</span></span>
+                  <span style="color:#ffd875;font-weight:900;">⚡ VS ⚡</span>
+                  <span style="color:#ff8c9b;font-weight:800;">🟥 敌方：${esc(sim.lastTacticDuel.enemyChoiceLabel || '')} <span style="font-weight:500;opacity:0.85;">(${esc(sim.lastTacticDuel.enemyEffect || '')})</span></span>
+                </div>
+                <div style="font-weight:800;color:${sim.lastTacticDuel.verdict === 'COUNTER' ? '#6ee7b7' : sim.lastTacticDuel.verdict === 'COUNTERED' ? '#fca5a5' : '#ffd875'};">
+                  ${esc(sim.lastTacticDuel.summary)}${sim.lastSkirmish?.areaLabel ? ` · 【${esc(sim.lastSkirmish.areaLabel)}】` : ''}
+                </div>
               </div>`
             : ''
         }
@@ -1856,7 +1887,6 @@ export class EsportsMatchApp {
         <div class="em-battle-stage-wide">
           ${renderMainCanvas()}
           ${drawerHtml}
-          ${this.showShopModal ? this.renderShopModal() : ''}
         </div>
 
         ${
@@ -2567,6 +2597,12 @@ export class EsportsMatchApp {
           this.simViewMode = 'SKIRMISH';
           this.playSkirmishTimeline();
           return;
+        }
+        if (act === 'toggle-report-mode') {
+          this.reportSendMode = this.reportSendMode === 'STAGE' ? 'FULL' : 'STAGE';
+          soundEngine.playClick();
+          this.toast(this.reportSendMode === 'STAGE' ? '📤 已切换为「分阶段发送」：每打完 1 个阶段可直接发给 AI 细写' : '📦 已切换为「整场发送」：打完 4 阶段后统一发给 AI');
+          return this.render();
         }
         if (act === 'toggle-shop') {
           this.showShopModal = !this.showShopModal;

@@ -801,8 +801,21 @@ test('V2.4 全面回归：79教练4维+6维BP + 42英雄时代机制 + 全时代
   const s0 = stepSimNode(sim, sim.nodes[0].choices[0].id);
   assert.equal(s0.ok, true);
   assert.ok(s0.event.dualTrack && s0.event.dualTrack.code, 'Must compute dual-track objective vs fight result');
+  assert.ok(s0.event.tacticDuel.userEffect && s0.event.tacticDuel.enemyEffect, 'Tactic duel must expose both sides effects');
+  // 主角不买装备绝不白嫖自动出装
+  const protagMid = sim.teams.BLUE.players.find((p) => p.isProtagonist);
+  assert.equal(protagMid.items.length, 0, 'Protagonist must NOT get free auto-items before shopping');
   const buyWard = protagonistBuyItem(sim, '2055');
   assert.equal(buyWard.ok, true, 'Protagonist must be able to buy Control Ward in-game');
+  assert.equal(protagMid.items.length, 1, 'Protagonist items must strictly mirror shop inventory');
+
+  // 第 3 阶段抓单（PICK_OFF）大胜必须形成 3v1 完美抓单特写（3 蓝打 1 红）
+  stepSimNode(sim, sim.nodes[1].choices[0].id);
+  const s2PickOff = stepSimNode(sim, 'PICK_OFF');
+  assert.equal(s2PickOff.ok, true);
+  assert.equal(s2PickOff.skirmish.fighters.filter((f) => f.side === 'BLUE').length, 3, 'Winning PICK_OFF must put 3 user fighters');
+  assert.equal(s2PickOff.skirmish.fighters.filter((f) => f.side === 'RED').length, 1, 'Winning PICK_OFF must isolate 1 enemy fighter');
+  assert.ok(s2PickOff.skirmish.areaLabel.includes('3v1'), 'Winning PICK_OFF skirmish label must show 3v1');
   const stageDir = compileStageDirective({ sim, stageIndex: 0, seasonInfo: seasons.S15, isScrim: false });
   assert.ok(stageDir.includes('[前端分阶段战报 · 第 1 阶段 · 唯一事实源]'));
   assert.ok(stageDir.includes('强制停笔门禁'));

@@ -1472,3 +1472,185 @@
     letter-spacing: 1.5px;
   }
 }
+
+
+/* ===== V2.4 顶部 4 阶段时间轴 + 双方决策对拼条 + 1:1 海克斯装备商店弹窗（全端含手机适配） ===== */
+.em-stage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(200, 170, 110, 0.35);
+  background: rgba(6, 14, 28, 0.88);
+}
+.em-stage-steps {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.em-stage-pill {
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.7);
+  color: #8d9aab;
+}
+.em-stage-pill.done {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+.em-stage-pill.active {
+  border-color: #ffd875;
+  background: rgba(200, 170, 110, 0.25);
+  color: #fff5dc;
+  box-shadow: 0 0 8px rgba(255, 216, 117, 0.28);
+}
+.em-stage-pill.overtime {
+  border-color: #f87171;
+  color: #fca5a5;
+}
+
+.em-clash-banner {
+  margin-bottom: 6px;
+  padding: 7px 12px;
+  border-radius: 5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.em-shop-overlay {
+  position: absolute;
+  inset: 10px;
+  z-index: 80;
+  background: rgba(4, 10, 22, 0.97);
+  border: 2px solid #c8aa6e;
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.92), inset 0 0 0 1px rgba(255, 216, 117, 0.22);
+  backdrop-filter: blur(10px);
+}
+.em-shop-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(200, 170, 110, 0.35);
+  flex-shrink: 0;
+}
+.em-shop-body {
+  display: grid;
+  grid-template-columns: 1fr 290px;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.em-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  align-content: start;
+  padding: 2px 6px 6px 2px;
+}
+.em-shop-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7px 5px;
+  border-radius: 6px;
+  border: 1px solid rgba(200, 170, 110, 0.28);
+  background: rgba(12, 22, 42, 0.88);
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.12s, background 0.15s;
+}
+.em-shop-item:hover {
+  border-color: #ffd875;
+  background: rgba(25, 42, 72, 0.95);
+  transform: translateY(-1px);
+}
+.em-shop-item.selected {
+  border-color: #ffd875;
+  background: rgba(200, 170, 110, 0.24);
+  box-shadow: 0 0 12px rgba(255, 216, 117, 0.32);
+}
+.em-shop-item.too-expensive {
+  opacity: 0.62;
+}
+.em-shop-item img {
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+  border: 1px solid rgba(223, 193, 132, 0.5);
+  margin-bottom: 4px;
+  display: block;
+}
+.em-shop-item-name {
+  font-size: 11px;
+  color: #e6d5b2;
+  text-align: center;
+  line-height: 1.25;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.em-shop-item-cost {
+  font-size: 10.5px;
+  font-weight: 800;
+  margin-top: 2px;
+}
+.em-shop-detail {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(200, 170, 110, 0.38);
+  background: rgba(8, 16, 32, 0.95);
+  overflow-y: auto;
+}
+@media (max-width: 768px) {
+  .em-shop-overlay {
+    inset: 4px;
+    padding: 8px 10px;
+  }
+  .em-shop-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(150px, 44%) 1fr;
+    gap: 8px;
+  }
+  .em-shop-grid {
+    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    gap: 6px;
+  }
+  .em-shop-item img {
+    width: 34px;
+    height: 34px;
+  }
+  .em-stage-bar {
+    padding: 5px 7px;
+  }
+  .em-stage-pill {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
+}

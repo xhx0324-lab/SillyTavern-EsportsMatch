@@ -529,7 +529,7 @@ export function createSimState({
         streak: 0,
         cs: 0,
         gold: 500,
-        items: computePlayerItems({ ...p, gold: 500 }, mechanics.seasonNum),
+        items: p.isProtagonist ? [] : computePlayerItems({ ...p, gold: 500 }, mechanics.seasonNum),
         damage: 0,
         taken: 0,
         vision: 0,
@@ -619,7 +619,7 @@ function getProtagonist(sim) {
 
 function syncProtagonistShopItemsToPlayer(sim) {
   const protag = getProtagonist(sim);
-  if (!protag || !sim.shop?.manualShopUsed) return;
+  if (!protag || !sim.shop) return;
   protag.items = (sim.shop.inventoryIds || [])
     .map((id) => SHOP_ITEMS_BY_ID[id])
     .filter(Boolean)
@@ -749,34 +749,65 @@ const COMBAT_CHOICES = new Set(['AGGRESSIVE_LANE', 'DIVE_SIDELANE', 'PICK_OFF', 
 const MACRO_CHOICES = new Set(['SAFE_FARM', 'CROSS_MAP_TRADE', 'DEFEND_SCALE', 'BASE_RACE']);
 const VISION_CHOICES = new Set(['JUNGLE_OBJECTIVE', 'CONTEST_HERALD', 'FORCE_BARON', 'SMITE_OBJECTIVE', 'COUNTER_ENGAGE']);
 
+const CHOICE_EFFECT_LABEL = {
+  AGGRESSIVE_LANE: '强压换血·单杀爆发↑',
+  JUNGLE_OBJECTIVE: '野区联动·控龙视野↑',
+  SAFE_FARM: '稳健控线·补刀防守↑',
+  CONTEST_HERALD: '抱团接团·先锋推塔↑',
+  CROSS_MAP_TRADE: '跨图换塔·发育牵制↑',
+  DIVE_SIDELANE: '多人越塔·滚雪球爆发↑',
+  FORCE_BARON: '大龙逼团·团战沟通↑',
+  PICK_OFF: '蹲草抓单·先手秒核↑',
+  DEFEND_SCALE: '守线发育·高地防守↑',
+  ALL_IN_ENGAGE: '果断强开·全员爆发↑',
+  SMITE_OBJECTIVE: '卡位拼惩·龙区掌控↑',
+  COUNTER_ENGAGE: '后手反打·保核拉扯↑',
+  CLUTCH_TEAMFIGHT: '终极决战·操作拉满↑',
+  BASE_RACE: '奇兵偷家·兵线牵制↑',
+};
+
 function evaluateTacticDuel(userChoice, enemyChoice) {
+  const uEff = CHOICE_EFFECT_LABEL[userChoice?.id] || '标准运营';
+  const eEff = CHOICE_EFFECT_LABEL[enemyChoice?.id] || '标准应对';
   if (!userChoice || !enemyChoice) {
-    return { verdict: 'EVEN', bonus: 0, summary: '双方战术正面碰撞（均势博弈）' };
+    return { verdict: 'EVEN', bonus: 0, userEffect: uEff, enemyEffect: eEff, summary: '双方战术正面碰撞（均势博弈）' };
   }
   if (TACTIC_COUNTER_MAP[userChoice.id] === enemyChoice.id) {
     return {
       verdict: 'COUNTER',
       bonus: 6.5,
+      userChoiceId: userChoice.id,
+      enemyChoiceId: enemyChoice.id,
       userChoiceLabel: userChoice.label,
       enemyChoiceLabel: enemyChoice.label,
-      summary: `🎯 战术克制！我方【${userChoice.label}】完克敌方【${enemyChoice.label}】（+6.5 战力）`,
+      userEffect: uEff,
+      enemyEffect: eEff,
+      summary: `🎯 决策对拼完胜！我方【${userChoice.label}】完克敌方【${enemyChoice.label}】（+6.5 战力）`,
     };
   }
   if (TACTIC_COUNTER_MAP[enemyChoice.id] === userChoice.id) {
     return {
       verdict: 'COUNTERED',
       bonus: -5.5,
+      userChoiceId: userChoice.id,
+      enemyChoiceId: enemyChoice.id,
       userChoiceLabel: userChoice.label,
       enemyChoiceLabel: enemyChoice.label,
-      summary: `⚠️ 战术被反制！敌方【${enemyChoice.label}】克制我方【${userChoice.label}】（-5.5 战力）`,
+      userEffect: uEff,
+      enemyEffect: eEff,
+      summary: `⚠️ 决策对拼落败！敌方【${enemyChoice.label}】反制我方【${userChoice.label}】（-5.5 战力）`,
     };
   }
   return {
     verdict: 'EVEN',
     bonus: 0,
+    userChoiceId: userChoice.id,
+    enemyChoiceId: enemyChoice.id,
     userChoiceLabel: userChoice.label,
     enemyChoiceLabel: enemyChoice.label,
-    summary: `⚔️ 战术对撞：我方【${userChoice.label}】 vs 敌方【${enemyChoice.label}】（硬实力对决）`,
+    userEffect: uEff,
+    enemyEffect: eEff,
+    summary: `⚔️ 决策正面碰撞：我方【${userChoice.label}】 vs 敌方【${enemyChoice.label}】（硬实力对决）`,
   };
 }
 
@@ -956,12 +987,24 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const userMechObjBonus = userMechs.reduce((s, m) => s + (m.objectiveBonus || 0), 0);
   const enemyMechObjBonus = enemyMechs.reduce((s, m) => s + (m.objectiveBonus || 0), 0);
 
-  // 2. 玩家真实装备/真眼/闪现反向驱动局内突发事件
+  // 2. 玩家真实装备/真眼/闪现反向驱动局内突发事件（彻底杜绝不买装备却白嫖战力）
   const protag = getProtagonist(sim);
   const invEval = evaluateInventoryCombatState(sim.shop?.inventoryIds || []);
   const invState = { ...invEval.flags, flashReady: sim.shop?.flashReady !== false };
   const itemEventLogs = [];
   let itemEventBonus = 0;
+
+  // 真实装备战力加成 vs 囤钱不买装备惩罚
+  if (sim.nodeIndex >= 1) {
+    const unspent = sim.shop?.unspentGold || 0;
+    const itemCount = (sim.shop?.inventoryIds || []).length;
+    if (itemCount === 0 && unspent >= 1500) {
+      itemEventBonus -= 3.5;
+      itemEventLogs.push(`⚠️ 身上揣着 ${unspent}G 却空着装备栏！缺乏属性支撑，对拼明显吃亏（-3.5 战力，请打开商店买装备）`);
+    } else if (invEval.totalPower > 0) {
+      itemEventBonus += Math.min(4.5, invEval.totalPower * 0.22);
+    }
+  }
 
   if (sim.nodeIndex <= 1) {
     if (invState.hasControlWard) {
@@ -1277,13 +1320,13 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     );
   }
 
-  // 同步主角商店可消费金币 & 其余 9 人自动出装
+  // 同步主角商店可消费金币 & 其余 9 人自动出装（主角严格只显示自己在商店实际购买的装备，绝不白嫖！）
   if (sim.shop) {
     sim.shop.unspentGold += protagGoldEarnedThisStage;
   }
   for (const side of ['BLUE', 'RED']) {
     sim.teams[side].players.forEach((p) => {
-      if (p === protag && sim.shop?.manualShopUsed) {
+      if (p === protag) {
         syncProtagonistShopItemsToPlayer(sim);
       } else {
         p.items = computePlayerItems(p, sim.mechanics?.seasonNum);
@@ -1338,18 +1381,43 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   let blueCount = 2;
   let redCount = 2;
   let battleScaleLabel = '2v2 河道碰撞';
-  if (sim.nodeIndex === 0 && choice.id === 'AGGRESSIVE_LANE') {
-    blueCount = 1; redCount = 1; battleScaleLabel = '1v1 极限单挑';
+  const setUserVsEnemyCounts = (uCnt, eCnt, label) => {
+    blueCount = sim.userSide === 'BLUE' ? uCnt : eCnt;
+    redCount = sim.userSide === 'RED' ? uCnt : eCnt;
+    battleScaleLabel = label;
+  };
+
+  // 特写战斗人数与阵型严格匹配「我方决策 × 敌方决策 × 对拼胜负」
+  if (choice.id === 'PICK_OFF') {
+    if (userWonNode) {
+      setUserVsEnemyCounts(3, 1, '3v1 完美抓单包夹');
+    } else {
+      setUserVsEnemyCounts(2, 3, '2v3 抓单惨遭敌方反包');
+    }
+  } else if (enemyChoice.id === 'PICK_OFF' && !userWonNode) {
+    setUserVsEnemyCounts(1, 3, '1v3 落单遭敌方精准抓单');
+  } else if (sim.nodeIndex === 0 && choice.id === 'AGGRESSIVE_LANE') {
+    if (enemyChoice.id === 'JUNGLE_OBJECTIVE' && tacticDuel.verdict === 'COUNTERED') {
+      setUserVsEnemyCounts(1, 2, userWonNode ? '1v2 极限反杀敌方中野' : '1v2 压线遭敌方打野抓死');
+    } else {
+      setUserVsEnemyCounts(1, 1, '1v1 极限对位单挑');
+    }
   } else if (sim.nodeIndex === 0) {
-    blueCount = 2; redCount = 2; battleScaleLabel = '2v2 中野联动';
-  } else if (sim.nodeIndex === 1 && choice.id === 'DIVE_SIDELANE') {
-    blueCount = sim.userSide === 'BLUE' ? 3 : 2;
-    redCount = sim.userSide === 'RED' ? 3 : 2;
-    battleScaleLabel = '3v2 越塔强杀';
-  } else if (sim.nodeIndex === 1 && choice.id === 'CROSS_MAP_TRADE') {
-    blueCount = 2; redCount = 2; battleScaleLabel = '2v2 边路交锋';
+    setUserVsEnemyCounts(2, 2, '2v2 中野河道联动');
+  } else if (choice.id === 'DIVE_SIDELANE') {
+    if (userWonNode) {
+      setUserVsEnemyCounts(3, 2, '3v2 越塔强杀滚雪球');
+    } else {
+      setUserVsEnemyCounts(3, 3, '3v3 越塔遭敌方反蹲包夹');
+    }
+  } else if (choice.id === 'BASE_RACE' || choice.id === 'CROSS_MAP_TRADE') {
+    if (userWonNode) {
+      setUserVsEnemyCounts(2, 1, '2v1 边线强抓破塔牵制');
+    } else {
+      setUserVsEnemyCounts(1, 2, '1v2 边线带线惨遭包夹');
+    }
   } else {
-    blueCount = 3; redCount = 3; battleScaleLabel = '3v3 核心团战';
+    setUserVsEnemyCounts(3, 3, '3v3 核心大团战');
   }
 
   const SLOT_PRESETS = {
