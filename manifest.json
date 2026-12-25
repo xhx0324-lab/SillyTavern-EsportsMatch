@@ -1,9 +1,9 @@
 {
-  "display_name": "电竞之路 · 赛场 BP 与半自动比赛模拟器 (S1–S16)",
+  "display_name": "电竞之路 V2.5 · 赛场 BP 与半自动比赛模拟器 (S1–S16)",
   "loading_order": 100,
   "js": "index.js",
   "css": "style.css",
   "author": "电竞之路 · Antigravity",
-  "version": "1.0.0",
+  "version": "2.5.0",
   "auto_update": false
 }

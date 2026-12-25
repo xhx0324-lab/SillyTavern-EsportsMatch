@@ -1,6 +1,6 @@
 {
   "name": "sillytavern-esports-match",
-  "version": "1.0.0",
+  "version": "2.5.0",
   "type": "module",
   "description": "S1–S16 League of Legends BP & Semi-Auto Match Simulation Extension for SillyTavern (电竞之路联动)",
   "scripts": {

@@ -8,7 +8,6 @@
 export const ITEM_ICON_CDN = 'https://ddragon.leagueoflegends.com/cdn/16.11.1/img/item/';
 
 export const SHOP_CATEGORIES = [
-  { id: 'RECOMMENDED', label: '★ 推荐' },
   { id: 'ALL', label: '全部装备' },
   { id: 'FIGHTER', label: '战士' },
   { id: 'MARKSMAN', label: '射手' },

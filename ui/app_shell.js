@@ -40,7 +40,6 @@ import {
   getItemIconUrl,
   getSeasonShopItems,
   calcEffectiveItemCost,
-  getRecommendedItemIds,
   evaluateInventoryCombatState,
 } from '../engine/shop_data.js';
 import {
@@ -121,7 +120,7 @@ export class EsportsMatchApp {
     this.isOpen = false;
     this.showManualOverride = false;
     this.showShopModal = false;
-    this.shopCategory = 'RECOMMENDED';
+    this.shopCategory = 'ALL';
     this.shopStatFilter = 'ALL';
     this.shopSearchQuery = '';
     this.shopSelectedItemId = null;
@@ -830,7 +829,7 @@ export class EsportsMatchApp {
       },
     });
     this.showShopModal = false;
-    this.shopCategory = 'RECOMMENDED';
+    this.shopCategory = 'ALL';
     this.shopStatFilter = 'ALL';
     this.shopSearchQuery = '';
     this.shopSelectedItemId = null;
@@ -1006,7 +1005,7 @@ export class EsportsMatchApp {
           ${
             latestCaster
               ? `<span style="color:#ff4d5a;font-weight:900;margin-right:6px;">● LIVE</span><strong style="color:#dfc184;">${esc(latestCaster.speaker)}：</strong><span style="color:#dce5f2;">${esc(latestCaster.text)}</span>`
-              : `<span style="color:#8d9aab;">《电竞之路》赛场模拟客户端 · S1-S16 时代装备/地图/符文/官方语音就绪</span>`
+              : `<span style="color:#8d9aab;">《电竞之路 V2.5》赛场模拟客户端 · S1-S16 时代装备/地图/符文/官方语音就绪</span>`
           }
         </div>
         <div style="display:flex;gap:8px;flex-shrink:0;">
@@ -2092,7 +2091,6 @@ export class EsportsMatchApp {
     const seasonNum = sim.mechanics?.seasonNum || 15;
     const protag = sim.teams[sim.userSide].players.find((p) => p.isProtagonist) || sim.teams[sim.userSide].players[0];
     const allSeasonItems = getSeasonShopItems(seasonNum);
-    const recIds = new Set(getRecommendedItemIds(protag?.role || sim.userRole, protag?.champArchetype || 'balanced', seasonNum));
     const invIds = sim.shop?.inventoryIds || [];
     const gold = sim.shop?.unspentGold ?? 0;
     const invEval = evaluateInventoryCombatState(invIds);
@@ -2105,9 +2103,7 @@ export class EsportsMatchApp {
       if (q && !String(it.name || '').toLowerCase().includes(q) && !String(it.desc || '').toLowerCase().includes(q)) {
         return false;
       }
-      if (this.shopCategory === 'RECOMMENDED') {
-        if (!recIds.has(String(it.id)) && it.tier !== 'BOOTS' && String(it.id) !== '2055') return false;
-      } else if (this.shopCategory !== 'ALL') {
+      if (this.shopCategory !== 'ALL') {
         if (!(it.cats || []).includes(this.shopCategory)) return false;
       }
       if (this.shopStatFilter !== 'ALL') {
@@ -2225,7 +2221,6 @@ export class EsportsMatchApp {
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <input type="text" id="em-shop-search" class="em-textarea" style="width:150px;padding:4px 8px;font-size:11.5px;" value="${esc(this.shopSearchQuery)}" placeholder="🔍 搜索装备名..." />
             <span style="font-size:13px;font-weight:900;color:#ffd875;padding:3px 10px;border-radius:4px;background:rgba(200,170,110,0.18);border:1px solid #dfc184;">💰 ${gold} G</span>
-            <button class="em-btn em-btn-blue" style="padding:4px 9px;font-size:11px;" data-act="shop-auto-buy">⚡ 一键推荐</button>
             <button class="em-btn em-btn-close-hl" style="padding:4px 10px;font-size:11px;" data-act="toggle-shop">✕ 关闭</button>
           </div>
         </div>

@@ -10,7 +10,7 @@ import { createSimState, stepSimNode, resolveSpecialChoice, setSimRealismMode, p
 import { STAR_PLAYER_TRAITS, detectTournamentContext, resolvePlayerTraitProfile, evaluatePlayerTraitForWave, updatePlayerMoraleAfterWave } from '../engine/player_traits.js';
 import { compileBpDirective, compileStageDirective, compileMatchDirective, buildMvuSyncPatch } from '../engine/report_compiler.js';
 import { CHAMPION_SIGNATURE_MECHANICS, rollChampionMechanicsForPhase } from '../engine/champion_mechanics.js';
-import { getSeasonShopItems, calcEffectiveItemCost, buyShopItem, sellShopItem, SHOP_ITEMS_BY_ID } from '../engine/shop_data.js';
+import { getSeasonShopItems, calcEffectiveItemCost, buyShopItem, sellShopItem, SHOP_ITEMS_BY_ID, SHOP_CATEGORIES } from '../engine/shop_data.js';
 import { getDefaultLoadout } from '../engine/loadout_data.js';
 import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
 import { parseLiveRosterOverrides, parseHeroProficiencyMap, detectSideFromChatText } from '../ui/st_bridge.js';
@@ -1081,4 +1081,17 @@ test('V2.5 局内引擎深度打磨回归：55+明星特性 + 主角词条 + 真
   assert.ok(fullDir.includes('BO 跨局状态延续'), 'Match directive must include BO series carryover summary');
   const stageDir = compileStageDirective({ sim: lastSim, fromEventIndex: 0, toEventIndex: 2 });
   assert.ok(stageDir.includes('当前五路对位'), 'Stage directive must include live 5-lane matchup strip');
+
+  // 4. 商店修复回归：全部 7 双先机任务三阶鞋（含吸血鞋升级版「不朽之路」3168）均受先机锁定，且已移除推荐页
+  const featBootsIds = ['3168', '3170', '3171', '3172', '3173', '3174', '3175'];
+  for (const bid of featBootsIds) {
+    const it = SHOP_ITEMS_BY_ID[bid];
+    assert.ok(it && it.requiresFeatsQuest === true && it.fromS >= 15 && it.tier === 'BOOTS', `Tier-3 boot ${bid} must be feats-locked BOOTS from S15+`);
+    const blocked = buyShopItem([], 5000, bid, { featsUnlocked: false });
+    assert.equal(blocked.ok, false, `Tier-3 boot ${bid} must be blocked before Feats quest unlock`);
+    const allowed = buyShopItem([], 5000, bid, { featsUnlocked: true });
+    assert.equal(allowed.ok, true, `Tier-3 boot ${bid} must be buyable after Feats quest unlock`);
+  }
+  assert.equal(SHOP_CATEGORIES.some((c) => c.id === 'RECOMMENDED'), false, 'Shop must not include RECOMMENDED tab');
+  assert.equal(SHOP_CATEGORIES[0].id, 'ALL', 'First shop category must be ALL');
 });
