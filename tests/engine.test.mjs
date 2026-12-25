@@ -375,8 +375,8 @@ test('S1-S16 全面防时空错乱校验：英雄上线年份 + 节点机制文�
 test('V2.0 全联盟活数据库：逐赛季真实十维、双轨历史分歧点隔离与正文 AI 静默注入', () => {
   const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
   const idx = buildLiveDbIndex(db);
-  assert.equal(db.peopleCount, 1203);
-  assert.equal(db.clubCount, 90);
+  assert.equal(db.peopleCount, 1210);
+  assert.equal(db.clubCount, 108);
   assert.ok(db.people['炫神'] && db.people['炫神'].name === '许昊龙', 'XuanShen must exist in DB');
   assert.ok(!db.people['戚蓝伊'] && !db.people['徐蜜乐'] && !db.people['lena'], 'Duplicate non-player entries must be merged');
   assert.ok(db.people['戚蓝尹'].aliases.includes('戚蓝伊') && db.people['徐乐鑫'].aliases.includes('徐蜜乐'));

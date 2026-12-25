@@ -1,8 +1,8 @@
 {
   "version": "2.2.3",
-  "generatedAt": "2026-12-18",
-  "peopleCount": 1203,
-  "clubCount": 90,
+  "generatedAt": "2026-12-25T20:10:00+08:00",
+  "peopleCount": 1210,
+  "clubCount": 108,
   "people": {
     "369": {
       "id": "369",
@@ -90770,6 +90770,373 @@
         }
       },
       "summary": "ID: Dragon\n姓名: 公开资料未收录（仅知 ID Dragon）\n生日: 公开资料未收录\n常用位置: 辅助（2013 年底淡出职业）\n曾用与现用ID:\n- Dragon（2013｜**Team Livemore（LM，2013 首届 LPL 春季赛创始战队主力辅助！）**主 ID）\n昵称: 龙哥辅助\n黑称: 无稳定黑称\n性格标签: 性格沉稳踏实的 S3 首届 LPL 创始元年辅助\n打法与绝活: 远古 S3 时代偏向视野布控与保护保排的传统辅助｜代表英雄：锤石（S3｜89精通）、娑娜（S3｜89精通）、阿利斯塔（S3｜88精通）\n伤病隐患: 无公开重大职业伤病记录。\n黑料争议:\n- 职业生涯零负面黑料。\n口头禅与语录:\n- 做好视野和保护，陪 Livemore 走完首届 LPL 征程！（2013 LPL 元年元老）"
+    },
+    "大司马": {
+      "id": "大司马",
+      "name": "韩金龙",
+      "types": [
+        "主播"
+      ],
+      "birth": "1988-03-17",
+      "role": "英雄联盟顶流游戏主播 / 前真三国无双与英雄联盟 CC 战队教练",
+      "trait": "嘴硬嘴瓢 / 绝活下饭教学 / “正方形打野”“假设性原则”“十年王者无人问，一朝瓜皮天下知”造梗宗师",
+      "aliases": [
+        "大司马",
+        "韩金龙",
+        "芜湖大司马",
+        "马老师",
+        "金牌讲师",
+        "正方形打野",
+        "瓜皮",
+        "厨师长"
+      ],
+      "signatures": [],
+      "seasonStats": {},
+      "summary": "ID: 大司马（芜湖大司马）\n姓名: 韩金龙\n出生年月日: 1988-03-17（安徽芜湖）\n身份定位: 斗鱼现象级英雄联盟游戏主播、前真三国无双职业选手与早年 LOL 战队（CC）教练\n代表轨迹与热梗:\n- 早期在虎牙主攻高端局王者教学，人气长期低迷\n- 2016 年底转战斗鱼并转型低分段搞笑“金牌讲师”教学，2017 年初凭借“正方形打野”“勺型打野”“假设性原则”“肉蛋葱鸡”“瓜皮”等金句一夜爆红全网，成为 S7 时期最具国民度的 LOL 主播之一\n- 经典名言：“十年王者无人问，一朝瓜皮天下知”\n- 后期转向综合娱乐直播与地方文化推广（芜湖市政协委员等），偶尔回归直播峡谷或二路互动"
+    },
+    "wxz": {
+      "id": "WXZ",
+      "name": "王思聪",
+      "types": [
+        "选手",
+        "主播"
+      ],
+      "birth": "1988-01-03",
+      "role": "ADC",
+      "trait": "高调直率 / 砸钱建队掀翻早期草台班子 / LPL 唯一“100% 胜率退役 AD”与仁川吃热狗现象级梗王",
+      "aliases": [
+        "WXZ",
+        "王思聪",
+        "王校长",
+        "iG.WXZ",
+        "百分百胜率AD",
+        "王思聪吃热狗",
+        "校长"
+      ],
+      "signatures": [
+        {
+          "id": "Jhin",
+          "name": "烬",
+          "fromS": 8,
+          "toS": 8,
+          "prof": 72
+        }
+      ],
+      "seasonStats": {
+        "S8": {
+          "role": "ADC",
+          "dims": [
+            58,
+            52,
+            60,
+            56,
+            55,
+            62,
+            58,
+            65,
+            60,
+            58
+          ],
+          "ovr": 58,
+          "sd": 0.5
+        }
+      },
+      "summary": "ID: WXZ（iG.WXZ）\n姓名: 王思聪\n出生年月日: 1988-01-03\n身份定位: Invictus Gaming（IG）电子竞技俱乐部创始人、原熊猫直播创始人、LPL 注册职业选手（单场 100% 胜率退役）\n代表经历:\n- 2011 年 8 月收购 CCM 正式创立 IG 俱乐部，高薪引入规范化职业体系，推动中国早期电竞走出网吧草莽时代\n- 2015 年 9 月创立熊猫 TV（Panda TV）引爆中国直播平台大战（2019 年 3 月破产关服）\n- 2018-08-19：亲自注册为 IG 选手（ID: iG.WXZ）在 LPL 夏季赛常规赛对阵 VG 的比赛中首发担任 AD 使用戏命师烬出战并赢得胜利，赛后火速宣布退役，留下 LPL 历史唯一的“100% 胜率职业 AD”传奇纪录\n- 2018-11-03：亲赴韩国仁川文鹤体育场见证 IG 3-0 击败 Fnatic 夺得 LPL 首座 S 赛冠军，场边张大嘴吃热狗的抓拍照片成为年度国民级表情包"
+    },
+    "weiyan": {
+      "id": "WeiYan",
+      "name": "王湘",
+      "types": [
+        "选手"
+      ],
+      "birth": "公开资料未收录",
+      "role": "JUG",
+      "trait": "S10 初期在 RW 担任首发打野，后因涉赌假赛案遭重罚身败名裂的反面典型",
+      "aliases": [
+        "WeiYan",
+        "王湘",
+        "RW.WeiYan"
+      ],
+      "signatures": [
+        {
+          "id": "LeeSin",
+          "name": "李青",
+          "fromS": 10,
+          "toS": 10,
+          "prof": 83
+        },
+        {
+          "id": "JarvanIV",
+          "name": "嘉文四世",
+          "fromS": 10,
+          "toS": 10,
+          "prof": 82
+        }
+      ],
+      "seasonStats": {
+        "S10": {
+          "role": "JUG",
+          "dims": [
+            70,
+            68,
+            71,
+            69,
+            66,
+            72,
+            70,
+            62,
+            68,
+            65
+          ],
+          "ovr": 68,
+          "sd": 0.7
+        }
+      },
+      "summary": "ID: WeiYan\n姓名: 王湘\n身份定位: 前 LPL（RW 侠盗勇士）打野选手\n关键历史记录:\n- 2020 年春季赛效力于 RW 担任首发打野\n- 2020-03-25：涉嫌在 LPL 比赛期间参与影响比赛公平的假赛行为案发，RW 俱乐部当日宣布将其开除并主动上报联盟\n- 经英雄联盟职业赛事纪律管理团队调查核实，官方对 WeiYan 处以 24 个比赛月全球禁赛（至 2022-03-27），并对 RW 俱乐部罚款 300 万元，成为 S10 疫情线上赛阶段最受关注的反假赛警示案例"
+    },
+    "jay_lgd": {
+      "id": "Jay(LGD)",
+      "name": "陈波",
+      "types": [
+        "选手"
+      ],
+      "birth": "1999-08-12",
+      "role": "MID",
+      "trait": "原 LGD 中单选手（注意区分 S4 台湾 TPA 辅助李杰），因 2022 年一线队假赛案遭终身禁赛的警示人物",
+      "aliases": [
+        "Jay(LGD)",
+        "LGD.Jay",
+        "陈波",
+        "陈波Jay"
+      ],
+      "signatures": [
+        {
+          "id": "Ryze",
+          "name": "瑞兹",
+          "fromS": 12,
+          "toS": 12,
+          "prof": 83
+        },
+        {
+          "id": "Ahri",
+          "name": "阿狸",
+          "fromS": 12,
+          "toS": 12,
+          "prof": 82
+        }
+      ],
+      "seasonStats": {
+        "S12": {
+          "role": "MID",
+          "dims": [
+            71,
+            69,
+            72,
+            70,
+            68,
+            72,
+            71,
+            60,
+            69,
+            64
+          ],
+          "ovr": 69,
+          "sd": 0.7
+        }
+      },
+      "summary": "ID: Jay（LGD.Jay，为与 S4 TPA 辅助李杰区分，库内记作 Jay(LGD)）\n姓名: 陈波\n出生年月日: 1999-08-12\n身份定位: 前 LPL（LGD）中单选手\n关键历史记录:\n- 2022 年春季赛效力于 LGD 担任首发中单\n- 2022-04-08：经官方调查确认，其在 2022 LPL 春季赛期间存在涉赌并试图影响比赛公平性的严重违规行为，官方对其处以**终身禁赛**的顶格处罚，LGD 随即与其解约，成为 LPL 历史上性质最恶劣的一线队假赛案例之一"
+    },
+    "bean": {
+      "id": "Bean",
+      "name": "Louis Schmitz",
+      "types": [
+        "选手"
+      ],
+      "birth": "2000-08-11",
+      "role": "ADC",
+      "trait": "性格沉稳抗压的德国新生代射手，S11 冰岛世界赛临危受命顶替 Upset 登场毫无怯场赢得欧洲观众尊重",
+      "aliases": [
+        "Bean",
+        "Louis Schmitz",
+        "FNC.Bean"
+      ],
+      "signatures": [
+        {
+          "id": "MissFortune",
+          "name": "厄运小姐",
+          "fromS": 11,
+          "toS": 11,
+          "prof": 86
+        },
+        {
+          "id": "Ezreal",
+          "name": "伊泽瑞尔",
+          "fromS": 11,
+          "toS": 11,
+          "prof": 85
+        },
+        {
+          "id": "Jhin",
+          "name": "烬",
+          "fromS": 11,
+          "toS": 11,
+          "prof": 84
+        }
+      ],
+      "seasonStats": {
+        "S11": {
+          "role": "ADC",
+          "dims": [
+            77,
+            75,
+            78,
+            77,
+            74,
+            78,
+            77,
+            80,
+            76,
+            77
+          ],
+          "ovr": 77,
+          "sd": 0.8
+        }
+      },
+      "summary": "ID: Bean\n姓名: Louis Schmitz（德国）\n出生年月日: 2000-08-11\n身份定位: 原 Fnatic Rising（FNC 二队）ADC 选手\n代表经历:\n- 2021 年 S11 冰岛全球总决赛开赛前夕，Fnatic 首发射手 Upset 因紧急家庭事务临时退赛，随队替补的二队小将 Bean 临危受命顶上首发\n- 尽管此前毫无顶级联赛正赛经验且全队磨合骤断，Bean 在冰岛小组赛直面 PSG、RNG、HLE 依然打得沉稳敢输出，甚至在绝境局带队击败 RNG 拿下宝贵一胜，赛后收获全球观众一致掌声"
+    },
+    "dream_tyloo": {
+      "id": "Dream(Tyloo)",
+      "name": "公开资料未收录",
+      "types": [
+        "选手"
+      ],
+      "birth": "公开资料未收录",
+      "role": "JUG",
+      "trait": "S1–S2 远古中国电竞拓荒期老天禄（Tyloo）打野（注意区分 S13 NIP 中单谭文翔）",
+      "aliases": [
+        "Dream(Tyloo)",
+        "Tyloo.Dream"
+      ],
+      "signatures": [
+        {
+          "id": "LeeSin",
+          "name": "李青",
+          "fromS": 1,
+          "toS": 2,
+          "prof": 84
+        },
+        {
+          "id": "JarvanIV",
+          "name": "嘉文四世",
+          "fromS": 1,
+          "toS": 2,
+          "prof": 84
+        }
+      ],
+      "seasonStats": {
+        "S1": {
+          "role": "JUG",
+          "dims": [
+            75,
+            74,
+            74,
+            75,
+            73,
+            76,
+            74,
+            75,
+            74,
+            74
+          ],
+          "ovr": 74,
+          "sd": 0.8
+        },
+        "S2": {
+          "role": "JUG",
+          "dims": [
+            74,
+            73,
+            74,
+            75,
+            72,
+            75,
+            74,
+            74,
+            73,
+            73
+          ],
+          "ovr": 74,
+          "sd": 0.8
+        }
+      },
+      "summary": "ID: Dream（Tyloo.Dream，为与 S13 NIP 中单谭文翔区分，库内记作 Dream(Tyloo)）\n身份定位: S1–S2 远古中国电竞拓荒时期 TyLoo 英雄联盟分部首发打野\n代表经历:\n- 2011–2012 年随 TyLoo 征战国内早期 TGA、WCG 等拓荒期大赛，与 Nuo、Luffy 等共同代表天禄出战，分部解散后淡出职业赛场"
+    },
+    "k_tyloo": {
+      "id": "K(Tyloo)",
+      "name": "公开资料未收录",
+      "types": [
+        "选手"
+      ],
+      "birth": "公开资料未收录",
+      "role": "SUP",
+      "trait": "S1–S2 远古中国电竞拓荒期老天禄（Tyloo）辅助（注意区分 S8 台湾 MAD 辅助柯凯盛）",
+      "aliases": [
+        "K(Tyloo)",
+        "Tyloo.K"
+      ],
+      "signatures": [
+        {
+          "id": "Sona",
+          "name": "娑娜",
+          "fromS": 1,
+          "toS": 2,
+          "prof": 84
+        },
+        {
+          "id": "Alistar",
+          "name": "阿利斯塔",
+          "fromS": 1,
+          "toS": 2,
+          "prof": 83
+        }
+      ],
+      "seasonStats": {
+        "S1": {
+          "role": "SUP",
+          "dims": [
+            72,
+            74,
+            73,
+            74,
+            76,
+            75,
+            74,
+            75,
+            74,
+            74
+          ],
+          "ovr": 74,
+          "sd": 0.8
+        },
+        "S2": {
+          "role": "SUP",
+          "dims": [
+            72,
+            74,
+            73,
+            74,
+            75,
+            74,
+            73,
+            74,
+            73,
+            73
+          ],
+          "ovr": 73,
+          "sd": 0.8
+        }
+      },
+      "summary": "ID: K（Tyloo.K，为与 S8 台湾 MAD 辅助柯凯盛区分，库内记作 K(Tyloo)）\n身份定位: S1–S2 远古中国电竞拓荒时期 TyLoo 英雄联盟分部早期登记辅助\n代表经历:\n- 2011–2012 年随老天禄参与早期国内英雄联盟赛事，分部退出项目后和平淡出，公开史料留存有限"
     }
   },
   "clubs": {
@@ -91312,6 +91679,114 @@
       "fullName": "BNK FearX（原 Liiv SANDBOX / SANDBOX Gaming）",
       "region": "LCK",
       "summary": "[俱乐部]BFX\n名称：BNK FearX（原 FearX / Liiv SANDBOX / SANDBOX Gaming）\n简称：BFX\n曾用名：Team BattleComics → SANDBOX Gaming（SB，2018）→ Liiv SANDBOX（LSB，2020）→ FearX（FOX，2024）→ BNK FearX（BFX，2024-05 起）\n赛区：LCK\n城市/主场：釜山（LCK 罕见的釜山地方主场合作俱乐部）\n成立：2018-12（SANDBOX Network 收购 Team BattleComics）\n资方：SBXG（原 SANDBOX Gaming）；2024 起获釜山 BNK 金融集团冠名\n队史沿革：\n- 2019：以 SANDBOX Gaming 升入 LCK，新军首季即打进季后赛\n- 2021-2023：国民银行冠名更名 Liiv SANDBOX（LSB），2022 夏季赛斩获季军创队史联赛最佳\n- 2024：品牌重塑更名 FearX，5 月获 BNK 金融冠名更名 BNK FearX（BFX）\n- 2026：凭借新生代天才下路 Diable 等人爆发，历史性杀入 2026 LCK Cup 决赛（0-3 负 GEN 获亚军）\n荣誉：\n- 2022 LCK 夏季赛季军\n- 2026 LCK Cup 亚军\n风格与打法：\n- 擅长快节奏对拼与下路年轻核心发力，打法极具侵略性\n青训与梯队：\n- BNK FearX Youth（LCK CL），近年产出 Diable 等顶级新人\n管理层与教练：\n- 2021-2022：Micro（金木京）主教练\n- 2023-2024：Ryu（柳相旭）主教练\n- 2025-2026：Rather / LirA 等教练组执教\n商业与运营：\n- 深耕釜山地方电竞生态与 BNK 金融联动，打造首尔之外的韩国主场文化\n舆论与梗：\n- “沙盒”“狐狸队”“釜山之光”\n黑料与争议：\n- 多次更名（SB→LSB→FOX→BFX），老观众常记混队标\n宿敌与渊源：BRO、NS、DK\n阵容与教练：\n- 见 [赛季] 当季 其他赛区。"
+    },
+    "AZUBU BLAZE": {
+      "tag": "Azubu Blaze",
+      "fullName": "Azubu Blaze（后更名 CJ Entus Blaze）",
+      "region": "LCK（原 OGN）",
+      "summary": "[俱乐部]Azubu Blaze\n名称：Azubu Blaze（后 CJ Entus Blaze）\n简称：Blaze / Azubu Blaze\n曾用名：MiG Blaze（2012-02）→ Azubu Blaze（2012-05）→ CJ Entus Blaze（2013-01）\n赛区：LCK（原 OGN）\n城市/主场：首尔\n成立：2012-02（作为 MiG Frost 的姐妹队成立）\n资方：Azubu（2012 冠名）→ CJ Entus（2013 起）\n队史沿革：\n- 2012-05：在史上首届韩国 OGN 春季赛决赛中 3-0 横扫姐妹队 MiG Frost 夺冠，成为韩国顶级联赛历史上第一支冠军战队\n- 2012 夏：以 Reapered、Helios、Ambition、Cpt Jack、Lustboy 闻名国际，独创快速换线推塔节奏震撼北美与全球\n- 2013-01：并入 CJ Entus 改名 CJ Entus Blaze，引入“上单大公主”Flame 并在 2013 OGN 春季赛创造 13 连胜神话（决赛 0-3 爆冷负于 MVP Ozone 获亚军）\n- 2014 年底韩国废除双队制，与 CJ Frost 合并为单一 CJ Entus 战队\n荣誉：\n- 2012 OGN 春季赛冠军（首届冠军）\n- 2013 OGN 春季赛亚军、2013 WCG 世界总决赛冠军\n风格与打法：\n- 早期“速推换线与兵线大挪移（第六人兵线运营）”鼻祖，进攻性极强\n舆论与梗：\n- “大公主 Flame”“船长杰克（Cpt Jack）秒解水银”“韩国首冠元老”\n阵容与教练：\n- 见 [赛季] 当季 其他赛区。"
+    },
+    "SSB": {
+      "tag": "SSB",
+      "fullName": "Samsung Blue（三星蓝）",
+      "region": "LCK（原 OGN）",
+      "summary": "[俱乐部]SSB\n名称：Samsung Blue（三星蓝）\n简称：SSB\n曾用名：MVP Blue → Samsung Galaxy Blue（2013-09 三星收购）\n赛区：LCK（原 OGN）\n城市/主场：首尔\n成立：2013-09（前身 MVP Blue）\n资方：三星电子\n队史沿革：\n- 2014 春：与姐妹队三星白互换中单后迎来质变——由 Acorn、Spirit、Dade（春之大帝）、Deft、Heart 组成“团战艺术队”，3-1 击败 NaJin White Shield 夺得 2014 OGN 春季赛冠军\n- 2014 夏：再次闯入 OGN 夏季赛决赛，激战五局 2-3 惜败黑马 KT Arrows 屈居亚军\n- 2014-10：以韩国一号种子身份出征 S4 全球总决赛，八强 3-1 淘汰 C9，四强内战 0-3 负于彻底进化的姐妹队三星白（SSW）止步四强\n- 2014 年底拳头取消韩国双队制，SSB 五名主力全部赴华加盟 LPL（加入“三星十子大出逃”），两队席位合并为 Samsung Galaxy（SSG）\n荣誉：\n- 2014 OGN 春季赛冠军\n- 2014 OGN 夏季赛亚军、S4 全球总决赛四强\n风格与打法：\n- 极致中后期团战拉扯与兵线运营美学，号称“只要拖到 25 分钟后没人能打赢三星蓝的团战”\n舆论与梗：\n- “春之大帝 Dade”“三星双雄内战幻神（联赛专打 SSW，世界赛反被 SSW 零封）”“三星十子”\n阵容与教练：\n- 见 [赛季]S4 其他赛区。"
+    },
+    "JAG": {
+      "tag": "JAG",
+      "fullName": "Jin Air Green Wings（真航空绿翼 / 飞机队）",
+      "region": "LCK",
+      "summary": "[俱乐部]JAG\n名称：Jin Air Green Wings（真航空绿翼）\n简称：JAG / Jin Air\n赛区：LCK\n城市/主场：首尔\n成立：2013-07（前身为 2011 成立的星际“第 8 战队”，获大韩航空旗下廉航 Jin Air 冠名并建 LOL 分部）\n资方：大韩航空子公司 Jin Air\n队史沿革：\n- 2013–2018：长期征战 OGN/LCK，以极其坚韧的防守反击、无尽清线拖大后期闻名，被中国观众亲切称作“飞机队”\n- 2018-01-20：在 LCK 春季赛对阵豪门 SKT 的决胜局中，双方鏖战 **94 分 37 秒**创下英雄联盟职业史单局最长时长世界纪录！核心 AD Teddy 希维尔狂砍 **1,456 补刀**带领 JAG 极限翻盘取胜\n- 2019：Teddy 离队加盟 SKT 后实力下滑降入次级联赛 CK\n- 2020-11：LCK 联盟化招标落选，正式宣布解散英雄联盟分部\n荣誉：\n- 2015–2018 LCK 季后赛常客；职业史最长 94 分钟膀胱局胜者\n风格与打法：\n- 极致的防守龟缩、清线拖大后期，被称为“LCK 膀胱局制造机”\n舆论与梗：\n- “飞机队”“94 分钟 37 秒史诗膀胱局”“Teddy 机长带四个乘客 / 1456 刀希维尔”“机长快救我”\n阵容与教练：\n- 见 [赛季] 当季 其他赛区。"
+    },
+    "BDS": {
+      "tag": "BDS",
+      "fullName": "Team BDS",
+      "region": "LEC",
+      "summary": "[俱乐部]BDS\n名称：Team BDS\n简称：BDS\n赛区：LEC\n城市/主场：瑞士日内瓦（总部）/ 德国柏林（LEC 赛场）\n成立：2019-05（2022 赛季收购沙尔克 04 席位正式进军 LEC）\n资方：瑞士企业家 Patrice Bailo De Spoelberch\n队史沿革：\n- 2022：接手 S04 席位首登 LEC 排名下游\n- 2023 春：异军突起杀入 LEC 春季赛决赛（2-3 惜败 MAD 获亚军）\n- 2023-10：在 S13 世界赛资格加赛（WQS）3-0 横扫北美 GG 晋级入围赛，并凭借上单 Adam 祭出的“盖伦、诺手、奥拉夫、腕豪”四位极其复古的莽夫绝活（GODS）一路让二追三杀进瑞士轮，成为 S13 最出圈的网红黑马战队！\n- 2024：稳居 LEC 上游劲旅\n荣誉：\n- 2023 LEC 春季赛亚军、S13 全球总决赛瑞士轮（16 强）\n风格与打法：\n- 前期纪律性极强、围绕上单奇招英雄与打野 Sheo 节奏打硬仗\n舆论与梗：\n- “Adam 上单四神（GODS：盖伦/奥拉夫/诺手/腕豪）”“全网都在看 BDS 掏盖伦”\n阵容与教练：\n- 见 [赛季] 当季 其他赛区。"
+    },
+    "ANX": {
+      "tag": "ANX",
+      "fullName": "Albus NoX Luna（ANX）",
+      "region": "LCL（独联体外卡）",
+      "summary": "[俱乐部]ANX\n名称：Albus NoX Luna\n简称：ANX\n赛区：LCL（俄罗斯/独联体赛区）\n成立：2016-05（由 Hard Random 与 Albus NoX 合并成立，2017 年后解散）\n队史沿革：\n- 2016 夏：夺得 LCL 冠军并通过外卡预选赛杀入 S6 全球总决赛\n- 2016-10（S6 奇迹）：作为赛前公认垫底外卡被分入 ROX、G2、CLG 死亡 A 组，却接连爆冷击败 CLG、G2 甚至世界第一热门韩国冠军 ROX Tigers，以 4-2 战绩成为**英雄联盟历史上第一支杀入 S 赛八强的外卡战队**！\n- 八强 0-3 负于 H2K 止步，但其长发飘飘的辅助 Likkrit 凭招牌布兰德（火男）辅助和赛后真情演讲感动全球观众\n荣誉：\n- 2016 LCL 夏季赛冠军、S6 全球总决赛八强（外卡历史级里程碑）\n风格与打法：\n- 毫无包袱的大乱斗式奇招打法（火男辅助、吸血鬼、波比等）\n舆论与梗：\n- “毛子外卡奇迹”“Likkrit 火男辅助”“外卡之光”\n阵容与教练：\n- 见 [赛季]S6 其他赛区。"
+    },
+    "INTZ": {
+      "tag": "INTZ",
+      "fullName": "INTZ e-Sports",
+      "region": "CBLOL（巴西）",
+      "summary": "[俱乐部]INTZ\n名称：INTZ e-Sports\n简称：INTZ\n赛区：CBLOL（巴西赛区）\n城市/主场：圣保罗\n成立：2014-06-20\n队史沿革：\n- 巴西赛区历史最辉煌的传统豪门之一，累计五次夺得 CBLOL 联赛冠军\n- 2016-09-30（S6 首日惊天冷门）：在 S6 全球总决赛小组赛揭幕战中，外卡战队 INTZ 凭借打野 Revolta 盲僧的完美节奏与上单 Yang 纳尔的统治表现，爆冷击败当年 LPL 16-0 全胜的一号种子 EDG，震惊整个中文互联网！\n- 2020 年再度代表巴西杀入上海 S10 入围赛\n荣誉：\n- 5 次 CBLOL 冠军、S6 全球总决赛小组正赛、S10 入围赛\n舆论与梗：\n- “巴西外卡首日暴打 EDG”“Revolta 踢碎厂长”“南美豪门”\n阵容与教练：\n- 见 [赛季] 当季 其他赛区。"
+    },
+    "SPY": {
+      "tag": "SPY",
+      "fullName": "Splyce（MAD Lions 前身）",
+      "region": "LEC（原 EU LCS）",
+      "summary": "[俱乐部]SPY\n名称：Splyce\n简称：SPY\n赛区：LEC（原 EU LCS）\n成立：2015-11（收购 Dignitas EU 席位成立，2019-11-29 整合更名为 MAD Lions）\n资方：原纽约资本，后并入 OverActive Media\n队史沿革：\n- 2016 夏：黑马崛起获 EU LCS 亚军并首次闯入 S6 全球总决赛（与 RNG、SSG、TSM 同死亡 D 组）\n- 2019：以 Vizicsacsi、Xerxe、Humanoid、Kobbe、Norskeren 出征 S9 全球总决赛，小组赛一度在 B 组与冠军 FPX 战至加赛争夺头名，最终闯入 S9 八强（1-3 负 SKT）\n- 2019-11-29：母公司 OverActive Media 将战队品牌正式整合更名为 MAD Lions（现 Movistar KOI）\n荣誉：\n- 2016 EU LCS 夏季赛亚军、S9 全球总决赛八强\n风格与打法：\n- 偏稳健后期发育与龙团拉扯，被称为“欧洲最像 LCK 的慢热队”\n阵容与教练：\n- 见 [赛季] 当季 其他赛区。"
+    },
+    "IMT": {
+      "tag": "IMT",
+      "fullName": "Immortals（IMT 电子竞技俱乐部）",
+      "region": "LCS",
+      "summary": "[俱乐部]IMT\n名称：Immortals\n简称：IMT\n赛区：LCS（北美）\n城市/主场：洛杉矶\n成立：2015-10（收购 Team 8 席位进军 NA LCS）\n队史沿革：\n- 2016：引入韩国冠军级上野 Huni 与 Reignover，常规赛打出 17-1 与 16-2 惊人战绩，却连续两次季后赛失利无缘世界赛\n- 2017：由 Flame、Xmithie、Pobelter、Cody Sun、Olleh 夺得 NA LCS 夏季赛亚军并杀入 S7 全球总决赛（B 组 2-4 加赛负于 Fnatic 遗憾出局）\n- 2018：北美联盟化审核意外落选短暂告别 LCS\n- 2019-06：母公司 Immortals Gaming Club 收购 OpTic Gaming 母公司，自 2020 赛季起接手席位重返 LCS（直至 2024 年底北美改制退出）\n荣誉：\n- 2017 NA LCS 夏季赛亚军、S7 全球总决赛 16 强\n阵容与教练：\n- 见 [赛季]S7 其他赛区。"
+    },
+    "CG": {
+      "tag": "CG",
+      "fullName": "Clutch Gaming（火箭电竞）",
+      "region": "LCS",
+      "summary": "[俱乐部]CG\n名称：Clutch Gaming\n简称：CG\n赛区：LCS（北美）\n城市/主场：休斯顿 / 洛杉矶\n成立：2017-11（NBA 休斯顿火箭队投资组建，随 2018 LCS 联盟化入局）\n资方：休斯顿火箭队（后于 2019-06 与 Dignitas 合并）\n队史沿革：\n- 2018 春：黑马季后赛 3-1 爆冷淘汰霸主 TSM 震惊北美\n- 2019 夏：由 Huni、Lira、Damonte、Cody Sun、Vulcan 一路从冒泡赛奇迹突围拿到北美三号种子出征 S9 全球总决赛（C 组遭遇 SKT/FNC/RNG 超级死亡之组 0-6 出局）\n- 2019 底：S9 结束后正式完成与老牌俱乐部 Dignitas 的合并并更名为 Dignitas\n荣誉：\n- S9 全球总决赛小组正赛\n舆论与梗：\n- “火箭队战队”“Huni 兰博”“S9 死亡 C 组陪跑者”\n阵容与教练：\n- 见 [赛季]S9 其他赛区。"
+    },
+    "HKA": {
+      "tag": "HKA",
+      "fullName": "Hong Kong Attitude（香港态度）",
+      "region": "LMS / PCS",
+      "summary": "[俱乐部]HKA\n名称：Hong Kong Attitude（香港态度）\n简称：HKA\n曾用名：Hong Kong Esports（HKES，2013–2017）\n赛区：LMS / PCS（港澳台赛区）\n城市/主场：中国香港 / 中国台北\n成立：2013-03-22（由钟培生创立）\n队史沿革：\n- 早期以 HKES 之名签下 Toyz、Dinter、Olleh 等高人气选手，在 LMS 关注度极高\n- 2017-05：更名 Hong Kong Attitude（HKA），同年冒泡赛突围出征 S7 入围赛\n- 2019：以 3z、Crash、M1ssion、Unified、Kaiwing 杀入 S9 全球总决赛小组正赛（A 组 0-6 止步）\n- 2021 年后重心转向《传说对决》等手游项目并淡出 PCS\n荣誉：\n- S7 全球总决赛入围赛、S9 全球总决赛正赛 16 强\n阵容与教练：\n- 见 [赛季]S9 其他赛区。"
+    },
+    "GRX": {
+      "tag": "GRX",
+      "fullName": "G-Rex（英皇电竞）",
+      "region": "LMS",
+      "summary": "[俱乐部]GRX\n名称：G-Rex\n简称：GRX\n赛区：LMS（港澳台赛区）\n成立：2017-09（由香港英皇集团旗下“英皇电竞”收购 Raise Gaming 组建，S2 冠军中单 Toyz 曾任监督）\n队史沿革：\n- 2018 春：黑马爆发夺得 LMS 春季赛亚军\n- 2018 夏：冒泡赛突围拿到三号种子，由 PK、Baybay/Empt2y、Candy、Stitch、Koala 出征 S8 全球总决赛，在入围赛强势杀出挺进小组正赛（D 组与 IG/FNC/100T 同组 0-6 出局）\n- 2020-02：随 LMS 解体并入 PCS 后不久宣布解散退出英雄联盟项目\n荣誉：\n- 2018 LMS 春季赛亚军、S8 全球总决赛正赛 16 强\n阵容与教练：\n- 见 [赛季]S8 其他赛区。"
+    },
+    "XANADU": {
+      "tag": "Xanadu",
+      "fullName": "Team Xanadu（S1 东南亚代表队）",
+      "region": "SEA（早期东南亚）",
+      "summary": "[俱乐部]Xanadu\n名称：Team Xanadu\n简称：Xanadu\n赛区：SEA（新加坡 / 早期东南亚赛区）\n成立：2011（英雄联盟草创期）\n队史沿革：\n- 2011-06：作为两支东南亚代表队之一（另一支为菲律宾 Pacific）受邀远赴瑞典延雪平参加史上首届 **S1 全球总决赛（DreamHack 2011）**，阵容为 Vech、Radeon6870、Axion、d4rkness、iNtrigueD\n- 小组赛与 Fnatic、CLG、Epik Gamer 同组止步（总排名 7–8 名），随后在早期职业化浪潮中淡出舞台\n荣誉：\n- 2011 S1 全球总决赛正赛 8 强（首届世界赛见证者）\n阵容与教练：\n- 见 [赛季]S1 赛史。"
+    },
+    "LIVEMORE": {
+      "tag": "Livemore",
+      "fullName": "Team Livemore（S3 LPL 元年参赛队）",
+      "region": "LPL",
+      "summary": "[俱乐部]Livemore\n名称：Team Livemore\n简称：Livemore / LM\n赛区：LPL\n成立：2013（LPL 创立元年）\n队史沿革：\n- 2013 春：作为八支创世战队之一参加中国史上首届 **2013 LPL 春季赛**（阵容：Dreams、Wayoff、Snowy、F1sh、Dragon）\n- 2013 夏前夕：战队及 LPL 席位被 LMQ 俱乐部收购整合为 LMQ（后更名 LMQ.iBuypower 远征北美打进 S4 世界赛），Team Livemore 品牌完成历史使命\n荣誉：\n- 2013 首届 LPL 春季赛创世参赛队之一\n阵容与教练：\n- 见 [赛季]S3 阵容。"
+    },
+    "LEMONDOGS": {
+      "tag": "Lemondogs",
+      "fullName": "Lemondogs（LD 电子竞技俱乐部）",
+      "region": "LEC（原 EU LCS）",
+      "summary": "[俱乐部]Lemondogs\n名称：Lemondogs\n简称：LD / Lemondogs\n赛区：EU LCS（瑞典老牌综合电竞俱乐部）\n成立：2007（俱乐部）；2013-05 收购 Sinners Never Sleep 进军 EU LCS\n队史沿革：\n- 2013 夏：由五位超级新人 Zorozero、Dexter、Nukeduck、Tabzz、Mithy 组成的青春风暴横扫欧洲，斩获 EU LCS 夏季常规赛第一、季后赛决赛 1-3 负于 Fnatic 夺得亚军\n- 2013-09：代表欧洲二号种子出征 S3 全球总决赛，在死亡 A 组（SKT/OMG/TSM/GG.eu）打出 3-5 止步小组赛\n- 2013 年底：世界赛后五名主力全部被各大豪门挖走（Mithy/Nukeduck 转 NiP、Dexter 赴美加盟 CLG、Tabzz 转 Alliance），队伍因未及时提交大名单被取消 LCS 资格并淡出\n荣誉：\n- 2013 EU LCS 夏季赛常规赛第一、夏决亚军、S3 全球总决赛正赛\n阵容与教练：\n- 见 [赛季]S3 其他赛区。"
+    },
+    "VULCUN": {
+      "tag": "Vulcun",
+      "fullName": "Team Vulcun（后更名 XDG Gaming）",
+      "region": "LCS（原 NA LCS）",
+      "summary": "[俱乐部]Vulcun\n名称：Team Vulcun\n简称：Vulcun / XDG\n赛区：NA LCS\n成立：2013-02（收购 Team FeaR 阵容进军首届 NA LCS）\n队史沿革：\n- 2013：由 Sycho Sid、Xmithie、mandatorycloud、Zuna、BloodWater 组成极具侵略性的前期节奏队，连夺 NA LCS 春季赛与夏季赛双季军（夏季常规赛 20-8 排第二），挺进 S3 全球总决赛\n- 2013-09：S3 小组赛 B 组拿下 3-5（曾击败 Fnatic 与 Mineski）遗憾止步小组赛\n- 2013-10：更名为 XDG Gaming，次年因强行让打野 Xmithie 与射手 Zuna 互换位置导致彻底崩盘降级解散\n荣誉：\n- 2013 NA LCS 春季赛季军、夏季赛季军、S3 全球总决赛正赛\n舆论与梗：\n- “XDG 强行换位自毁长城经典反面教材”“北美最早的前期野核节奏队”\n阵容与教练：\n- 见 [赛季]S3 其他赛区。"
+    },
+    "MVP": {
+      "tag": "MVP",
+      "fullName": "MVP（韩国 MVP 电子竞技俱乐部）",
+      "region": "LCK",
+      "summary": "[俱乐部]MVP\n名称：MVP\n简称：MVP\n赛区：LCK\n成立：2010（星际2俱乐部）；2012 首建 LOL 分部（MVP Ozone/Blue 于 2013-09 售予三星）；2015-11 重建 LOL 分部并于 2016 夏升入 LCK\n队史沿革：\n- 2012–2013：初代 MVP Ozone 夺 2013 OGN 春冠后于 2013-09 整体出售给三星（成为 SSW/SSB 前身）\n- 2016 夏–2018：重建阵容 ADD、Beyond、Ian、MaHa、Max 重返 LCK，2017 春季赛打入季后赛第四并代表 LCK 出征 2017 高雄亚洲对抗赛（洲际赛决赛第 4 局负于 RNG）\n- 2018 夏降级至 CK，2019 年底解散 LOL 分部\n风格与打法：\n- 重建期以 Max 奇招辅助（如塞恩辅助）与五人默契团战闻名\n阵容与教练：\n- 见 [赛季] 当季 其他赛区。"
+    },
+    "LK": {
+      "tag": "LK",
+      "fullName": "Lowkey Esports Vietnam（LK）",
+      "region": "VCS（越南）",
+      "summary": "[俱乐部]LK\n名称：Lowkey Esports（越南分部）\n简称：LK\n赛区：VCS（越南赛区）\n成立：2019（前身为 Friends Forever Gaming / FFQ，后于 2020 更名 Team Secret 越南分部）\n队史沿革：\n- 2019 夏：夺得 VCS 夏季赛亚军，代表越南二号种子出征 S9 全球总决赛入围赛（阵容 Hani/DNK/Artifact/Celebrity/Venus，淘汰赛 1-3 负于 DWG 止步）\n- 2020-02：被 Team Secret 收购整合\n阵容与教练：\n- 见 [赛季]S9 赛季大事记。"
+    },
+    "SP": {
+      "tag": "SP",
+      "fullName": "SeolHaeOne Prince（原 APK Prince）",
+      "region": "LCK",
+      "summary": "[俱乐部]SP\n名称：SeolHaeOne Prince\n简称：SP / APK\n曾用名：APK Prince（2016–2020 春）→ SeolHaeOne Prince（2020 夏）\n赛区：LCK\n成立：2016（2019-09 升降级赛爆冷晋级 2020 LCK，2020 底因 LCK 联盟化落选退出）\n队史沿革：\n- 2020 春：以 APK Prince 名义征战 LCK（阵容 ikssu、Flawless、Cover/Mickey、HyBriD、Secret），以敢打敢拼的大乱斗风格一度成为热门搅局者\n- 2020 夏：更名 SeolHaeOne Prince 排名垫底，年底随 LCK 联盟化落选告别顶级联赛\n阵容与教练：\n- 见 [赛季]S10 其他赛区。"
     }
   }
 }
