@@ -14,7 +14,7 @@ import { getDefaultLoadout } from '../engine/loadout_data.js';
 import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
 import { parseLiveRosterOverrides, parseHeroProficiencyMap, detectSideFromChatText } from '../ui/st_bridge.js';
 import { applyLegacySpellOverride } from '../engine/legacy_spells.js';
-import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers, pickActiveCelebrities, resolveLocationCountry, buildGenderBendProfile, saveCustomPerson, deleteCustomPerson, buildCustomPersonAiPrompt, resolveClubKey } from '../engine/live_db.js';
+import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers, pickActiveCelebrities, resolveLocationCountry, buildGenderBendProfile, saveCustomPerson, deleteCustomPerson, buildCustomPersonAiPrompt, resolveClubKey, resolveCoachStatus, resolvePostCareerStatus } from '../engine/live_db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const champions = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/champions.json'), 'utf8'));
@@ -889,4 +889,42 @@ test('V2.4 全面回归：79教练4维+6维BP + 42英雄时代机制 + 全时代
   assert.equal(sim.specialEnding, 'SPEEDRUN_1557');
   const finalDir = compileMatchDirective({ sim, bp: { picks: { BLUE: [], RED: [] }, bans: { BLUE: [], RED: [] } }, championsById, seasonInfo: seasons.S15 });
   assert.ok(finalDir.includes('1557'), 'Final directive must include 1557 speedrun tag');
+});
+
+test('T1 选手入库校验 + 退役转教练/主播解说跨时代自动身份切换', () => {
+  const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
+  const idx = buildLiveDbIndex(db);
+
+  // 1. T1 核对纠错抽检（含带空格 key 与最新 2025-2026 履历）
+  assert.ok(db.people['hans sama'].summary.includes('Steven Liv'));
+  assert.ok(db.people['cody sun'].summary.includes('孙立宇'));
+  assert.ok(db.people.anda.summary.includes('加拿大越裔'), 'Anda nationality must be fixed');
+  assert.ok(db.people.parukia.summary.includes('最佳新秀'), 'Parukia 2025 award must be recorded');
+
+  // 2. 跨时代转教练自动切换：UmTi 在 2024 为选手、2026 为 T1 教练组成员
+  assert.equal(resolveCoachStatus(db.people.umti, 2024), null);
+  const umti2026 = resolveCoachStatus(db.people.umti, 2026);
+  assert.ok(umti2026 && umti2026.isCoach && umti2026.note.includes('T1'));
+
+  // 3. 跨时代退役转主播/解说自动切换：Zz1tai 在 2016 为选手、2025 为顶流二路解说
+  assert.equal(resolvePostCareerStatus(db.people.zz1tai, 2016), null);
+  const zz2025 = resolvePostCareerStatus(db.people.zz1tai, 2025);
+  assert.ok(zz2025 && zz2025.isRetired && zz2025.role.includes('二路解说'));
+
+  // 4. AI 注入在 2025 自动标注退役主播身份，而在 2016 不泄露退役转型标签
+  const inj2025 = buildAiContextInjection({
+    db, index: idx, overlay: { startYear: 2025, playerChanges: {}, customPeople: {}, archiveEvents: [] },
+    recentText: '赛后看 Zz1tai 直播复盘这把比赛',
+    blueTag: 'BLG', redTag: 'TES', seasonId: 'S15', region: 'LPL',
+    seasonObj: { id: 'S15', name: 'S15' }, dateStr: '2025-05-01', currentYear: 2025,
+  });
+  assert.ok(inj2025.text.includes('已退役转型为二路解说/顶流主播'));
+
+  const inj2016 = buildAiContextInjection({
+    db, index: idx, overlay: { startYear: 2016, playerChanges: {}, customPeople: {}, archiveEvents: [] },
+    recentText: '明天打 IG 要重点盯防 Zz1tai 上路',
+    blueTag: 'RNG', redTag: 'IG', seasonId: 'S6', region: 'LPL',
+    seasonObj: { id: 'S6', name: 'S6' }, dateStr: '2016-06-01', currentYear: 2016,
+  });
+  assert.ok(!inj2016.text.includes('已退役转型为'));
 });

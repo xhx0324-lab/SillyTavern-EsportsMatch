@@ -563,6 +563,23 @@ export function resolveCoachStatus(person, currentYear = 2025) {
 }
 
 /**
+ * 判定某位选手在当前游戏年份是否已处于退役转型主播/解说/老板阶段（跨时代自动身份切换）
+ */
+export function resolvePostCareerStatus(person, currentYear = 2025) {
+  const yr = Number(currentYear) || 2025;
+  const periods = person?.postCareerPeriods;
+  if (!Array.isArray(periods) || !periods.length) return null;
+  for (const pp of periods) {
+    const fromY = Number(pp.from) || 2099;
+    const toY = Number(pp.to) || 2099;
+    if (yr >= fromY && (yr <= toY || toY >= 2026)) {
+      return { isRetired: true, role: pp.role || '退役主播/解说', note: pp.note || '', from: fromY, to: toY };
+    }
+  }
+  return null;
+}
+
+/**
  * 动态分级精华截取器：
  * - 焦点人物（budget >= 1800）：几乎完整保留时间过滤后的全部丰满细节（绝不缩水）
  * - 配角（budget ~ 750）：按板块均衡抽取（昵称/黑称 + 性格 + 打法 + 黑料/梗 + 语录），避免硬截丢尾巴
@@ -1056,10 +1073,13 @@ export function buildAiContextInjection({
     matchedPeople.push(p.id);
     const ch = overlay?.playerChanges?.[key];
     const coachInfo = !isCustom ? resolveCoachStatus(p, currentYear) : null;
+    const postCareerInfo = !isCustom && !coachInfo ? resolvePostCareerStatus(p, currentYear) : null;
     const prof = resolvePlayerSeasonProfile({ db, index, ign: p.id, seasonId, role: p.role || 'MID', overlay });
     let liveLine = ch ? `${ch.team ? ch.team + ' / ' : ''}${ch.status || '正常'}（当前估算OVR ${prof.ovr}）` : (prof.foundInDb ? `${seasonId} 综合 OVR ${prof.ovr}` : '');
     if (coachInfo) {
       liveLine = `已退役转型为${coachInfo.role}（${coachInfo.note}），剧情中请以教练/监督身份出场${liveLine ? '；选手期参考：' + liveLine : ''}`;
+    } else if (postCareerInfo) {
+      liveLine = `已退役转型为${postCareerInfo.role}（${postCareerInfo.note}），剧情中请以退役主播/解说/幕后身份出场${liveLine ? '；选手期参考：' + liveLine : ''}`;
     }
     const filtered = filterProfileByDivergence(p.summary, {
       startYear,

@@ -76,6 +76,7 @@ import {
   deleteCustomPerson,
   buildCustomPersonAiPrompt,
   resolveCoachStatus,
+  resolvePostCareerStatus,
 } from '../engine/live_db.js';
 import {
   readProtagonistContext,
@@ -1080,7 +1081,7 @@ export class EsportsMatchApp {
             <div>
               <strong style="color:${active ? '#ffd875' : '#e6d5b2'};">${esc(p.id)}</strong>
               ${isGb ? `<span style="color:#f472b6;font-size:11px;margin-left:4px;" title="已单独设定为性转">⚧</span>` : ''}
-              ${resolveCoachStatus(p, curYear) ? `<span style="color:#fbbf24;font-size:10.5px;margin-left:4px;" title="当前时代已转型教练">🎓教练</span>` : ''}
+              ${resolveCoachStatus(p, curYear) ? `<span style="color:#fbbf24;font-size:10.5px;margin-left:4px;" title="当前时代已转型教练">🎓教练</span>` : (resolvePostCareerStatus(p, curYear) ? `<span style="color:#38bdf8;font-size:10.5px;margin-left:4px;" title="当前时代已退役转型">🎙️${esc(resolvePostCareerStatus(p, curYear).role.slice(0, 4))}</span>` : '')}
               ${p.name ? `<span style="color:#8d9aab;font-size:11px;margin-left:5px;">${esc(p.name)}</span>` : ''}
             </div>
             <span style="font-size:10.5px;color:#7ce6ff;">${esc((p.types || []).join('/'))}${ch?.ovrDelta ? ` (${ch.ovrDelta > 0 ? '+' : ''}${ch.ovrDelta})` : ''}</span>
@@ -1135,12 +1136,18 @@ export class EsportsMatchApp {
               </div>`
           : '';
         const coachEraInfo = !sel.isCustom ? resolveCoachStatus(sel, curYear) : null;
+        const postCareerEraInfo = !sel.isCustom && !coachEraInfo ? resolvePostCareerStatus(sel, curYear) : null;
         const coachCardHtml = coachEraInfo
           ? `<div style="margin-bottom:8px;padding:7px 10px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.45);border-radius:6px;font-size:11.5px;color:#fde68a;">
               <strong>🎓 跨时代身份已自动切换：当前年份（${curYear}）已转型为【${esc(coachEraInfo.role)}】</strong>
               <div style="color:#e2e8f0;margin-top:2px;">${esc(coachEraInfo.note)}（AI 剧情中将自动以教练/监督身份出场；旧赛季存档仍自动还原为现役选手）</div>
             </div>`
-          : '';
+          : postCareerEraInfo
+            ? `<div style="margin-bottom:8px;padding:7px 10px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.45);border-radius:6px;font-size:11.5px;color:#bae6fd;">
+                <strong>🎙️ 跨时代身份已自动切换：当前年份（${curYear}）已退役转型为【${esc(postCareerEraInfo.role)}】</strong>
+                <div style="color:#e2e8f0;margin-top:2px;">${esc(postCareerEraInfo.note)}（AI 剧情中将自动以退役主播/解说/幕后身份出场；旧赛季存档仍自动还原为现役选手）</div>
+              </div>`
+            : '';
         detailHtml = `
           ${coachCardHtml}
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
