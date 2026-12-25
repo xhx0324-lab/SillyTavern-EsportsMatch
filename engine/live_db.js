@@ -779,7 +779,7 @@ export function pickActiveFemaleStreamers(db, seasonId = 'S15', recentText = '',
   const preferLol = /二台|双排|水友赛|娱乐赛|峡谷|解说/.test(String(recentText || ''));
   const allPool = [];
   for (const [key, p] of Object.entries(db.people)) {
-    if (!Array.isArray(p.types) || !p.types.includes('主播')) continue;
+    if (!Array.isArray(p.types) || !p.types.includes('主播') || !p.types.includes('女')) continue;
     const range = Array.isArray(p.activeSeasons) && p.activeSeasons.length === 2 ? p.activeSeasons : [1, 16];
     if (sNum < range[0] || sNum > range[1]) continue;
     allPool.push({ key, person: p, country: p.country || 'CN' });
