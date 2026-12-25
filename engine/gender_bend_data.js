@@ -689,7 +689,10 @@ export function buildGenderBendProfile(personKey, personObj = null, prof = null)
       topDim = dim;
     }
   }
-  const sigNames = (prof?.signatures || personObj?.signatures || []).slice(0, 2).map((s) => s.name || s).filter(Boolean);
+  const sigNames = (prof?.signatures || personObj?.signatures || [])
+    .slice(0, 2)
+    .map((s) => (Array.isArray(s) ? s[0] : (s?.name || s)))
+    .filter(Boolean);
   const sigDesc = sigNames.length ? `招牌英雄【${sigNames.join(' / ')}】` : '拿手招牌英雄';
 
   let contrast;

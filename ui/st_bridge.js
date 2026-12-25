@@ -81,33 +81,72 @@ const MASTERY_LABEL_TO_NUM = {
   绝活: 97,
 };
 
+function extractMasteryScore(rawVal) {
+  if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
+    return Math.max(50, Math.min(100, Math.round(rawVal)));
+  }
+  if (rawVal && typeof rawVal === 'object') {
+    const nested = rawVal.熟练度 ?? rawVal.prof ?? rawVal.proficiency ?? rawVal.score ?? rawVal.value ?? rawVal.等级;
+    return extractMasteryScore(nested);
+  }
+  if (typeof rawVal === 'string') {
+    const m = rawVal.match(/(\d+(?:\.\d+)?)/);
+    if (m) return Math.max(50, Math.min(100, Math.round(Number(m[1]))));
+    for (const [label, score] of Object.entries(MASTERY_LABEL_TO_NUM)) {
+      if (rawVal.includes(label)) return score;
+    }
+  }
+  return NaN;
+}
+
+function parseHeroLineEntry(entry, out) {
+  const s = String(entry || '').trim();
+  if (!s) return;
+  // 支持 "沙皇 100"、"狐狸: 95（绝活）"、"发条(92)"、"EZ=98"、"盲僧 绝活"
+  const m = s.match(/^([^\d:：=\-—–（(\[【]+?)\s*(?:[:：=\-—–]\s*)?(?:[（(\[【]\s*)?(\d+(?:\.\d+)?|绝活|招牌|精通|熟练|会玩|生疏)(?:\s*[）)\]】])?.*$/);
+  if (!m) return;
+  const hero = m[1].trim();
+  const score = extractMasteryScore(m[2]);
+  if (hero && Number.isFinite(score)) {
+    out[hero] = Number.isFinite(out[hero]) ? Math.max(out[hero], score) : score;
+  }
+}
+
 /**
- * 解析主角英雄池深度（如 {"阿兹尔": "95（绝活）", "发条": 88}）为 { 英雄名: 数值 } 映射
+ * 解析主角英雄池深度（支持对象 {"沙皇": 100, "阿兹尔": "95（绝活）"}、数组 ["沙皇 100"] 或文本 "沙皇 100、狐狸 100"）
  */
 export function parseHeroProficiencyMap(champPool) {
   const out = {};
-  if (!champPool || typeof champPool !== 'object') return out;
+  if (!champPool) return out;
+  if (typeof champPool === 'string') {
+    for (const part of champPool.split(/[、,，;；\n|｜]+/)) {
+      parseHeroLineEntry(part, out);
+    }
+    return out;
+  }
+  if (Array.isArray(champPool)) {
+    for (const item of champPool) {
+      if (typeof item === 'string') {
+        parseHeroLineEntry(item, out);
+      } else if (Array.isArray(item) && item.length >= 2) {
+        const key = String(item[0] || '').trim();
+        const score = extractMasteryScore(item[1]);
+        if (key && Number.isFinite(score)) out[key] = Number.isFinite(out[key]) ? Math.max(out[key], score) : score;
+      } else if (item && typeof item === 'object') {
+        const key = String(item.name || item.hero || item.champ || item.id || '').trim();
+        const score = extractMasteryScore(item.prof ?? item.proficiency ?? item.熟练度 ?? item.score ?? item.value);
+        if (key && Number.isFinite(score)) out[key] = Number.isFinite(out[key]) ? Math.max(out[key], score) : score;
+      }
+    }
+    return out;
+  }
+  if (typeof champPool !== 'object') return out;
   for (const [heroName, rawVal] of Object.entries(champPool)) {
     const key = String(heroName || '').trim();
     if (!key) continue;
-    let num = NaN;
-    if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
-      num = rawVal;
-    } else if (typeof rawVal === 'string') {
-      const m = rawVal.match(/(\d+(?:\.\d+)?)/);
-      if (m) {
-        num = Number(m[1]);
-      } else {
-        for (const [label, score] of Object.entries(MASTERY_LABEL_TO_NUM)) {
-          if (rawVal.includes(label)) {
-            num = score;
-            break;
-          }
-        }
-      }
-    }
-    if (Number.isFinite(num)) {
-      out[key] = Math.max(50, Math.min(100, Math.round(num)));
+    const score = extractMasteryScore(rawVal);
+    if (Number.isFinite(score)) {
+      out[key] = Number.isFinite(out[key]) ? Math.max(out[key], score) : score;
     }
   }
   return out;
@@ -125,8 +164,11 @@ export function readProtagonistContext() {
       const rawRole = String(sd.主角.擅长位置 || '中单').split('/')[0].trim();
       const role = CN_TO_ROLE[rawRole] || 'MID';
       const champPool = sd.主角.英雄池深度 || {};
-      const signatures = Object.keys(champPool);
       const signatureProfMap = parseHeroProficiencyMap(champPool);
+      const parsedKeys = Object.keys(signatureProfMap);
+      const signatures = parsedKeys.length
+        ? parsedKeys
+        : (champPool && typeof champPool === 'object' && !Array.isArray(champPool) ? Object.keys(champPool) : []);
       const mechanicsBonus =
         sd.选手评估?.机制加成 && typeof sd.选手评估.机制加成 === 'object'
           ? { ...sd.选手评估.机制加成 }

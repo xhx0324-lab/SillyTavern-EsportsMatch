@@ -82,6 +82,14 @@ import {
   resolvePostCareerStatus,
 } from '../engine/live_db.js';
 import {
+  buildChampionAliasIndex,
+  resolveChampionId,
+  normalizeSignatureEntry,
+  resolveProtagonistProficiency,
+  resolveNpcProficiency,
+  isChampionInSignatureList,
+} from '../engine/champion_alias.js';
+import {
   readProtagonistContext,
   copyText,
   sendDirectiveToSillyTavern,
@@ -114,6 +122,7 @@ export class EsportsMatchApp {
     this.esportsDb = esportsDb || { people: {}, clubs: {} };
     this.liveDbIndex = buildLiveDbIndex(this.esportsDb);
     this.championsById = Object.fromEntries(champions.map((c) => [c.id, c]));
+    this.championAliasIndex = buildChampionAliasIndex(champions);
     this.mountRoot = mountRoot;
 
     // 5 幕：SETUP -> BP (BP中显示英雄池，BP完成自动切为1:1符文整备台) -> BP_REPORT -> SIM (全景地图/特写战斗) -> MATCH_REPORT
@@ -221,17 +230,22 @@ export class EsportsMatchApp {
   }
 
   getCombinedTargetSignatures() {
-    const set = new Set(this.ctx.signatures || []);
+    const set = new Set();
+    for (const rawSig of (this.ctx.signatures || [])) {
+      const cid = resolveChampionId(rawSig, this.championAliasIndex);
+      set.add(cid || rawSig);
+    }
     const userPlayers = this.getTeamPlayers(
       this.config.userSide === 'BLUE' ? this.config.blueTeamTag : this.config.redTeamTag,
       this.config.userSide
     );
     for (const p of userPlayers) {
-      for (const sg of p.signatures || []) {
-        if (sg.prof >= 93) set.add(sg.id);
+      for (const rawSg of (p.signatures || [])) {
+        const sg = normalizeSignatureEntry(rawSg, this.championAliasIndex);
+        if (sg && sg.prof >= 93) set.add(sg.id);
       }
     }
-    return [...set];
+    return [...set].filter(Boolean);
   }
 
   buildDefaultConfig(ctx) {
@@ -706,7 +720,7 @@ export class EsportsMatchApp {
     const casters = pickSeasonCasters(this.seasons[this.config.seasonId]);
     const teamTag = step.side === 'BLUE' ? this.config.blueTeamTag : this.config.redTeamTag;
     const enemyTag = step.side === 'BLUE' ? this.config.redTeamTag : this.config.blueTeamTag;
-    const isProtagSig = (this.ctx.signatures || []).includes(champ?.name);
+    const isProtagSig = isChampionInSignatureList(champ || champId, this.ctx.signatures, this.championAliasIndex);
     const opSet = new Set(this.seasonMeta[this.config.seasonId] || []);
     if (step.side === this.bp.userSide) {
       if (step.type === 'PICK' && detectTeamCombos(this.bp.picks[step.side]).length > 0) {
@@ -784,17 +798,19 @@ export class EsportsMatchApp {
         const cName = c?.name || s.champId;
         let pickedProf = Number(s.player.proficiency) || 80;
         if (s.player.isProtagonist) {
-          const pMap = s.player.signatureProfMap || {};
-          const hasPool = Object.keys(pMap).length > 0;
-          const exact = pMap[cName] ?? pMap[s.champId];
-          if (Number.isFinite(exact)) {
-            pickedProf = exact;
-          } else {
-            pickedProf = hasPool ? 72 : 80;
-          }
+          pickedProf = resolveProtagonistProficiency(
+            c || s.champId,
+            s.player.signatureProfMap,
+            this.championAliasIndex,
+            { fallbackWithPool: 72, fallbackEmptyPool: 80 }
+          );
         } else if (Array.isArray(s.player.signatures) && s.player.signatures.length) {
-          const hit = s.player.signatures.find((sg) => sg && (sg.name === cName || sg.name === s.champId));
-          pickedProf = hit && Number.isFinite(Number(hit.prof)) ? Number(hit.prof) : 84;
+          pickedProf = resolveNpcProficiency(
+            c || s.champId,
+            s.player.signatures,
+            this.championAliasIndex,
+            84
+          );
         }
         return {
           ...s.player,
@@ -1515,9 +1531,19 @@ export class EsportsMatchApp {
             const isUsed = used.has(c.id);
             const isFearless = fearlessSet.has(c.id);
             const isOp = opSet.has(c.id);
+            const protagProf = resolveProtagonistProficiency(
+              c,
+              this.ctx.signatureProfMap,
+              this.championAliasIndex,
+              { fallbackWithPool: NaN, fallbackEmptyPool: NaN }
+            );
+            const hasProtagProf = Number.isFinite(protagProf);
+            const profBadge = !isFearless && hasProtagProf
+              ? `<span class="em-fearless-tag" style="right:auto;left:2px;background:${protagProf >= 95 ? '#d9a441' : '#1b7a4c'};color:${protagProf >= 95 ? '#060d18' : '#eafff3'};font-weight:900;">${protagProf >= 95 ? '绝' : '熟'}${protagProf}</span>`
+              : '';
             return `
-              <div class="em-champ-tile ${isUsed ? 'disabled' : ''}" data-act="bp-pick" data-champ="${esc(c.id)}" title="${esc(c.name)}${isOp ? '（当季版本 OP）' : ''}">
-                ${isFearless ? `<span class="em-fearless-tag">全局锁</span>` : isOp ? `<span class="em-fearless-tag" style="background:#c8aa6e;color:#060d18;font-weight:900;">OP</span>` : ''}
+              <div class="em-champ-tile ${isUsed ? 'disabled' : ''}" data-act="bp-pick" data-champ="${esc(c.id)}" title="${esc(c.name)}${isOp ? '（当季版本 OP）' : ''}${hasProtagProf ? ` · 主角熟练度 ${protagProf}` : ''}">
+                ${profBadge}${isFearless ? `<span class="em-fearless-tag">全局锁</span>` : isOp ? `<span class="em-fearless-tag" style="background:#c8aa6e;color:#060d18;font-weight:900;">OP</span>` : ''}
                 <img src="${esc(c.icon)}" loading="lazy" />
                 <div class="em-champ-name">${esc(c.name)}</div>
               </div>`;

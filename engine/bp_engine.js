@@ -4,6 +4,11 @@
  */
 
 import { ROLES } from './match_rules.js';
+import {
+  buildChampionAliasIndex,
+  resolveChampionId,
+  normalizeSignatureEntry,
+} from './champion_alias.js';
 
 export const BP_SEQUENCE_5BAN = [
   // 第一轮 Ban (6)
@@ -237,16 +242,16 @@ const PRO_COMBO_PAIRS = {
   Sivir: ['Yuumi', 'Karma', 'Lulu'],
 };
 
-function getSidePlayerSignatures(bp, side, onlyRoles = null) {
-  const sigMap = new Map(); // champNameOrId -> maxProf
+function getSidePlayerSignatures(bp, side, onlyRoles = null, aliasIndex = null) {
+  const sigMap = new Map(); // canonicalChampId (and fallback name/id) -> maxProf
   for (const slot of (bp.picks?.[side] || [])) {
     if (onlyRoles && !onlyRoles.includes(slot.role)) continue;
-    for (const sg of (slot.player?.signatures || [])) {
-      const idKey = typeof sg === 'string' ? sg : (sg.id || sg.name);
-      const nameKey = typeof sg === 'string' ? sg : (sg.name || sg.id);
-      const prof = typeof sg === 'object' ? (Number(sg.prof) || 90) : 90;
-      if (idKey) sigMap.set(idKey, Math.max(sigMap.get(idKey) || 0, prof));
-      if (nameKey) sigMap.set(nameKey, Math.max(sigMap.get(nameKey) || 0, prof));
+    for (const rawSg of (slot.player?.signatures || [])) {
+      const sg = normalizeSignatureEntry(rawSg, aliasIndex);
+      if (!sg) continue;
+      const prof = Number(sg.prof) || 90;
+      if (sg.id) sigMap.set(sg.id, Math.max(sigMap.get(sg.id) || 0, prof));
+      if (sg.name) sigMap.set(sg.name, Math.max(sigMap.get(sg.name) || 0, prof));
     }
   }
   return sigMap;
@@ -402,6 +407,13 @@ export function pickAiBpMove(
   const pool = champions.filter((c) => !used.has(c.id) && (Number(c.releaseSeason) || 1) <= maxSeason);
   if (!pool.length) return null;
 
+  const aliasIndex = buildChampionAliasIndex(champions);
+  const protagSigIdSet = new Set();
+  for (const rawSig of (protagonistSignatures || [])) {
+    const cid = resolveChampionId(rawSig, aliasIndex);
+    if (cid) protagSigIdSet.add(cid);
+    if (typeof rawSig === 'string' && rawSig.trim()) protagSigIdSet.add(rawSig.trim());
+  }
   const opSet = new Set(opChampIds);
   const mySide = step.side;
   const enemySide = mySide === 'BLUE' ? 'RED' : 'BLUE';
@@ -422,7 +434,7 @@ export function pickAiBpMove(
   };
 
   if (step.type === 'BAN') {
-    const enemySigs = getSidePlayerSignatures(bp, enemySide, isPhase2 ? enemyEmptyRoles : null);
+    const enemySigs = getSidePlayerSignatures(bp, enemySide, isPhase2 ? enemyEmptyRoles : null, aliasIndex);
     const scored = pool.map((c) => {
       let score = 10 + rng() * (draftSkill >= 90 ? 5 : 14);
       const primaryRole = c.roles?.[0];
@@ -437,7 +449,7 @@ export function pickAiBpMove(
       // 维度1：针对敌方明星与主角绝活
       const sigProf = enemySigs.get(c.id) || enemySigs.get(c.name) || 0;
       if (sigProf > 0) score += 26 + (sigProf - 85) * 1.4;
-      if (mySide !== bp.userSide && (protagonistSignatures.includes(c.name) || protagonistSignatures.includes(c.id))) {
+      if (mySide !== bp.userSide && (protagSigIdSet.has(c.id) || protagSigIdSet.has(c.name))) {
         score += 30;
       }
 
@@ -457,7 +469,7 @@ export function pickAiBpMove(
   }
 
   // ===== PICK 阶段（6 维加权评分） =====
-  const mySigs = getSidePlayerSignatures(bp, mySide, myEmptyRoles);
+  const mySigs = getSidePlayerSignatures(bp, mySide, myEmptyRoles, aliasIndex);
   const myPickedChamps = myPickedIds.map((id) => champions.find((c) => c.id === id)).filter(Boolean);
   const myApCount = myPickedChamps.filter((c) => AP_CHAMP_IDS.has(c.id)).length;
   const myAdCount = myPickedChamps.filter((c) => !AP_CHAMP_IDS.has(c.id) && c.roles?.[0] !== 'SUP').length;
@@ -476,7 +488,7 @@ export function pickAiBpMove(
 
     // 偏门过滤（除非绝活或版本 OP）
     const sigProf = mySigs.get(c.id) || mySigs.get(c.name) || 0;
-    const isProtSig = mySide === bp.userSide && (protagonistSignatures.includes(c.name) || protagonistSignatures.includes(c.id));
+    const isProtSig = mySide === bp.userSide && (protagSigIdSet.has(c.id) || protagSigIdSet.has(c.name));
     if (NICHE_OFFMETA_IDS.has(c.id) && !sigProf && !isProtSig && !opSet.has(c.id)) {
       score -= 65;
     }

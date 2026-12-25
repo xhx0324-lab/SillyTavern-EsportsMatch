@@ -14,6 +14,15 @@ import { getSeasonShopItems, calcEffectiveItemCost, buyShopItem, sellShopItem, S
 import { getDefaultLoadout } from '../engine/loadout_data.js';
 import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
 import { parseLiveRosterOverrides, parseHeroProficiencyMap, detectSideFromChatText } from '../ui/st_bridge.js';
+import {
+  buildChampionAliasIndex,
+  resolveChampion,
+  resolveChampionId,
+  normalizeSignatureEntry,
+  resolveProtagonistProficiency,
+  resolveNpcProficiency,
+  isChampionInSignatureList,
+} from '../engine/champion_alias.js';
 import { applyLegacySpellOverride } from '../engine/legacy_spells.js';
 import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers, pickActiveCelebrities, resolveLocationCountry, buildGenderBendProfile, saveCustomPerson, deleteCustomPerson, buildCustomPersonAiPrompt, resolveClubKey, resolveCoachStatus, resolvePostCareerStatus } from '../engine/live_db.js';
 
@@ -1179,4 +1188,79 @@ test('V2.5.1 玩家反馈专项回归：S1-S16全时代商店隔离+永霜神话
   assert.equal(peakOver20k, 0, `Equal-tier matches must NOT hit 20k+ gold diff, got ${peakOver20k}/20`);
   assert.ok(avgDiff <= 9500, `Average equal-tier final gold diff should stay realistic (<=9500G), got ${avgDiff}G`);
   assert.equal(badCalls, 0, `Voice calls must have zero role/deficit/robotic/duplicate errors, got ${badCalls}`);
+});
+
+test('英雄俗称/别名熟练度匹配回归：沙皇/狐狸/缩写/括号/文本格式与全库 3118 条 NPC 绝活 100% 命中', () => {
+  const aliasIndex = buildChampionAliasIndex(champions);
+
+  // 1. 玩家实测原例：沙皇 100 / 阿兹尔 100 / 狐狸 100 全部精准读出 100，不再掉回 72
+  const poolAlias = parseHeroProficiencyMap({ 沙皇: 100, 狐狸: 100 });
+  assert.equal(resolveProtagonistProficiency(championsById.Azir, poolAlias, aliasIndex), 100);
+  assert.equal(resolveProtagonistProficiency(championsById.Ahri, poolAlias, aliasIndex), 100);
+  assert.equal(resolveProtagonistProficiency(championsById.Yasuo, poolAlias, aliasIndex), 72, 'Unpracticed champ with non-empty pool keeps 72 fallback');
+  assert.equal(resolveProtagonistProficiency(championsById.Yasuo, {}, aliasIndex), 80, 'Empty pool keeps 80 fallback');
+
+  const poolOfficial = parseHeroProficiencyMap({ 阿兹尔: 100 });
+  assert.equal(resolveProtagonistProficiency(championsById.Azir, poolOfficial, aliasIndex), 100);
+
+  // 2. 大小写英文 ID、缩写、空格、异体字、带括号标注、冲突取最高值
+  const poolRich = parseHeroProficiencyMap({
+    '沙皇（绝活）': '100（绝活）',
+    '阿兹尔': 92,
+    '发条(招牌)': 96,
+    '中单(妖姬)': 94,
+    'azir': 91,
+    'EZ': 98,
+    'vn': 95,
+    'lee sin': 97,
+    'Wukong': 91,
+    '滑板鞋': { 熟练度: 93 },
+    '维鲁斯': '招牌',
+  });
+  assert.equal(resolveProtagonistProficiency('Azir', poolRich, aliasIndex), 100, 'Duplicate alias/official keys must take max score');
+  assert.equal(resolveProtagonistProficiency('Orianna', poolRich, aliasIndex), 96);
+  assert.equal(resolveProtagonistProficiency('Leblanc', poolRich, aliasIndex), 94);
+  assert.equal(resolveProtagonistProficiency('Ezreal', poolRich, aliasIndex), 98);
+  assert.equal(resolveProtagonistProficiency('Vayne', poolRich, aliasIndex), 95);
+  assert.equal(resolveProtagonistProficiency('LeeSin', poolRich, aliasIndex), 97);
+  assert.equal(resolveProtagonistProficiency('MonkeyKing', poolRich, aliasIndex), 91);
+  assert.equal(resolveProtagonistProficiency('Kalista', poolRich, aliasIndex), 93);
+  assert.equal(resolveProtagonistProficiency('Varus', poolRich, aliasIndex), 92);
+
+  // 3. 字符串与数组格式的英雄池深度
+  const poolFromStr = parseHeroProficiencyMap('沙皇 100、狐狸 100，发条: 95；EZ(98)');
+  assert.equal(resolveProtagonistProficiency('Azir', poolFromStr, aliasIndex), 100);
+  assert.equal(resolveProtagonistProficiency('Ahri', poolFromStr, aliasIndex), 100);
+  assert.equal(resolveProtagonistProficiency('Orianna', poolFromStr, aliasIndex), 95);
+  assert.equal(resolveProtagonistProficiency('Ezreal', poolFromStr, aliasIndex), 98);
+
+  const poolFromArr = parseHeroProficiencyMap(['沙皇 100', ['狐狸', 97], { name: '盲僧', prof: 94 }]);
+  assert.equal(resolveProtagonistProficiency('Azir', poolFromArr, aliasIndex), 100);
+  assert.equal(resolveProtagonistProficiency('Ahri', poolFromArr, aliasIndex), 97);
+  assert.equal(resolveProtagonistProficiency('LeeSin', poolFromArr, aliasIndex), 94);
+
+  // 4. BP 绝活判定与 AI 教练 BP 识别俗称
+  assert.equal(isChampionInSignatureList(championsById.Azir, ['沙皇', '狐狸（绝活）'], aliasIndex), true);
+  assert.equal(isChampionInSignatureList(championsById.Ahri, ['沙皇', '狐狸（绝活）'], aliasIndex), true);
+  assert.equal(isChampionInSignatureList(championsById.Yasuo, ['沙皇', '狐狸（绝活）'], aliasIndex), false);
+
+  // 5. 全 172 英雄别名零冲突 + esports_db.json 全部 NPC 绝活（含 1675 条元组）100% 命中
+  const esportsDb = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
+  const liveIdx = buildLiveDbIndex(esportsDb);
+  const pyosikProf = resolvePlayerSeasonProfile({ db: esportsDb, index: liveIdx, ign: 'Pyosik', seasonId: 'S12', role: 'JUG', tier: '季后赛强队' });
+  assert.ok(pyosikProf.signatures.length > 0 && typeof pyosikProf.signatures[0].name === 'string', 'Tuple NPC signatures must normalize into objects');
+  assert.equal(resolveNpcProficiency('Kindred', pyosikProf.signatures, aliasIndex, 84), 98, 'Pyosik Kindred tuple signature must resolve to 98');
+
+  let totalNpcSigs = 0;
+  let unresolvedNpcSigs = [];
+  for (const [pkey, person] of Object.entries(esportsDb.people || {})) {
+    for (const rawSg of (person.signatures || [])) {
+      totalNpcSigs++;
+      const normSg = normalizeSignatureEntry(rawSg, aliasIndex);
+      const cid = normSg ? resolveChampionId(normSg.id, aliasIndex) || resolveChampionId(normSg.name, aliasIndex) : null;
+      if (!cid) unresolvedNpcSigs.push(`${pkey}:${JSON.stringify(rawSg)}`);
+    }
+  }
+  assert.ok(totalNpcSigs >= 3000, `Expected 3000+ NPC signatures, got ${totalNpcSigs}`);
+  assert.deepEqual(unresolvedNpcSigs, [], 'All NPC signatures in esports_db.json must resolve to canonical champions');
 });

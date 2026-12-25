@@ -9,6 +9,7 @@
  */
 
 import { ABILITY_DIMS, buildRosterStats, calcOvr } from './match_rules.js';
+import { normalizeSignatureEntry } from './champion_alias.js';
 import { buildGenderBendProfile, STAR_GENDER_BEND_PROFILES } from './gender_bend_data.js';
 export { buildGenderBendProfile, STAR_GENDER_BEND_PROFILES };
 
@@ -340,8 +341,10 @@ export function resolvePlayerSeasonProfile({
       const ability = Object.fromEntries(
         ABILITY_DIMS.map((d, i) => [d, Math.min(99, Math.max(45, Math.round(picked.dims[i] + ovrDelta)))])
       );
-      // 仅保留当前赛季已上线且符合该选手该时期习惯的绝活英雄
-      const sigs = (hit.person.signatures || []).filter((sg) => (sg.fromS || 1) <= sNum);
+      // 仅保留当前赛季已上线且符合该选手该时期习惯的绝活英雄（统一归一化对象/元组/字符串）
+      const sigs = (hit.person.signatures || [])
+        .map((sg) => normalizeSignatureEntry(sg))
+        .filter((sg) => sg && (sg.fromS || 1) <= sNum);
       return {
         foundInDb: true,
         isCustom: false,
@@ -363,7 +366,9 @@ export function resolvePlayerSeasonProfile({
     const adjusted = ovrDelta
       ? Object.fromEntries(ABILITY_DIMS.map((d) => [d, Math.min(99, Math.max(45, Math.round(baseAbility[d] + ovrDelta)))]))
       : baseAbility;
-    const sigs = (hit.person.signatures || []).filter((sg) => (typeof sg === 'object' ? (sg.fromS || 1) : 1) <= sNum);
+    const sigs = (hit.person.signatures || [])
+      .map((sg) => normalizeSignatureEntry(sg))
+      .filter((sg) => sg && (sg.fromS || 1) <= sNum);
     return {
       foundInDb: true,
       isCustom: false,
