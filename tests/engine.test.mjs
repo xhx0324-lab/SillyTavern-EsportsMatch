@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 import { resolveSeasonMechanics, buildRosterStats, ROLES } from '../engine/match_rules.js';
 import { createBpState, applyBpAction, undoBpAction, swapPickRoles, pickAiBpMove, canSelectChampion, resolveTeamCoach } from '../engine/bp_engine.js';
-import { createSimState, stepSimNode, resolveSpecialChoice, protagonistBuyItem, protagonistSellItem, protagonistAutoBuy, buildMatchNodes, getProficiencyFactor } from '../engine/sim_engine.js';
+import { createSimState, stepSimNode, resolveSpecialChoice, setSimRealismMode, protagonistBuyItem, protagonistSellItem, protagonistAutoBuy, buildMatchNodes, getProficiencyFactor } from '../engine/sim_engine.js';
+import { STAR_PLAYER_TRAITS, detectTournamentContext, resolvePlayerTraitProfile, evaluatePlayerTraitForWave, updatePlayerMoraleAfterWave } from '../engine/player_traits.js';
 import { compileBpDirective, compileStageDirective, compileMatchDirective, buildMvuSyncPatch } from '../engine/report_compiler.js';
 import { CHAMPION_SIGNATURE_MECHANICS, rollChampionMechanicsForPhase } from '../engine/champion_mechanics.js';
 import { getSeasonShopItems, calcEffectiveItemCost, buyShopItem, sellShopItem, SHOP_ITEMS_BY_ID } from '../engine/shop_data.js';
@@ -681,6 +682,7 @@ test('V2.2 玩家反馈专项回归：无敌流统治力 + 败方低分曲线 + 
     bluePlayers,
     redPlayers,
     championsById,
+    realismMode: 'LEGEND',
     seed: 20240810,
   });
   while (!sim.finished) {
@@ -981,4 +983,102 @@ test('T1 选手入库校验 + 退役转教练/主播解说跨时代自动身份�
   const kellinS16 = resolvePlayerSeasonProfile({ db, index: idx, ign: 'Kellin', seasonId: 'S16', role: 'SUP' });
   assert.ok(kellinS16.foundInDb && kellinS16.ovr >= 80 && kellinS16.signatures.length >= 3, 'Newly added Kellin must have real 10-dim seasonStats and signatures');
   assert.ok(resolveCoachStatus(db.people.ssong, 2022)?.isCoach && resolveCoachStatus(db.people.zefa, 2020)?.isCoach, 'SSONG & Zefa must have coachPeriods');
+});
+
+test('V2.5 局内引擎深度打磨回归：55+明星特性 + 主角词条 + 真实5v5木桶生态(Ruler血C难救主) + 语音Call + 心态 + BO5跨局延续', () => {
+  // 1. 明星定制特性覆盖量 + 369 摇骰子 / Xiaohu 春虎夏捞 / Chovy 世界赛小心脏 / Faker 大魔王 / 通用 NPC 自动映射
+  assert.ok(Object.keys(STAR_PLAYER_TRAITS).length >= 45, 'Must include 45+ curated star player traits');
+
+  const springCtx = detectTournamentContext({ tournament: '2025 LPL 春季赛', round: '第 1 局', bo: 'BO3' }, { seasonNum: 15, date: '2025-03-15' });
+  const summerCtx = detectTournamentContext({ tournament: '2025 LPL 夏季赛', round: '第 1 局', bo: 'BO3' }, { seasonNum: 15, date: '2025-07-20' });
+  const worldsKoCtx = detectTournamentContext({ tournament: '2025 S15 全球总决赛', round: '八强淘汰赛 第 5 局', bo: 'BO5' }, { seasonNum: 15, date: '2025-10-25' });
+
+  const xhSpring = { ign: 'Xiaohu', fullName: 'WBG Xiaohu', role: 'MID', roleCn: '中单', ovr: 86, side: 'BLUE', traitState: {} };
+  xhSpring.traitProfile = resolvePlayerTraitProfile(xhSpring, springCtx, () => 0.5);
+  const xhSpringEv = evaluatePlayerTraitForWave({ player: xhSpring, stageGroup: 1, tCtx: springCtx, rng: () => 0.1 });
+  assert.ok(xhSpringEv.laneBonus > 3 && xhSpringEv.triggered?.badge.includes('春之虎帝'), 'Xiaohu in Spring must trigger 春之虎帝');
+
+  const xhSummer = { ign: 'Xiaohu', fullName: 'WBG Xiaohu', role: 'MID', roleCn: '中单', ovr: 86, side: 'BLUE', traitState: {} };
+  xhSummer.traitProfile = resolvePlayerTraitProfile(xhSummer, summerCtx, () => 0.5);
+  const xhSummerEv = evaluatePlayerTraitForWave({ player: xhSummer, stageGroup: 1, tCtx: summerCtx, rng: () => 0.1 });
+  assert.ok(xhSummerEv.laneBonus < 0 && xhSummerEv.triggered?.badge.includes('夏'), 'Xiaohu in Summer must reflect 夏之状态起伏');
+
+  const chovyKo = { ign: 'Chovy', fullName: 'GEN Chovy', role: 'MID', roleCn: '中单', ovr: 95, side: 'BLUE', traitState: {} };
+  chovyKo.traitProfile = resolvePlayerTraitProfile(chovyKo, worldsKoCtx, () => 0.5);
+  const chovyKoEv = evaluatePlayerTraitForWave({ player: chovyKo, stageGroup: 2, tCtx: worldsKoCtx, rng: () => 0.1 });
+  assert.ok(chovyKoEv.csMult > 1.1 && chovyKoEv.fightBonus < -2 && chovyKoEv.triggered?.badge.includes('小心脏'), 'Chovy in Worlds knockout must keep high CS but trigger 小心脏');
+
+  const p369 = { ign: '369', fullName: 'TES 369', role: 'TOP', roleCn: '上单', ovr: 88, side: 'BLUE' };
+  p369.traitProfile = resolvePlayerTraitProfile(p369, springCtx, () => 0.95);
+  p369.traitState = p369.traitProfile.state;
+  assert.equal(p369.traitState.diceFace, 9, '369 high roll must hit 999 dice face');
+  const ev369 = evaluatePlayerTraitForWave({ player: p369, stageGroup: 1, tCtx: springCtx, rng: () => 0.1 });
+  assert.ok(ev369.laneBonus >= 4 && ev369.triggered?.badge.includes('999'));
+
+  // 普通无名 NPC 也能按 trait / 十维自动映射通用特性，且主角建档优势/弱点词条真实生效
+  const genericNpc = { ign: 'UnknownTop', fullName: 'UP UnknownTop', role: 'TOP', roleCn: '上单', ovr: 79, trait: '顶级抗压肉盾', ability: { 进攻: 75, 防守: 86 } };
+  const genProf = resolvePlayerTraitProfile(genericNpc, springCtx, () => 0.5);
+  assert.equal(genProf.source, 'generic');
+  assert.equal(genProf.name, '蓝领抗压');
+
+  const protagWithTraits = {
+    ign: 'Starlight', fullName: 'BLG Starlight', role: 'MID', roleCn: '中单', ovr: 88, side: 'BLUE',
+    isProtagonist: true, advantages: ['补刀稳定性', '大心脏'], weaknesses: ['防Gank差'],
+  };
+  protagWithTraits.traitProfile = resolvePlayerTraitProfile(protagWithTraits, worldsKoCtx, () => 0.5);
+  const ptEv = evaluatePlayerTraitForWave({ player: protagWithTraits, stageGroup: 2, enemyChoiceId: 'JUNGLE_OBJECTIVE', tCtx: worldsKoCtx, rng: () => 0.1 });
+  assert.ok(ptEv.csMult > 1.05 && ptEv.fightBonus > 1.5 && ptEv.laneBonus < 0, 'Protagonist advantages & weaknesses must both take effect in-match');
+
+  // 2. 真实 5v5 木桶短板生态：Ruler(95 OVR) 血 C 搭配四个 79 OVR 队友 vs 89 OVR 五人 BLG → 极难赢下比赛，但高频斩获高分败方 SVP！
+  const mech = resolveSeasonMechanics('S15', '2025-08-15');
+  const mkP = (tag, role, ovr, isProtag = false, ignOverride = null, extra = {}) => ({
+    role, ign: ignOverride || `${tag}_${role}`, fullName: `${tag} ${ignOverride || role}`,
+    ovr, condition: 92, proficiency: 90, isProtagonist: isProtag,
+    ability: { 进攻: ovr, 防守: ovr, 发育: ovr, 团战: ovr, 支援: ovr, 操作: ovr, 反应: ovr, 意识: ovr, 沟通: ovr, 适应: ovr },
+    champId: role === 'TOP' ? 'Aatrox' : role === 'JUG' ? 'Vi' : role === 'MID' ? 'Ahri' : role === 'ADC' ? 'Kaisa' : 'Nautilus',
+    champName: role === 'TOP' ? '亚托克斯' : role === 'JUG' ? '蔚' : role === 'MID' ? '阿狸' : role === 'ADC' ? '卡莎' : '诺提勒斯',
+    champArchetype: 'balanced',
+    ...extra,
+  });
+
+  let rulerTeamWins = 0;
+  let rulerSvpHits = 0;
+  let totalRuns = 20;
+  let lastSim = null;
+  for (let i = 0; i < totalRuns; i++) {
+    const sim = createSimState({
+      matchMeta: { tournament: '2025 S15 全球总决赛', round: '八强赛 第 5 局', bo: 'BO5', blueTag: 'GEN', redTag: 'BLG' },
+      mechanics: mech, userSide: 'BLUE', userRole: 'ADC', realismMode: 'REALISTIC',
+      bluePlayers: ROLES.map((r) => mkP('GEN', r, r === 'ADC' ? 95 : 79, r === 'ADC', r === 'ADC' ? 'Ruler' : null, { birth: r === 'TOP' ? '1997-01-01' : '2003-01-01' })),
+      redPlayers: ROLES.map((r) => mkP('BLG', r, 89, false, r === 'TOP' ? 'Bin' : r === 'MID' ? 'Knight' : null)),
+      seriesContext: { gameNum: 5, bo: 'BO5', prevGameSummary: { mvpIgn: 'Bin', loserTag: 'GEN', goldDiffAbs: 9500 } },
+      seed: 55000 + i * 131,
+    });
+    assert.ok(sim.activeVoiceCall && sim.activeVoiceCall.callerIgn, 'Must generate teammate voice call before decision');
+    assert.ok(sim.seriesEffects.length >= 1, 'BO5 Game 5 carryover & stamina/clutch must populate seriesEffects');
+    while (!sim.finished) {
+      protagonistAutoBuy(sim);
+      const cid = sim.activeVoiceCall ? sim.activeVoiceCall.choiceId : sim.nodes[sim.nodeIndex].choices[0].id;
+      stepSimNode(sim, cid);
+    }
+    if (sim.winner === 'BLUE') rulerTeamWins++;
+    else if (sim.svp && sim.svp.ign === 'Ruler' && sim.svp.rating >= 7.2) rulerSvpHits++;
+    lastSim = sim;
+  }
+  assert.ok(rulerTeamWins <= 3, `Single 95-OVR carry with 4x79 teammates must rarely beat 5x89 BLG in REALISTIC mode, got ${rulerTeamWins}/${totalRuns}`);
+  assert.ok(rulerSvpHits >= 12, `Fed carry on losing team must frequently earn high-rating SVP, got ${rulerSvpHits}/${totalRuns}`);
+
+  // 3. 大心脏抗红温校验 + 模式切换接口 + 战报包含五路对位/特性/跨局状态
+  const fakerPl = { ign: 'Faker', morale: 0, traitProfile: { tiltImmune: true } };
+  updatePlayerMoraleAfterWave({ player: fakerPl, wonFight: false, wonLane: false, killsThisWave: 0, deathsThisWave: 2 });
+  assert.ok(fakerPl.morale >= 0, 'Tilt-immune 大心脏 player must resist tilting into red morale');
+
+  assert.equal(setSimRealismMode(lastSim, 'LEGEND'), 'LEGEND');
+  assert.equal(setSimRealismMode(lastSim, 'REALISTIC'), 'REALISTIC');
+
+  const fullDir = compileMatchDirective({ sim: lastSim, bp: null, championsById });
+  assert.ok(fullDir.includes('五路对位经济与局势'), 'Match directive must include 5-lane matchup summary');
+  assert.ok(fullDir.includes('BO 跨局状态延续'), 'Match directive must include BO series carryover summary');
+  const stageDir = compileStageDirective({ sim: lastSim, fromEventIndex: 0, toEventIndex: 2 });
+  assert.ok(stageDir.includes('当前五路对位'), 'Stage directive must include live 5-lane matchup strip');
 });

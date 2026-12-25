@@ -134,6 +134,13 @@ export function readProtagonistContext() {
       const cond = sd.主角.竞技状态 || {};
       const avgCond = Math.round(((Number(cond.体能) || 90) + (Number(cond.心态) || 90) + (Number(cond.手感) || 85)) / 3);
       const { ownLineup, transfersByTeam } = parseLiveRosterOverrides(sd);
+      const parseTagList = (raw) =>
+        Array.isArray(raw)
+          ? raw.map((x) => String(x || '').trim()).filter((x) => x && x !== '暂无')
+          : String(raw || '')
+              .split(/[、,，/｜|;\n]+/)
+              .map((x) => x.trim())
+              .filter((x) => x && x !== '暂无');
       return {
         fromLiveCard: true,
         seasonId: String(sd.世界.赛季ID || 'S15').toUpperCase(),
@@ -142,6 +149,9 @@ export function readProtagonistContext() {
         nationality: String(sd.主角.国籍 || '中国本土'),
         date: String(sd.世界.日期 || '2025-03-15'),
         ign: String(sd.主角.游戏ID || sd.主角.姓名 || 'NewPlayer'),
+        age: Number(sd.主角.年龄) || 19,
+        advantages: parseTagList(sd.主角.优势能力),
+        weaknesses: parseTagList(sd.主角.弱点风险),
         role,
         teamTag: String(sd.所属战队?.战队名称 || sd.主角.合同?.战队 || 'BLG'),
         ability: sd.选手评估?.赛场能力 || {},
@@ -170,6 +180,9 @@ export function readProtagonistContext() {
     nationality: '中国本土',
     date: '2025-03-15',
     ign: 'Starlight',
+    age: 19,
+    advantages: ['对线换血判断', '走A与拉扯'],
+    weaknesses: [],
     role: 'MID',
     teamTag: 'BLG',
     ability: {

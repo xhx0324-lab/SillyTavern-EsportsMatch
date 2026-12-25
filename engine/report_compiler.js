@@ -103,9 +103,29 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     team.players
       .map((p) => {
         const itemText = (p.items || []).length ? `｜出装：${p.items.map((it) => it.name).join('+')}` : '';
-        return `- ${p.roleCn} **${p.fullName}**${p.isProtagonist ? '★' : ''}｜${p.champName}｜KDA ${p.k}/${p.d}/${p.a}｜参团 ${p.kp ?? 0}%｜伤害 ${p.damage}(${p.dmgShare ?? 0}%)｜视野 ${p.vision ?? 0}｜补刀 ${p.cs}｜经济 ${(p.gold / 1000).toFixed(1)}k｜官方分 ${p.lolRating ?? p.rating ?? '-'} / 社区基准 ${p.rating ?? '-'}${itemText}`;
+        const traitTag = p.traitShortTag ? `｜特性:${p.traitShortTag}` : '';
+        const moraleIcon = (p.morale || 0) >= 2 ? '🔥爆棚' : (p.morale || 0) === 1 ? '✨火热' : (p.morale || 0) <= -2 ? '💢红温' : (p.morale || 0) === -1 ? '🧊偏凉' : '';
+        const moraleText = moraleIcon ? `｜状态:${moraleIcon}` : '';
+        return `- ${p.roleCn} **${p.fullName}**${p.isProtagonist ? '★' : ''}｜${p.champName}｜KDA ${p.k}/${p.d}/${p.a}｜参团 ${p.kp ?? 0}%｜伤害 ${p.damage}(${p.dmgShare ?? 0}%)｜视野 ${p.vision ?? 0}｜补刀 ${p.cs}｜经济 ${(p.gold / 1000).toFixed(1)}k｜官方分 ${p.lolRating ?? p.rating ?? '-'} / 社区基准 ${p.rating ?? '-'}${traitTag}${moraleText}${itemText}`;
       })
       .join('\n');
+
+  const laneSummaryLine = sim.laneStates
+    ? `- **五路对位经济与局势**：${Object.values(sim.laneStates)
+        .map((ls) => {
+          const g = Number(ls.goldGap) || 0;
+          const leadStr = Math.abs(g) < 350 ? '均势' : `${g > 0 ? blue.tag : red.tag} +${(Math.abs(g) / 1000).toFixed(1)}k`;
+          return `${ls.roleCn}(${leadStr})`;
+        })
+        .join(' ｜ ')}`
+    : '';
+  const seriesEffectLine = (sim.seriesEffects || []).length
+    ? `- **BO 跨局状态延续**：${sim.seriesEffects.join('；')}`
+    : '';
+  const voiceFrictionList = (sim.voiceCallHistory || []).filter((v) => v.status === 'OVERRIDDEN').slice(-2);
+  const voiceSummaryLine = voiceFrictionList.length
+    ? `- **关键队内麦克风博弈**：${voiceFrictionList.map((v) => `${v.minute}m ${v.text}`).join('；')}`
+    : '';
 
   const blueCombos = detectTeamCombos(blue.players).map((c) => c.name);
   const redCombos = detectTeamCombos(red.players).map((c) => c.name);
@@ -118,10 +138,21 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     .map((ev, idx) => {
       const extraParts = [];
       if (ev.dualTrack?.text) extraParts.push(`   · 双轨结果：${ev.dualTrack.text}`);
+      if (ev.playerTraits?.length) {
+        extraParts.push(
+          `   · 选手特性触发：${ev.playerTraits.map((pt) => `${pt.fullName}【${pt.badge}】— ${pt.callout}`).join('；')}`
+        );
+      }
       if (ev.championMechanics?.length) {
         extraParts.push(
           `   · 英雄专属高光：${ev.championMechanics.map((cm) => `${cm.playerIgn}(${cm.champName})触发「${cm.title}」`).join('；')}`
         );
+      }
+      if (ev.voiceCallOutcome?.text) {
+        extraParts.push(`   · 队内语音指挥：${ev.voiceCallOutcome.text}`);
+      }
+      if (ev.barrelDragNote) {
+        extraParts.push(`   · 团队局势注记：${ev.barrelDragNote}`);
       }
       if (ev.itemEvents?.length) {
         extraParts.push(`   · 装备/视野事件：${ev.itemEvents.join('；')}`);
@@ -155,6 +186,9 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     `- **版本红线**：${mech.seasonId}（${mech.date}）｜${mech.hasAtakhan ? '有厄塔汗' : '无厄塔汗'}｜${mech.hasGrubs ? '有巢虫' : '无巢虫'}｜${mech.hasDragonSoul ? '有龙魂' : '无龙魂'}`,
     specialEndingLine,
     `- **团队数据**：蓝方 ${blue.tag}（人头 ${blue.kills}｜推塔 ${blue.towers}｜小龙 ${blue.dragons}｜大龙 ${blue.barons}｜经济 ${(blue.gold / 1000).toFixed(1)}k） vs 红方 ${red.tag}（人头 ${red.kills}｜推塔 ${red.towers}｜小龙 ${red.dragons}｜大龙 ${red.barons}｜经济 ${(red.gold / 1000).toFixed(1)}k）`,
+    laneSummaryLine,
+    seriesEffectLine,
+    voiceSummaryLine,
     comboLine,
     sim.mvp
       ? `- **本局 MVP**：**${sim.mvp.fullName}**（${sim.mvp.roleCn} · ${sim.mvp.champName}）｜KDA ${sim.mvp.kda}｜参团 ${sim.mvp.kp}%｜伤占 ${sim.mvp.dmgShare ?? 0}%｜视野 ${sim.mvp.vision ?? 0}｜官方评分 ${sim.mvp.rating}`
@@ -255,6 +289,11 @@ export function compileStageDirective({
         `${i + 1}. **${ev.minute} 分钟 · ${ev.title}**`,
         `   · 双方决策对拼：我方「${ev.userChoice}」 vs 敌方「${ev.enemyChoice}」${ev.tacticDuel?.summary ? ` → ${ev.tacticDuel.summary}` : ''}`,
         ev.dualTrack?.text ? `   · 双轨结果：${ev.dualTrack.text}` : '',
+        ev.playerTraits?.length
+          ? `   · 选手特性触发：${ev.playerTraits.map((pt) => `${pt.fullName}【${pt.badge}】— ${pt.callout}`).join('；')}`
+          : '',
+        ev.voiceCallOutcome?.text ? `   · 队内语音指挥：${ev.voiceCallOutcome.text}` : '',
+        ev.barrelDragNote ? `   · 团队局势注记：${ev.barrelDragNote}` : '',
         `   · 战况摘要：${ev.summary}`,
         ev.kills?.length ? `   · 关键击杀：${ev.kills.join('；')}` : '',
         ev.championMechanics?.length
@@ -278,6 +317,15 @@ export function compileStageDirective({
     ``,
     `### 二、当前实时比分与主角状态（截至 ${lastEv.minute} 分钟）`,
     `- **实时比分与资源**：${blue.tag} ${blue.kills}:${red.kills} ${red.tag}｜推塔 ${blue.towers}:${red.towers}｜小龙 ${blue.dragons}:${red.dragons}｜大龙 ${blue.barons}:${red.barons}｜当前经济差 ${lastEv.goldDiff >= 0 ? blue.tag : red.tag} 领先 ${(Math.abs(lastEv.goldDiff) / 1000).toFixed(1)}k`,
+    sim.laneStates
+      ? `- **当前五路对位**：${Object.values(sim.laneStates)
+          .map((ls) => {
+            const g = Number(ls.goldGap) || 0;
+            const leadStr = Math.abs(g) < 350 ? '均势' : `${g > 0 ? blue.tag : red.tag} +${(Math.abs(g) / 1000).toFixed(1)}k`;
+            return `${ls.roleCn}(${leadStr})`;
+          })
+          .join(' ｜ ')}`
+      : '',
     protag ? `- **主角当前状态**：${protag.fullName}（${protag.champName}）｜KDA ${protag.k}/${protag.d}/${protag.a}｜补刀 ${protag.cs}｜当前装备：${protagItemsText}` : '',
     ``,
     `### 三、正文描写与【强制阶段停笔门禁】`,

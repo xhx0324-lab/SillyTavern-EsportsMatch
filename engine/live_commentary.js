@@ -146,6 +146,21 @@ export function reactToSimEvent({ event, sim, casters }) {
     ];
   }
 
+  // 选手专属特性高光实时融入解说台词与直播间弹幕（如 369 摇骰子、春之虎帝、超威小心脏、Ruler 血C）
+  const traits = Array.isArray(event.playerTraits) ? event.playerTraits : [];
+  if (traits.length) {
+    const topTr = traits[0];
+    if (topTr.callout) {
+      comments.unshift({ speaker: c2, text: `${topTr.icon || '✨'} ${topTr.callout}` });
+    }
+    for (const tr of traits) {
+      if (tr.danmaku) danmakuPool.unshift(tr.danmaku);
+    }
+  }
+  if (event.barrelDragNote) {
+    danmakuPool.push(`这队友怎么带啊？一条路血C救不了三路崩！`);
+  }
+
   if (sim.finished) {
     const winTag = sim.teams[sim.winner].tag;
     comments.push({

@@ -23,6 +23,7 @@ import {
   createSimState,
   stepSimNode,
   resolveSpecialChoice,
+  setSimRealismMode,
   protagonistBuyItem,
   protagonistSellItem,
   protagonistAutoBuy,
@@ -30,6 +31,7 @@ import {
   formatPlayerFullName,
   RIFT_TOWERS,
 } from '../engine/sim_engine.js';
+import { getMoraleMeta } from '../engine/player_traits.js';
 import {
   SHOP_CATEGORIES,
   SHOP_STAT_FILTERS,
@@ -127,6 +129,7 @@ export class EsportsMatchApp {
     this.activeClashPopup = null;
     this.pendingStageSendModal = null;
     this.reportSendMode = 'STAGE'; // 'STAGE' 分段实时发AI | 'FULL' 整场统一发AI
+    this.realismMode = 'REALISTIC'; // 'REALISTIC' 真实5v5电竞（默认） | 'LEGEND' 传奇主角爽文模式
     this.bpCoaches = { BLUE: null, RED: null };
     this.danmakuEnabled = true;
     this.roleFilter = 'ALL';
@@ -150,6 +153,7 @@ export class EsportsMatchApp {
       scoreBlue: 0,
       scoreRed: 0,
       fearlessUsedIds: [],
+      prevGameSummary: null,
     };
     this.spellsByChampId = {};
     this.skirmishTimers = [];
@@ -584,6 +588,8 @@ export class EsportsMatchApp {
       let ovr;
       let signatures = [];
       let dbBacked = false;
+      let trait = '';
+      let birth = '';
       if (isProtag && Object.keys(this.ctx.ability || {}).length) {
         ability = this.ctx.ability;
         ovr = calcOvr(ability, role);
@@ -602,6 +608,8 @@ export class EsportsMatchApp {
         ovr = prof.ovr;
         signatures = prof.signatures || [];
         dbBacked = prof.foundInDb;
+        trait = prof.trait || '';
+        birth = prof.birth || '';
       }
       return {
         role,
@@ -610,6 +618,11 @@ export class EsportsMatchApp {
         source,
         dbBacked,
         signatures,
+        trait,
+        birth,
+        age: isProtag ? (Number(this.ctx.age) || 19) : null,
+        advantages: isProtag ? (this.ctx.advantages || []) : [],
+        weaknesses: isProtag ? (this.ctx.weaknesses || []) : [],
         fullName: formatPlayerFullName(tag, ign),
         isProtagonist: isProtag,
         ability,
@@ -809,6 +822,12 @@ export class EsportsMatchApp {
       opChampIds: this.seasonMeta[this.config.seasonId] || [],
       loadouts: this.loadouts,
       coaches: this.bpCoaches,
+      realismMode: this.realismMode,
+      seriesContext: {
+        gameNum: this.series.gameNum,
+        bo: this.config.bo,
+        prevGameSummary: this.series.prevGameSummary || null,
+      },
     });
     this.showShopModal = false;
     this.shopCategory = 'RECOMMENDED';
@@ -844,6 +863,14 @@ export class EsportsMatchApp {
       }
     }
     const loserSide = this.sim.winner === 'BLUE' ? 'RED' : 'BLUE';
+    this.series.prevGameSummary = {
+      gameNum: this.series.gameNum,
+      winnerTag: this.sim.teams[this.sim.winner]?.tag || '',
+      loserTag: this.sim.teams[loserSide]?.tag || '',
+      mvpIgn: this.sim.mvp?.ign || '',
+      specialEnding: this.sim.specialEnding || null,
+      goldDiffAbs: Math.abs((this.sim.teams.BLUE?.gold || 0) - (this.sim.teams.RED?.gold || 0)),
+    };
     const topLoser = [...(this.sim.teams[loserSide]?.players || [])].sort((a, b) => (b.ovr || 0) - (a.ovr || 0))[0];
     this.defeatGbConfig = {
       simSeed: this.sim.seed,
@@ -1789,10 +1816,12 @@ export class EsportsMatchApp {
             }
           </div>
           ${
-            (sk.dualTrack?.text || (sk.championMechanics && sk.championMechanics.length))
+            (sk.dualTrack?.text || (sk.championMechanics && sk.championMechanics.length) || (sk.playerTraits && sk.playerTraits.length) || sk.barrelDragNote)
               ? `<div style="position:absolute;left:12px;right:12px;bottom:56px;z-index:12;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none;">
                    ${!isMacro && sk.dualTrack?.text ? `<span style="padding:3px 9px;border-radius:4px;background:rgba(5,12,24,0.92);border:1px solid #0ac8f9;color:#bfefff;font-size:11px;font-weight:800;">${esc(sk.dualTrack.text)}</span>` : ''}
+                   ${(sk.playerTraits || []).map((pt) => `<span style="padding:3px 9px;border-radius:4px;background:${pt.isNegative ? 'rgba(69,10,10,0.92)' : 'rgba(28,16,52,0.92)'};border:1px solid ${pt.isNegative ? '#f87171' : '#c084fc'};color:${pt.isNegative ? '#fecaca' : '#f3e8ff'};font-size:11px;font-weight:800;">${esc(pt.icon || '✨')} ${esc(pt.fullName)} · ${esc(pt.badge)}</span>`).join('')}
                    ${(sk.championMechanics || []).map((cm) => `<span style="padding:3px 9px;border-radius:4px;background:rgba(38,24,4,0.92);border:1px solid #ffd875;color:#ffd875;font-size:11px;font-weight:800;">✨ ${esc(cm.playerIgn)}(${esc(cm.champName)}) · ${esc(cm.title)}</span>`).join('')}
+                   ${sk.barrelDragNote ? `<span style="padding:3px 9px;border-radius:4px;background:rgba(55,15,15,0.92);border:1px solid #fb923c;color:#fed7aa;font-size:11px;font-weight:800;">${esc(sk.barrelDragNote)}</span>` : ''}
                  </div>`
               : ''
           }
@@ -1856,17 +1885,22 @@ export class EsportsMatchApp {
              <button class="em-btn" style="padding:2px 8px;" data-act="toggle-stats">✕ 关闭</button>
            </div>
            <table class="em-stats-table">
-             <thead><tr><th>选手</th><th>KDA</th><th>装备</th><th>经济</th></tr></thead>
+             <thead><tr><th>选手</th><th>特性/状态</th><th>KDA</th><th>装备</th><th>经济</th></tr></thead>
              <tbody>
                ${[...b.players, ...r.players]
-                 .map(
-                   (p) => `<tr style="background:${p.isProtagonist ? 'rgba(200,170,110,0.18)' : 'transparent'};">
+                 .map((p) => {
+                   const mMeta = getMoraleMeta(p.morale);
+                   return `<tr style="background:${p.isProtagonist ? 'rgba(200,170,110,0.18)' : 'transparent'};">
                      <td style="color:${p.side === 'BLUE' ? '#7ce6ff' : '#ff8c9b'};font-weight:700;white-space:nowrap;">${esc(p.fullName)}${p.isProtagonist ? '★' : ''}</td>
+                     <td style="white-space:nowrap;font-size:10.5px;">
+                       <span class="em-trait-pill" title="${esc(p.traitProfile?.name || '')}">${esc(p.traitShortTag || '平稳')}</span>
+                       ${mMeta.icon ? `<span style="color:${mMeta.color};margin-left:3px;" title="${esc(mMeta.label)}">${mMeta.icon}</span>` : ''}
+                     </td>
                      <td><strong>${p.k}/${p.d}/${p.a}</strong></td>
                      <td><div style="display:flex;gap:3px;flex-wrap:wrap;align-items:center;">${(p.items || []).map((it) => `<img src="${esc(it.icon)}" title="${esc(it.name)}${it.kind === 'completed' ? '（成装）' : it.kind === 'starter' ? '（出门装）' : it.kind === 'consumable' ? '（消耗品/真眼）' : '（散件）'}" style="width:19px;height:19px;border-radius:2px;border:1px solid ${it.isCompleted ? '#dfc184' : 'rgba(130,150,175,0.45)'};opacity:${it.isCompleted ? '1' : '0.88'};" />`).join('') || '<span style="color:#5b6778;">散件</span>'}</div></td>
                      <td>${(p.gold / 1000).toFixed(1)}k</td>
-                   </tr>`
-                 )
+                   </tr>`;
+                 })
                  .join('')}
              </tbody>
            </table>
@@ -1915,11 +1949,28 @@ export class EsportsMatchApp {
             })()}
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button class="em-btn ${sim.realismMode === 'LEGEND' ? 'em-btn-gold' : ''}" style="padding:3px 9px;font-size:11px;border-color:${sim.realismMode === 'LEGEND' ? '#ffd875' : '#38bdf8'};color:${sim.realismMode === 'LEGEND' ? '#10141c' : '#7dd3fc'};" data-act="toggle-realism-mode" title="真实5v5：玩家与NPC平等，单点血C难救三路崩；传奇主角：保留爽文主角光环与无敌流统治力">
+              ${sim.realismMode === 'LEGEND' ? '⚡ 传奇主角模式' : '🏆 真实5v5电竞'}
+            </button>
             <span style="font-size:11px;color:#93c5fd;">未发波次：${Math.max(0, sim.events.length - (sim.sentEventUpTo || 0))} 波</span>
             <button class="em-btn ${this.reportSendMode === 'STAGE' ? 'em-btn-gold' : ''}" style="padding:3px 9px;font-size:11px;" data-act="toggle-report-mode">
               ${this.reportSendMode === 'STAGE' ? '📤 阶段结束弹窗提醒发AI' : '📦 静默攒到终局一起发'}
             </button>
           </div>
+        </div>
+
+        <div class="em-lane-strip">
+          <span style="font-size:10.5px;color:#c8aa6e;font-weight:800;flex-shrink:0;">📊 五路态势：</span>
+          ${ROLES.map((r) => {
+            const ls = sim.laneStates?.[r] || { roleCn: ROLE_CN[r], goldGap: 0, blueLead: 0 };
+            const myGap = sim.userSide === 'BLUE' ? (ls.goldGap || 0) : -(ls.goldGap || 0);
+            const myLead = sim.userSide === 'BLUE' ? (ls.blueLead || 0) : -(ls.blueLead || 0);
+            const cls = myGap >= 900 || myLead >= 1.8 ? 'carry' : myGap >= 350 || myLead >= 0.8 ? 'lead' : myGap <= -900 || myLead <= -1.8 ? 'danger' : myGap <= -350 || myLead <= -0.8 ? 'behind' : 'even';
+            const tag = cls === 'carry' ? '🔥血C' : cls === 'danger' ? '⚠️突破口' : '';
+            const gText = Math.abs(myGap) < 150 ? '均势' : `${myGap > 0 ? '+' : '-'}${(Math.abs(myGap) / 1000).toFixed(1)}k`;
+            return `<span class="em-lane-chip ${cls}" title="我方${ls.roleCn}对位经济差 ${gText}">${esc(ls.roleCn)} <strong>${gText}</strong>${tag ? ` ${tag}` : ''}</span>`;
+          }).join('')}
+          ${(sim.seriesEffects || []).length ? `<span class="em-series-pill" title="${esc(sim.seriesEffects.join('；'))}">🔥 ${esc(sim.seriesEffects[0])}</span>` : ''}
         </div>
 
         ${
@@ -1956,16 +2007,36 @@ export class EsportsMatchApp {
             : ''
         }
 
+        ${
+          curNode && sim.activeVoiceCall
+            ? `<div class="em-voice-call-bar">
+                 <img class="em-voice-avatar" src="${esc(sim.activeVoiceCall.callerChampIcon || '')}" alt="${esc(sim.activeVoiceCall.callerIgn)}" />
+                 <div style="min-width:0;flex:1;">
+                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                     <span style="font-size:11px;font-weight:900;color:#7ce6ff;">🎙️ 队内语音 · ${esc(sim.activeVoiceCall.callerRoleCn)} ${esc(sim.activeVoiceCall.callerIgn)}</span>
+                     ${sim.activeVoiceCall.callerTraitTag ? `<span class="em-trait-pill">${esc(sim.activeVoiceCall.callerTraitTag)}</span>` : ''}
+                     <span style="font-size:10.5px;color:#6ee7b7;">建议【${esc(sim.activeVoiceCall.choiceLabel)}】（响应 +1.1 协同）</span>
+                   </div>
+                   <div style="font-size:11.5px;color:#f1f5f9;margin-top:2px;">“${esc(sim.activeVoiceCall.line)}”</div>
+                 </div>
+               </div>`
+            : ''
+        }
+
         <div class="em-battle-deck">
           <div class="em-my5-strip">
             ${myTeam.players
-              .map(
-                (p) => `<div class="em-my5-cell ${p.isProtagonist ? 'protag' : ''}" title="${esc(p.fullName)} · ${esc(p.champName)} · ${(p.items || []).map((x) => x.name).join('+') || '散件'}">
-                  <img src="${esc(p.champIcon)}" />
+              .map((p) => {
+                const mMeta = getMoraleMeta(p.morale);
+                return `<div class="em-my5-cell ${p.isProtagonist ? 'protag' : ''}" title="${esc(p.fullName)} · ${esc(p.champName)} · 特性:${esc(p.traitProfile?.name || '均衡')} · 心态:${esc(mMeta.label)} · ${(p.items || []).map((x) => x.name).join('+') || '散件'}">
+                  <div style="position:relative;display:inline-block;">
+                    <img src="${esc(p.champIcon)}" />
+                    ${mMeta.icon ? `<span class="em-morale-dot" title="${esc(mMeta.label)}">${mMeta.icon}</span>` : ''}
+                  </div>
                   <div style="color:${p.isProtagonist ? '#ffd875' : '#e6d5b2'};font-weight:700;">${p.k}/${p.d}/${p.a}</div>
-                  <div style="color:#8d9aab;font-size:9.5px;">${(p.items || []).filter((x) => x.isCompleted).length}成装/${(p.items || []).length}格</div>
-                </div>`
-              )
+                  <div style="color:#c4b5fd;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58px;">${esc(p.traitShortTag || `${(p.items || []).filter((x) => x.isCompleted).length}成装`)}</div>
+                </div>`;
+              })
               .join('')}
           </div>
 
@@ -1982,12 +2053,16 @@ export class EsportsMatchApp {
                          loadouts: sim.loadouts?.[sim.userSide] || {},
                          seasonNum: sim.mechanics?.seasonNum,
                        });
+                       const isVoiceRec = sim.activeVoiceCall?.choiceId === ch.id;
                        const hintHtml = prev.tags.length
                          ? `<div style="font-size:10.5px;color:${prev.bonus >= 0 ? '#ffd875' : '#ff8c9b'};margin-top:4px;">⚡ ${esc(prev.tags.slice(0, 2).join(' · '))}</div>`
                          : '';
-                       return `<button class="em-tactic-card" data-act="sim-choice" data-choice="${esc(ch.id)}" ${this.pendingStageAfterSkirmish ? 'disabled style="opacity:0.45;cursor:not-allowed;" title="本阶段 3 波已打完，请先完成阶段结算弹窗"' : ''}>
+                       return `<button class="em-tactic-card ${isVoiceRec ? 'voice-rec' : ''}" data-act="sim-choice" data-choice="${esc(ch.id)}" ${this.pendingStageAfterSkirmish ? 'disabled style="opacity:0.45;cursor:not-allowed;" title="本阶段 3 波已打完，请先完成阶段结算弹窗"' : ''}>
                          <div>
-                           <div style="font-size:13px;font-weight:900;color:#fff5dc;">${esc(ch.label)}</div>
+                           <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+                             <span style="font-size:13px;font-weight:900;color:#fff5dc;">${esc(ch.label)}</span>
+                             ${isVoiceRec ? `<span style="font-size:9.5px;padding:1px 5px;border-radius:999px;background:rgba(16,185,129,0.22);border:1px solid #34d399;color:#6ee7b7;white-space:nowrap;">🎙️队友Call</span>` : ''}
+                           </div>
                            <div style="font-size:11px;color:#9ba7b8;margin-top:2px;line-height:1.35;">${esc(ch.desc)}</div>
                          </div>
                          ${hintHtml}
@@ -2245,6 +2320,14 @@ export class EsportsMatchApp {
             ${esc(duel.summary || '')}
             ${cp.areaLabel ? `<div style="font-size:12.5px;color:#fff5dc;margin-top:4px;">🎬 即将切入实战特写：【${esc(cp.areaLabel)}】</div>` : ''}
           </div>
+          ${
+            (cp.playerTraits?.length || cp.voiceCallOutcome?.text)
+              ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;font-size:11.5px;">
+                   ${cp.voiceCallOutcome?.text ? `<div style="padding:5px 9px;border-radius:5px;background:rgba(14,165,233,0.12);border:1px solid rgba(56,189,248,0.45);color:#bae6fd;">${esc(cp.voiceCallOutcome.text)}</div>` : ''}
+                   ${(cp.playerTraits || []).map((pt) => `<div style="padding:5px 9px;border-radius:5px;background:${pt.isNegative ? 'rgba(127,29,29,0.25)' : 'rgba(88,28,135,0.25)'};border:1px solid ${pt.isNegative ? 'rgba(248,113,113,0.5)' : 'rgba(192,132,252,0.5)'};color:${pt.isNegative ? '#fecaca' : '#f3e8ff'};"><strong>${esc(pt.icon || '✨')} ${esc(pt.fullName)} · ${esc(pt.badge)}</strong> — ${esc(pt.callout)}</div>`).join('')}
+                 </div>`
+              : ''
+          }
           <div style="text-align:center;margin-top:12px;">
             <button class="em-btn em-btn-gold" style="padding:8px 24px;font-size:13.5px;font-weight:900;" data-act="dismiss-clash-popup">⚔️ 确认结果 · 进入实战画面 →</button>
           </div>
@@ -2771,6 +2854,8 @@ export class EsportsMatchApp {
             this.activeClashPopup = {
               tacticDuel: res.event.tacticDuel,
               areaLabel: res.skirmish?.areaLabel || '',
+              playerTraits: res.event.playerTraits || [],
+              voiceCallOutcome: res.event.voiceCallOutcome || null,
               stageCompleted: res.stageCompleted,
               completedStageName: res.completedStageName,
             };
@@ -2800,6 +2885,17 @@ export class EsportsMatchApp {
           this.simViewMode = 'SKIRMISH';
           this.playSkirmishTimeline();
           return;
+        }
+        if (act === 'toggle-realism-mode') {
+          this.realismMode = this.realismMode === 'LEGEND' ? 'REALISTIC' : 'LEGEND';
+          if (this.sim) setSimRealismMode(this.sim, this.realismMode);
+          soundEngine.playClick();
+          this.toast(
+            this.realismMode === 'LEGEND'
+              ? '⚡ 已切换为「传奇主角模式」：保留爽文主角光环与高分单核统治力'
+              : '🏆 已切换为「真实5v5电竞」：玩家与NPC平等博弈，团队短板真实拖累、单点血C可能遗憾拿SVP'
+          );
+          return this.render();
         }
         if (act === 'toggle-report-mode') {
           this.reportSendMode = this.reportSendMode === 'STAGE' ? 'FULL' : 'STAGE';
@@ -2950,7 +3046,7 @@ export class EsportsMatchApp {
           this.toast(`🔄 ${this.sideSelectionNote}`);
           return this.startBpStage();
         }
-        if (act === 'new-series') { this.series = { bo: this.config.bo, gameNum: 1, scoreBlue: 0, scoreRed: 0, fearlessUsedIds: [] }; this.stage = 'SETUP'; return this.render(); }
+        if (act === 'new-series') { this.series = { bo: this.config.bo, gameNum: 1, scoreBlue: 0, scoreRed: 0, fearlessUsedIds: [], prevGameSummary: null }; this.stage = 'SETUP'; return this.render(); }
       });
     });
   }

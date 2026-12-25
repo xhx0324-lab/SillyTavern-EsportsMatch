@@ -316,6 +316,7 @@ export function resolvePlayerSeasonProfile({
       ovr: calcOvr(ability, role),
       signatures: [],
       trait: hit.person.trait || '',
+      birth: hit.person.birth || '',
       majorEvents: change?.majorEvents || [],
     };
   }
@@ -350,6 +351,7 @@ export function resolvePlayerSeasonProfile({
         ovr: calcOvr(ability, role),
         signatures: sigs,
         trait: hit.person.trait || '',
+        birth: hit.person.birth || '',
         majorEvents: change?.majorEvents || [],
       };
     }
@@ -371,6 +373,7 @@ export function resolvePlayerSeasonProfile({
       ovr: calcOvr(adjusted, role),
       signatures: sigs,
       trait: hit.person.trait || '',
+      birth: hit.person.birth || '',
       majorEvents: change?.majorEvents || [],
     };
   }
@@ -387,6 +390,7 @@ export function resolvePlayerSeasonProfile({
     ovr: calcOvr(adjusted, role),
     signatures: [],
     trait: '',
+    birth: '',
     majorEvents: change?.majorEvents || [],
   };
 }
