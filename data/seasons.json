@@ -76,21 +76,14 @@
       {
         "tag": "Tyloo",
         "tier": "早期俱乐部",
-        "style": "上中野",
+        "style": "早期开荒/团战",
         "result": "",
-        "roster": null
-      },
-      {
-        "tag": "CCM",
-        "tier": "中游",
-        "style": "均衡运营",
-        "result": "LPL 战队",
         "roster": {
-          "TOP": "未登记",
-          "JUG": "Luffy",
-          "MID": "Wh1t3zZ",
-          "ADC": "knob",
-          "SUP": "XiaoXiao"
+          "TOP": "Nuo",
+          "JUG": "Dream",
+          "MID": "Luffy",
+          "ADC": "X",
+          "SUP": "K"
         }
       },
       {
@@ -210,6 +203,13 @@
           "MID": "Misaya",
           "ADC": "Weixiao",
           "SUP": "if"
+        },
+        "summerRoster": {
+          "TOP": "Caomei",
+          "JUG": "Clearlove",
+          "MID": "Misaya",
+          "ADC": "Weixiao",
+          "SUP": "Fzzf"
         }
       },
       {
@@ -267,9 +267,15 @@
       {
         "tag": "Tyloo",
         "tier": "早期俱乐部",
-        "style": "上中野",
+        "style": "早期开荒/团战",
         "result": "",
-        "roster": null
+        "roster": {
+          "TOP": "Nuo",
+          "JUG": "Dream",
+          "MID": "Luffy",
+          "ADC": "X",
+          "SUP": "K"
+        }
       },
       {
         "tag": "TPA",
@@ -321,6 +327,45 @@
           "MID": "Reginald",
           "ADC": "Chaox",
           "SUP": "Xpecial"
+        }
+      },
+      {
+        "tag": "Azubu Frost",
+        "tier": "OGN 豪门",
+        "style": "视野控图/团战",
+        "result": "S2 全球总决赛亚军 / OGN 夏季赛冠军",
+        "roster": {
+          "TOP": "Shy",
+          "JUG": "CloudTemplar",
+          "MID": "RapidStar",
+          "ADC": "Woong",
+          "SUP": "MadLife"
+        }
+      },
+      {
+        "tag": "Azubu Blaze",
+        "tier": "OGN 豪门",
+        "style": "快节奏推塔/运营",
+        "result": "OGN 春季赛冠军",
+        "roster": {
+          "TOP": "Reapered",
+          "JUG": "Helios",
+          "MID": "Ambition",
+          "ADC": "Cpt Jack",
+          "SUP": "Lustboy"
+        }
+      },
+      {
+        "tag": "NaJin Sword",
+        "tier": "OGN 劲旅",
+        "style": "上单核心/进攻",
+        "result": "S2 全球总决赛八强",
+        "roster": {
+          "TOP": "MakNooN",
+          "JUG": "Watch",
+          "MID": "SSONG",
+          "ADC": "PraY",
+          "SUP": "Cain"
         }
       }
     ],
@@ -401,7 +446,7 @@
         "result": "LPL 前列",
         "roster": {
           "TOP": "Caomei",
-          "JUG": "诺言",
+          "JUG": "Clearlove",
           "MID": "Misaya",
           "ADC": "Weixiao",
           "SUP": "Fzzf"
@@ -431,6 +476,13 @@
           "MID": "Mortred",
           "ADC": "youmeng",
           "SUP": "HaoKai"
+        },
+        "summerRoster": {
+          "TOP": "Aluka",
+          "JUG": "Jing",
+          "MID": "JoJo",
+          "ADC": "NaMei",
+          "SUP": "Sicca"
         }
       },
       {
@@ -438,21 +490,26 @@
         "tier": "台湾资本",
         "style": "运营/稳健",
         "result": "",
-        "roster": null
+        "roster": {
+          "TOP": "Sky",
+          "JUG": "BSYY",
+          "MID": "Star",
+          "ADC": "17",
+          "SUP": "Ycc"
+        }
       },
       {
         "tag": "WOA黎明之翼",
         "tier": "早期俱乐部",
         "style": "团战/敢打",
         "result": "",
-        "roster": null
-      },
-      {
-        "tag": "LM",
-        "tier": "早期俱乐部",
-        "style": "上中野",
-        "result": "",
-        "roster": null
+        "roster": {
+          "TOP": "P1",
+          "JUG": "Jing",
+          "MID": "Cool",
+          "ADC": "San",
+          "SUP": "Cloud"
+        }
       },
       {
         "tag": "Livemore",
@@ -503,7 +560,7 @@
           "JUG": "Bengi",
           "MID": "Faker",
           "ADC": "Piglet",
-          "SUP": "PoohManDu；教练"
+          "SUP": "PoohManDu"
         }
       },
       {
@@ -577,11 +634,50 @@
         "style": "海外赛区劲旅",
         "result": "国际赛强队",
         "roster": {
-          "TOP": "Sycho",
+          "TOP": "Sycho Sid",
           "JUG": "Xmithie",
           "MID": "mancloud",
           "ADC": "Zuna",
           "SUP": "BloodWater"
+        }
+      },
+      {
+        "tag": "NaJin Black Sword",
+        "tier": "OGN 豪门",
+        "style": "中下核心/团战",
+        "result": "S3 全球总决赛四强",
+        "roster": {
+          "TOP": "Expession",
+          "JUG": "Watch",
+          "MID": "Nagne",
+          "ADC": "PraY",
+          "SUP": "Cain"
+        }
+      },
+      {
+        "tag": "Samsung Ozone",
+        "tier": "OGN 豪门",
+        "style": "野辅联动/运营",
+        "result": "OGN 春季赛冠军 / S3 小组赛",
+        "roster": {
+          "TOP": "Homme",
+          "JUG": "DanDy",
+          "MID": "dade",
+          "ADC": "imp",
+          "SUP": "Mata"
+        }
+      },
+      {
+        "tag": "KT Bullets",
+        "tier": "OGN 劲旅",
+        "style": "野区入侵/快节奏",
+        "result": "OGN 夏季赛亚军",
+        "roster": {
+          "TOP": "inSec",
+          "JUG": "KaKAO",
+          "MID": "Ryu",
+          "ADC": "Score",
+          "SUP": "Mafa"
         }
       }
     ],
@@ -655,13 +751,20 @@
         "tag": "OMG",
         "tier": "顶级豪门",
         "style": "上中野/团战",
-        "result": "LPL 前列",
+        "result": "S4 全球总决赛四强（50血翻盘 FNC / 3:0 横扫 NJWS）",
         "roster": {
-          "TOP": "Cola",
-          "JUG": "inSec",
-          "MID": "corn",
-          "ADC": "Uzi",
-          "SUP": "Zero"
+          "TOP": "Gogoing",
+          "JUG": "Pomelo",
+          "MID": "Xiyang",
+          "ADC": "San",
+          "SUP": "Allen"
+        },
+        "summerRoster": {
+          "TOP": "Gogoing",
+          "JUG": "Loveling",
+          "MID": "Cool",
+          "ADC": "San",
+          "SUP": "Cloud"
         }
       },
       {
@@ -686,7 +789,7 @@
           "TOP": "CaoMei",
           "JUG": "Ruo",
           "MID": "suk1M",
-          "ADC": "Wx",
+          "ADC": "Weixiao",
           "SUP": "Conan"
         }
       },
@@ -697,6 +800,13 @@
         "result": "LPL 队伍",
         "roster": {
           "TOP": "PDD",
+          "JUG": "illuSioN",
+          "MID": "Zz1tai",
+          "ADC": "Kid",
+          "SUP": "Kitties"
+        },
+        "summerRoster": {
+          "TOP": "YongSoo",
           "JUG": "illuSioN",
           "MID": "Zz1tai",
           "ADC": "Kid",
@@ -714,6 +824,13 @@
           "MID": "Rena",
           "ADC": "Styz",
           "SUP": "Pyl"
+        },
+        "summerRoster": {
+          "TOP": "Star",
+          "JUG": "Quan",
+          "MID": "We1less",
+          "ADC": "XQ",
+          "SUP": "Pyl"
         }
       },
       {
@@ -728,13 +845,6 @@
           "ADC": "lovC",
           "SUP": "DaDa7"
         }
-      },
-      {
-        "tag": "EP",
-        "tier": "早期俱乐部",
-        "style": "稳健",
-        "result": "",
-        "roster": null
       },
       {
         "tag": "EP.HK",
@@ -785,7 +895,7 @@
           "JUG": "Dandy",
           "MID": "PawN",
           "ADC": "imp",
-          "SUP": "Mata；教练"
+          "SUP": "Mata"
         }
       },
       {
@@ -891,6 +1001,32 @@
           "ADC": "GarnetDevil",
           "SUP": "GreenTea"
         }
+      },
+      {
+        "tag": "NaJin White Shield",
+        "tier": "OGN 劲旅",
+        "style": "运营防守/反打",
+        "result": "S4 全球总决赛八强",
+        "roster": {
+          "TOP": "Save",
+          "JUG": "Watch",
+          "MID": "Ggoong",
+          "ADC": "Zefa",
+          "SUP": "GorillA"
+        }
+      },
+      {
+        "tag": "KT Arrows",
+        "tier": "OGN 冠军",
+        "style": "极致打架/野核",
+        "result": "2014 OGN 夏季赛冠军",
+        "roster": {
+          "TOP": "Ssumday",
+          "JUG": "KaKAO",
+          "MID": "Rookie",
+          "ADC": "Arrow",
+          "SUP": "Hachani"
+        }
       }
     ],
     "cast": [
@@ -973,6 +1109,13 @@
           "MID": "GodV",
           "ADC": "imp",
           "SUP": "Pyl"
+        },
+        "summerRoster": {
+          "TOP": "Flame",
+          "JUG": "TBQ",
+          "MID": "GodV",
+          "ADC": "imp",
+          "SUP": "Pyl"
         }
       },
       {
@@ -1038,6 +1181,13 @@
           "MID": "Cool",
           "ADC": "Uzi",
           "SUP": "Cloud"
+        },
+        "summerRoster": {
+          "TOP": "Xiyang",
+          "JUG": "Loveling",
+          "MID": "Cool",
+          "ADC": "Uzi",
+          "SUP": "Amazing"
         }
       },
       {
@@ -1051,6 +1201,13 @@
           "MID": "Ninja",
           "ADC": "Mystic",
           "SUP": "Conan"
+        },
+        "summerRoster": {
+          "TOP": "Aluka",
+          "JUG": "Spirit",
+          "MID": "xiye",
+          "ADC": "Mystic",
+          "SUP": "Zero"
         }
       },
       {
@@ -1148,13 +1305,13 @@
         "tag": "SKT",
         "tier": "顶级豪门",
         "style": "海外赛区劲旅",
-        "result": "国际赛强队",
+        "result": "S5 全球总决赛冠军 / LCK 春夏双冠",
         "roster": {
           "TOP": "Marin",
           "JUG": "Bengi",
           "MID": "Faker",
-          "ADC": "Easyhoon",
-          "SUP": "Bang"
+          "ADC": "Bang",
+          "SUP": "Wolf"
         }
       },
       {
@@ -1247,6 +1404,45 @@
           "ADC": "AN",
           "SUP": "Albis"
         }
+      },
+      {
+        "tag": "KOO",
+        "tier": "LCK 豪门",
+        "style": "团战拉扯/上中联动",
+        "result": "S5 全球总决赛亚军",
+        "roster": {
+          "TOP": "Smeb",
+          "JUG": "Hojin",
+          "MID": "Kuro",
+          "ADC": "PraY",
+          "SUP": "GorillA"
+        }
+      },
+      {
+        "tag": "CJ Entus",
+        "tier": "LCK 劲旅",
+        "style": "后期运营/稳健",
+        "result": "LCK 季后赛四强",
+        "roster": {
+          "TOP": "Shy",
+          "JUG": "Ambition",
+          "MID": "CoCo",
+          "ADC": "Space",
+          "SUP": "MadLife"
+        }
+      },
+      {
+        "tag": "Jin Air",
+        "tier": "LCK 中游",
+        "style": "极致膀胱局/后期运营",
+        "result": "LCK 季后赛",
+        "roster": {
+          "TOP": "TrAce",
+          "JUG": "Chaser",
+          "MID": "GBM",
+          "ADC": "Pilot",
+          "SUP": "Chei"
+        }
       }
     ],
     "cast": [
@@ -1317,19 +1513,33 @@
           "MID": "PawN",
           "ADC": "Deft",
           "SUP": "Meiko"
+        },
+        "summerRoster": {
+          "TOP": "Mouse",
+          "JUG": "Clearlove",
+          "MID": "Scout",
+          "ADC": "Deft",
+          "SUP": "Meiko"
         }
       },
       {
         "tag": "RNG",
         "tier": "顶级豪门",
         "style": "中野辅/四保一",
-        "result": "LPL 冠军",
+        "result": "LPL 春季赛冠军 / 夏季赛亚军 / S6 八强",
         "roster": {
-          "TOP": "V",
-          "JUG": "Swift",
-          "MID": "Doinb",
+          "TOP": "Looper",
+          "JUG": "Mlxg",
+          "MID": "Xiaohu",
+          "ADC": "wuxx",
+          "SUP": "Mata"
+        },
+        "summerRoster": {
+          "TOP": "Looper",
+          "JUG": "Mlxg",
+          "MID": "Xiaohu",
           "ADC": "Uzi",
-          "SUP": "Mor"
+          "SUP": "Mata"
         }
       },
       {
@@ -1366,6 +1576,13 @@
         "roster": {
           "TOP": "Flandre",
           "JUG": "Zzr",
+          "MID": "TANK",
+          "ADC": "kRYST4L",
+          "SUP": "Ella"
+        },
+        "summerRoster": {
+          "TOP": "Flandre",
+          "JUG": "SofM",
           "MID": "TANK",
           "ADC": "kRYST4L",
           "SUP": "Ella"
@@ -1466,13 +1683,13 @@
         "tag": "SKT",
         "tier": "顶级豪门",
         "style": "海外赛区劲旅",
-        "result": "国际赛强队",
+        "result": "S6 全球总决赛冠军 / MSI 冠军",
         "roster": {
           "TOP": "Duke",
           "JUG": "Bengi",
-          "MID": "Blank",
-          "ADC": "Faker",
-          "SUP": "Bang"
+          "MID": "Faker",
+          "ADC": "Bang",
+          "SUP": "Wolf"
         }
       },
       {
@@ -1617,6 +1834,71 @@
           "ADC": "aMiracle",
           "SUP": "Likkrit"
         }
+      },
+      {
+        "tag": "ROX",
+        "tier": "LCK 豪门",
+        "style": "野核进攻/极致团战",
+        "result": "2016 LCK 夏季赛冠军 / S6 四强",
+        "roster": {
+          "TOP": "Smeb",
+          "JUG": "Peanut",
+          "MID": "Kuro",
+          "ADC": "PraY",
+          "SUP": "GorillA"
+        }
+      },
+      {
+        "tag": "KT",
+        "tier": "LCK 劲旅",
+        "style": "野区控图/节奏",
+        "result": "2016 LCK 夏季赛亚军",
+        "roster": {
+          "TOP": "Ssumday",
+          "JUG": "Score",
+          "MID": "Fly",
+          "ADC": "Arrow",
+          "SUP": "Hachani"
+        }
+      },
+      {
+        "tag": "AF",
+        "tier": "LCK 中游",
+        "style": "悍匪打架/爆冷",
+        "result": "LCK 季后赛",
+        "roster": {
+          "TOP": "ikssu",
+          "JUG": "lira",
+          "MID": "Mickey",
+          "ADC": "Sangyoon",
+          "SUP": "SnowFlower"
+        }
+      },
+      {
+        "tag": "LZ",
+        "tier": "LCK 中游",
+        "style": "对线压制",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "Expession",
+          "JUG": "Crash",
+          "MID": "CoCo",
+          "ADC": "Fury",
+          "SUP": "Pure"
+        }
+      },
+      {
+        "tag": "JAG",
+        "tier": "LCK 中游",
+        "style": "稳健运营/后期",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "TrAce",
+          "JUG": "Winged",
+          "MID": "Kuzan",
+          "ADC": "Pilot",
+          "SUP": "Chei"
+        }
       }
     ],
     "cast": [
@@ -1741,6 +2023,13 @@
           "MID": "Scout",
           "ADC": "Zet",
           "SUP": "Meiko"
+        },
+        "summerRoster": {
+          "TOP": "Mouse",
+          "JUG": "Clearlove7",
+          "MID": "Scout",
+          "ADC": "iBoy",
+          "SUP": "Meiko"
         }
       },
       {
@@ -1766,6 +2055,13 @@
           "JUG": "Ning",
           "MID": "Rookie",
           "ADC": "Marge",
+          "SUP": "Megan"
+        },
+        "summerRoster": {
+          "TOP": "TheShy",
+          "JUG": "Ning",
+          "MID": "Rookie",
+          "ADC": "West",
           "SUP": "Megan"
         }
       },
@@ -1801,11 +2097,11 @@
         "style": "上中野",
         "result": "",
         "roster": {
-          "TOP": "V",
-          "JUG": "Swift",
-          "MID": "Coco",
-          "ADC": "Lwx",
-          "SUP": "Mor"
+          "TOP": "Flandre",
+          "JUG": "SofM",
+          "MID": "Zzitai",
+          "ADC": "kRYST4L",
+          "SUP": "Hudie"
         }
       },
       {
@@ -1814,7 +2110,7 @@
         "style": "中野",
         "result": "",
         "roster": {
-          "TOP": "中野",
+          "TOP": "V",
           "JUG": "Swift",
           "MID": "Corn",
           "ADC": "Lwx",
@@ -1840,7 +2136,7 @@
         "style": "团战",
         "result": "",
         "roster": {
-          "TOP": "团战",
+          "TOP": "AmazingJ",
           "JUG": "Flawless",
           "MID": "Athena",
           "ADC": "Jinjiao",
@@ -1866,7 +2162,7 @@
         "style": "稳健",
         "result": "",
         "roster": {
-          "TOP": "XiaoAL谢镇营",
+          "TOP": "XiaoAL",
           "JUG": "H4cker",
           "MID": "fenfen",
           "ADC": "Fury",
@@ -1879,7 +2175,7 @@
         "style": "均衡运营",
         "result": "LPL 战队",
         "roster": {
-          "TOP": "上中野",
+          "TOP": "Lies",
           "JUG": "Karin",
           "MID": "Ggoong",
           "ADC": "QiuQiu",
@@ -1903,13 +2199,13 @@
         "tag": "SKT",
         "tier": "顶级豪门",
         "style": "海外赛区劲旅",
-        "result": "国际赛强队",
+        "result": "LCK 春冠 / MSI 冠军 / S7 全球总决赛亚军",
         "roster": {
           "TOP": "Huni",
           "JUG": "Peanut",
-          "MID": "Blank",
-          "ADC": "Faker",
-          "SUP": "Bang"
+          "MID": "Faker",
+          "ADC": "Bang",
+          "SUP": "Wolf"
         }
       },
       {
@@ -1970,11 +2266,11 @@
         "style": "海外赛区劲旅",
         "result": "国际赛强队",
         "roster": {
-          "TOP": "Ray",
-          "JUG": "Impact",
-          "MID": "Contractz",
-          "ADC": "Jensen",
-          "SUP": "Sneaky"
+          "TOP": "Impact",
+          "JUG": "Contractz",
+          "MID": "Jensen",
+          "ADC": "Sneaky",
+          "SUP": "Smoothie"
         }
       },
       {
@@ -1988,6 +2284,97 @@
           "MID": "Maple",
           "ADC": "Betty",
           "SUP": "SwordArt"
+        }
+      },
+      {
+        "tag": "KT",
+        "tier": "LCK 豪门",
+        "style": "银河战舰/前期压制",
+        "result": "LCK 春季赛亚军 / 夏季赛季军",
+        "roster": {
+          "TOP": "Smeb",
+          "JUG": "Score",
+          "MID": "PawN",
+          "ADC": "Deft",
+          "SUP": "Mata"
+        }
+      },
+      {
+        "tag": "AF",
+        "tier": "LCK 劲旅",
+        "style": "上中野联动",
+        "result": "LCK 季后赛",
+        "roster": {
+          "TOP": "MaRin",
+          "JUG": "Spirit",
+          "MID": "Kuro",
+          "ADC": "Kramer",
+          "SUP": "TusiN"
+        }
+      },
+      {
+        "tag": "MVP",
+        "tier": "LCK 中游",
+        "style": "冷门套路/团战",
+        "result": "LCK 春季赛四强",
+        "roster": {
+          "TOP": "ADD",
+          "JUG": "Beyond",
+          "MID": "Ian",
+          "ADC": "MaHa",
+          "SUP": "Max"
+        }
+      },
+      {
+        "tag": "JAG",
+        "tier": "LCK 中游",
+        "style": "后期四保一",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "ikssu",
+          "JUG": "UmTi",
+          "MID": "Kuzan",
+          "ADC": "Teddy",
+          "SUP": "SnowFlower"
+        }
+      },
+      {
+        "tag": "FNC",
+        "tier": "EU 豪门",
+        "style": "下路核心/运营",
+        "result": "S7 全球总决赛八强",
+        "roster": {
+          "TOP": "sOAZ",
+          "JUG": "Broxah",
+          "MID": "Caps",
+          "ADC": "Rekkles",
+          "SUP": "Jesiz"
+        }
+      },
+      {
+        "tag": "IMT",
+        "tier": "NA 劲旅",
+        "style": "进攻节奏",
+        "result": "NA LCS 亚军 / S7 小组赛",
+        "roster": {
+          "TOP": "Flame",
+          "JUG": "Xmithie",
+          "MID": "Pobelter",
+          "ADC": "Cody Sun",
+          "SUP": "Olleh"
+        }
+      },
+      {
+        "tag": "GAM",
+        "tier": "外卡黑马",
+        "style": "极致乱战/野核黑科技",
+        "result": "S7 小组赛（惊艳世界）",
+        "roster": {
+          "TOP": "Archie",
+          "JUG": "Levi",
+          "MID": "Optimus",
+          "ADC": "Noway",
+          "SUP": "Sya"
         }
       }
     ],
@@ -2191,6 +2578,13 @@
           "MID": "Knight",
           "ADC": "Fury",
           "SUP": "Yoon"
+        },
+        "summerRoster": {
+          "TOP": "XiaoAL",
+          "JUG": "H4cker",
+          "MID": "Angel",
+          "ADC": "Fury",
+          "SUP": "Yoon"
         }
       },
       {
@@ -2256,6 +2650,13 @@
           "MID": "Athena",
           "ADC": "Jinjiao",
           "SUP": "Road"
+        },
+        "summerRoster": {
+          "TOP": "AmazingJ",
+          "JUG": "Sks",
+          "MID": "Athena",
+          "ADC": "Jinjiao",
+          "SUP": "Road"
         }
       },
       {
@@ -2288,13 +2689,13 @@
         "tag": "KT",
         "tier": "顶级豪门",
         "style": "海外赛区劲旅",
-        "result": "国际赛强队",
+        "result": "2018 LCK 夏季赛冠军 / S8 八强",
         "roster": {
           "TOP": "Smeb",
-          "JUG": "Rush",
-          "MID": "Score",
-          "ADC": "Ucal",
-          "SUP": "PawN"
+          "JUG": "Score",
+          "MID": "Ucal",
+          "ADC": "Deft",
+          "SUP": "Mata"
         }
       },
       {
@@ -2340,13 +2741,13 @@
         "tag": "FNC",
         "tier": "顶级豪门",
         "style": "海外赛区劲旅",
-        "result": "国际赛强队",
+        "result": "EU LCS 双冠 / S8 全球总决赛亚军",
         "roster": {
-          "TOP": "sOAZ",
-          "JUG": "Bwipo",
-          "MID": "Broxah",
-          "ADC": "Caps",
-          "SUP": "Rekkles"
+          "TOP": "Bwipo",
+          "JUG": "Broxah",
+          "MID": "Caps",
+          "ADC": "Rekkles",
+          "SUP": "Hylissang"
         }
       },
       {
@@ -2464,6 +2865,58 @@
           "MID": "Naul",
           "ADC": "BigKoro",
           "SUP": "Palette"
+        }
+      },
+      {
+        "tag": "SKT",
+        "tier": "LCK 豪门",
+        "style": "中路托底/低谷重塑",
+        "result": "LCK 常规赛第七",
+        "roster": {
+          "TOP": "Thal",
+          "JUG": "Blank",
+          "MID": "Faker",
+          "ADC": "Bang",
+          "SUP": "Wolf"
+        }
+      },
+      {
+        "tag": "HLE",
+        "tier": "LCK 中游",
+        "style": "稳健发育",
+        "result": "LCK 常规赛第六",
+        "roster": {
+          "TOP": "Lindarang",
+          "JUG": "SeongHwan",
+          "MID": "Lava",
+          "ADC": "Sangyoon",
+          "SUP": "Key"
+        }
+      },
+      {
+        "tag": "JAG",
+        "tier": "LCK 下游",
+        "style": "Teddy 孤胆英雄/膀胱局",
+        "result": "LCK 常规赛第八",
+        "roster": {
+          "TOP": "SoHwan",
+          "JUG": "UmTi",
+          "MID": "Grace",
+          "ADC": "Teddy",
+          "SUP": "Nova"
+        }
+      },
+      {
+        "tag": "MVP",
+        "tier": "LCK 下游",
+        "style": "保级乱战",
+        "result": "LCK 常规赛第九",
+        "roster": {
+          "TOP": "ADD",
+          "JUG": "Yondu",
+          "MID": "Ian",
+          "ADC": "Pilot",
+          "SUP": "Max"
         }
       }
     ],
@@ -2608,6 +3061,13 @@
           "MID": "Xiaohu",
           "ADC": "Uzi",
           "SUP": "Ming"
+        },
+        "summerRoster": {
+          "TOP": "Langx",
+          "JUG": "Karsa",
+          "MID": "Xiaohu",
+          "ADC": "Uzi",
+          "SUP": "Ming"
         }
       },
       {
@@ -2618,7 +3078,7 @@
         "roster": {
           "TOP": "369",
           "JUG": "Xx",
-          "MID": "Knight9",
+          "MID": "Knight",
           "ADC": "LokeN",
           "SUP": "Ben"
         }
@@ -2631,6 +3091,13 @@
         "roster": {
           "TOP": "Zoom",
           "JUG": "Flawless",
+          "MID": "Yagao",
+          "ADC": "imp",
+          "SUP": "LvMao"
+        },
+        "summerRoster": {
+          "TOP": "Zoom",
+          "JUG": "Kanavi",
           "MID": "Yagao",
           "ADC": "imp",
           "SUP": "LvMao"
@@ -2647,6 +3114,13 @@
           "MID": "Scout",
           "ADC": "iBoy",
           "SUP": "Meiko"
+        },
+        "summerRoster": {
+          "TOP": "Jinoo",
+          "JUG": "Jiejie",
+          "MID": "Scout",
+          "ADC": "iBoy",
+          "SUP": "Meiko"
         }
       },
       {
@@ -2659,7 +3133,7 @@
           "JUG": "Meteor",
           "MID": "Kuro",
           "ADC": "Jinjiao",
-          "SUP": "Mni"
+          "SUP": "XinMo"
         }
       },
       {
@@ -2683,7 +3157,7 @@
         "roster": {
           "TOP": "Flandre",
           "JUG": "SofM",
-          "MID": "Mala",
+          "MID": "Plex",
           "ADC": "Asura",
           "SUP": "Maestro"
         }
@@ -2796,13 +3270,13 @@
         "tag": "Griffin",
         "tier": "顶级豪门",
         "style": "海外赛区劲旅",
-        "result": "国际赛强队",
+        "result": "LCK 春夏亚军 / S9 八强",
         "roster": {
           "TOP": "Sword",
-          "JUG": "Doran",
-          "MID": "Tarzan",
-          "ADC": "Chovy",
-          "SUP": "Viper"
+          "JUG": "Tarzan",
+          "MID": "Chovy",
+          "ADC": "Viper",
+          "SUP": "Lehends"
         }
       },
       {
@@ -2973,6 +3447,84 @@
           "ADC": "Celebrity",
           "SUP": "Venus"
         }
+      },
+      {
+        "tag": "SB",
+        "tier": "LCK 黑马",
+        "style": "前中期打架/黑马冲击",
+        "result": "LCK 季后赛",
+        "roster": {
+          "TOP": "Summit",
+          "JUG": "OnFleek",
+          "MID": "Dove",
+          "ADC": "Ghost",
+          "SUP": "Joker"
+        }
+      },
+      {
+        "tag": "AF",
+        "tier": "LCK 中游",
+        "style": "上路核心单带",
+        "result": "LCK 夏季赛季后赛",
+        "roster": {
+          "TOP": "Kiin",
+          "JUG": "Dread",
+          "MID": "Ucal",
+          "ADC": "Aiming",
+          "SUP": "Senan"
+        }
+      },
+      {
+        "tag": "GEN",
+        "tier": "LCK 中游",
+        "style": "下路核/后期拉扯",
+        "result": "LCK 常规赛第六",
+        "roster": {
+          "TOP": "CuVee",
+          "JUG": "Peanut",
+          "MID": "Fly",
+          "ADC": "Ruler",
+          "SUP": "Life"
+        }
+      },
+      {
+        "tag": "KZ",
+        "tier": "LCK 劲旅",
+        "style": "下路压制/运营",
+        "result": "LCK 春季赛季军",
+        "roster": {
+          "TOP": "Rascal",
+          "JUG": "Cuzz",
+          "MID": "PawN",
+          "ADC": "Deft",
+          "SUP": "TusiN"
+        }
+      },
+      {
+        "tag": "KT",
+        "tier": "LCK 下游",
+        "style": "重建阵痛",
+        "result": "LCK 保级成功",
+        "roster": {
+          "TOP": "Smeb",
+          "JUG": "Score",
+          "MID": "Bdd",
+          "ADC": "Zenit",
+          "SUP": "SnowFlower"
+        }
+      },
+      {
+        "tag": "HLE",
+        "tier": "LCK 下游",
+        "style": "中下游混战",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "Thal",
+          "JUG": "bonO",
+          "MID": "Tempt",
+          "ADC": "Sangyoon",
+          "SUP": "Key"
+        }
       }
     ],
     "cast": [
@@ -3092,6 +3644,13 @@
           "MID": "Knight",
           "ADC": "Photic",
           "SUP": "yuyanjia"
+        },
+        "summerRoster": {
+          "TOP": "369",
+          "JUG": "Karsa",
+          "MID": "Knight",
+          "ADC": "JackeyLove",
+          "SUP": "yuyanjia"
         }
       },
       {
@@ -3131,6 +3690,13 @@
           "MID": "Yuuki",
           "ADC": "Kramer",
           "SUP": "Killua"
+        },
+        "summerRoster": {
+          "TOP": "Langx",
+          "JUG": "Peanut",
+          "MID": "xiye",
+          "ADC": "Kramer",
+          "SUP": "Mark"
         }
       },
       {
@@ -3182,6 +3748,13 @@
           "JUG": "XLB",
           "MID": "Xiaohu",
           "ADC": "Betty",
+          "SUP": "Ming"
+        },
+        "summerRoster": {
+          "TOP": "New",
+          "JUG": "XLB",
+          "MID": "Xiaohu",
+          "ADC": "GALA",
           "SUP": "Ming"
         }
       },
@@ -3287,6 +3860,13 @@
           "MID": "Mole",
           "ADC": "y4",
           "SUP": "Max"
+        },
+        "summerRoster": {
+          "TOP": "Biubiu",
+          "JUG": "Weiwei",
+          "MID": "Mole",
+          "ADC": "Samd",
+          "SUP": "ppgod"
         }
       },
       {
@@ -3412,7 +3992,7 @@
         "style": "海外赛区劲旅",
         "result": "国际赛强队",
         "roster": {
-          "TOP": "Broken",
+          "TOP": "BrokenBlade",
           "JUG": "Spica",
           "MID": "Bjergsen",
           "ADC": "Doublelift",
@@ -3469,6 +4049,97 @@
           "MID": "Tank",
           "ADC": "Unified",
           "SUP": "Kaiwing"
+        }
+      },
+      {
+        "tag": "AF",
+        "tier": "LCK 劲旅",
+        "style": "上路核心/团战",
+        "result": "LCK 夏季赛四强",
+        "roster": {
+          "TOP": "Kiin",
+          "JUG": "Spirit",
+          "MID": "Fly",
+          "ADC": "Mystic",
+          "SUP": "Ben"
+        }
+      },
+      {
+        "tag": "KT",
+        "tier": "LCK 中游",
+        "style": "双C发育",
+        "result": "LCK 常规赛第六",
+        "roster": {
+          "TOP": "SoHwan",
+          "JUG": "bonO",
+          "MID": "Kuro",
+          "ADC": "Aiming",
+          "SUP": "TusiN"
+        }
+      },
+      {
+        "tag": "HLE",
+        "tier": "LCK 下游",
+        "style": "老将带新",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "CuVee",
+          "JUG": "Haru",
+          "MID": "Lava",
+          "ADC": "Viper",
+          "SUP": "Lehends"
+        }
+      },
+      {
+        "tag": "SB",
+        "tier": "LCK 下游",
+        "style": "上单单带",
+        "result": "LCK 常规赛第七",
+        "roster": {
+          "TOP": "Summit",
+          "JUG": "OnFleek",
+          "MID": "FATE",
+          "ADC": "Route",
+          "SUP": "GorillA"
+        }
+      },
+      {
+        "tag": "DYN",
+        "tier": "LCK 新军",
+        "style": "稳健保级",
+        "result": "LCK 夏季赛第八",
+        "roster": {
+          "TOP": "Rich",
+          "JUG": "Beyond",
+          "MID": "Kuzan",
+          "ADC": "deokdam",
+          "SUP": "GuGer"
+        }
+      },
+      {
+        "tag": "SP",
+        "tier": "LCK 下游",
+        "style": "中下游过渡",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "ikssu",
+          "JUG": "Flawless",
+          "MID": "Mickey",
+          "ADC": "Hybrid",
+          "SUP": "Secret"
+        }
+      },
+      {
+        "tag": "C9",
+        "tier": "LCS 强队",
+        "style": "野核快攻",
+        "result": "LCS 春季赛冠军",
+        "roster": {
+          "TOP": "Licorice",
+          "JUG": "Blaber",
+          "MID": "Nisqy",
+          "ADC": "Zven",
+          "SUP": "Vulcan"
         }
       }
     ],
@@ -3620,6 +4291,13 @@
           "MID": "Doinb",
           "ADC": "Lwx",
           "SUP": "Crisp"
+        },
+        "summerRoster": {
+          "TOP": "Nuguri",
+          "JUG": "Tian",
+          "MID": "Doinb",
+          "ADC": "Lwx",
+          "SUP": "Crisp"
         }
       },
       {
@@ -3629,6 +4307,13 @@
         "result": "S11 参赛",
         "roster": {
           "TOP": "M1kuya",
+          "JUG": "Tarzan",
+          "MID": "icon",
+          "ADC": "Light",
+          "SUP": "Iwandy"
+        },
+        "summerRoster": {
+          "TOP": "Ale",
           "JUG": "Tarzan",
           "MID": "icon",
           "ADC": "Light",
@@ -3645,6 +4330,13 @@
           "JUG": "beishang",
           "MID": "Shanks",
           "ADC": "Jiumeng",
+          "SUP": "MISSING"
+        },
+        "summerRoster": {
+          "TOP": "Breathe",
+          "JUG": "beishang",
+          "MID": "Mole",
+          "ADC": "Elk",
           "SUP": "MISSING"
         }
       },
@@ -3737,6 +4429,13 @@
           "MID": "Uniboy",
           "ADC": "Kramer",
           "SUP": "Peace"
+        },
+        "summerRoster": {
+          "TOP": "Garvey",
+          "JUG": "Shad0w",
+          "MID": "xiye",
+          "ADC": "Kramer",
+          "SUP": "Mark"
         }
       },
       {
@@ -3780,10 +4479,17 @@
       },
       {
         "tag": "UP",
-        "tier": "新军",
-        "style": "稳健",
-        "result": "",
+        "tier": "LPL 新军",
+        "style": "中下发力/重建",
+        "result": "LPL 常规赛",
         "roster": {
+          "TOP": "zs",
+          "JUG": "H4cker",
+          "MID": "irma",
+          "ADC": "rat",
+          "SUP": "ShiauC"
+        },
+        "summerRoster": {
           "TOP": "zs",
           "JUG": "H4cker",
           "MID": "irma",
@@ -3805,42 +4511,36 @@
         }
       },
       {
-        "tag": "ES",
-        "tier": "中游",
-        "style": "均衡运营",
-        "result": "LPL 战队",
-        "roster": {
-          "TOP": "zs",
-          "JUG": "H4cker",
-          "MID": "irma",
-          "ADC": "rat",
-          "SUP": "ShiauC"
-        }
-      },
-      {
         "tag": "DK",
         "tier": "顶级豪门",
         "style": "海外赛区劲旅",
-        "result": "国际赛强队",
+        "result": "LCK 春夏双冠 / MSI 亚军 / S11 全球总决赛亚军",
         "roster": {
           "TOP": "Khan",
           "JUG": "Canyon",
-          "MID": "Malrang",
-          "ADC": "ShowMaker",
-          "SUP": "Ghost"
+          "MID": "ShowMaker",
+          "ADC": "Ghost",
+          "SUP": "BeryL"
         }
       },
       {
         "tag": "T1",
         "tier": "顶级豪门",
         "style": "海外赛区劲旅",
-        "result": "国际赛强队",
+        "result": "LCK 夏季赛亚军 / S11 全球总决赛四强",
         "roster": {
           "TOP": "Canna",
-          "JUG": "Zeus",
-          "MID": "Cuzz",
-          "ADC": "Oner",
-          "SUP": "Faker"
+          "JUG": "Cuzz",
+          "MID": "Faker",
+          "ADC": "Teddy",
+          "SUP": "Keria"
+        },
+        "summerRoster": {
+          "TOP": "Canna",
+          "JUG": "Oner",
+          "MID": "Faker",
+          "ADC": "Gumayusi",
+          "SUP": "Keria"
         }
       },
       {
@@ -3906,6 +4606,13 @@
           "MID": "Nisqy",
           "ADC": "Upset",
           "SUP": "Hylissang"
+        },
+        "summerRoster": {
+          "TOP": "Adam",
+          "JUG": "Bwipo",
+          "MID": "Nisqy",
+          "ADC": "Upset",
+          "SUP": "Hylissang"
         }
       },
       {
@@ -3945,6 +4652,110 @@
           "MID": "Maple",
           "ADC": "Unified",
           "SUP": "Kaiwing"
+        }
+      },
+      {
+        "tag": "NS",
+        "tier": "LCK 黑马",
+        "style": "野核节奏/下路收割",
+        "result": "LCK 夏季赛四强",
+        "roster": {
+          "TOP": "Rich",
+          "JUG": "Peanut",
+          "MID": "Gori",
+          "ADC": "deokdam",
+          "SUP": "Kellin"
+        }
+      },
+      {
+        "tag": "LSB",
+        "tier": "LCK 劲旅",
+        "style": "浪漫进攻/前中期团战",
+        "result": "LCK 夏季赛季后赛",
+        "roster": {
+          "TOP": "Summit",
+          "JUG": "Croco",
+          "MID": "FATE",
+          "ADC": "Prince",
+          "SUP": "Effort"
+        }
+      },
+      {
+        "tag": "AF",
+        "tier": "LCK 中游",
+        "style": "上单核心",
+        "result": "LCK 夏季赛季后赛",
+        "roster": {
+          "TOP": "Kiin",
+          "JUG": "Dread",
+          "MID": "Fly",
+          "ADC": "Leo",
+          "SUP": "Lehends"
+        }
+      },
+      {
+        "tag": "KT",
+        "tier": "LCK 中下游",
+        "style": "边线进攻",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "Doran",
+          "JUG": "Blank",
+          "MID": "Dove",
+          "ADC": "Noah",
+          "SUP": "Zzus"
+        }
+      },
+      {
+        "tag": "BRO",
+        "tier": "LCK 下游",
+        "style": "专杀强队/水鬼属性",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "Hoya",
+          "JUG": "UmTi",
+          "MID": "Lava",
+          "ADC": "Hena",
+          "SUP": "Delight"
+        }
+      },
+      {
+        "tag": "DRX",
+        "tier": "LCK 青年军",
+        "style": "新人练兵",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "Kingen",
+          "JUG": "Pyosik",
+          "MID": "SOLKA",
+          "ADC": "BAO",
+          "SUP": "Becca"
+        }
+      },
+      {
+        "tag": "TL",
+        "tier": "LCS 豪门",
+        "style": "标准运营",
+        "result": "S11 小组赛",
+        "roster": {
+          "TOP": "Alphari",
+          "JUG": "Santorin",
+          "MID": "Jensen",
+          "ADC": "Tactical",
+          "SUP": "CoreJJ"
+        }
+      },
+      {
+        "tag": "G2",
+        "tier": "LEC 豪门",
+        "style": "明星阵容/整活进攻",
+        "result": "LEC 季后赛（无缘 S11）",
+        "roster": {
+          "TOP": "Wunder",
+          "JUG": "Jankos",
+          "MID": "Caps",
+          "ADC": "Rekkles",
+          "SUP": "Mikyx"
         }
       }
     ],
@@ -4213,6 +5024,13 @@
           "MID": "Gori",
           "ADC": "Lwx",
           "SUP": "Hang"
+        },
+        "summerRoster": {
+          "TOP": "Summit",
+          "JUG": "Clid",
+          "MID": "Care",
+          "ADC": "Lwx",
+          "SUP": "Hang"
         }
       },
       {
@@ -4225,6 +5043,13 @@
           "JUG": "beishang",
           "MID": "xiye",
           "ADC": "Smlz",
+          "SUP": "heal"
+        },
+        "summerRoster": {
+          "TOP": "Biubiu",
+          "JUG": "beishang",
+          "MID": "Shanks",
+          "ADC": "Xing",
           "SUP": "heal"
         }
       },
@@ -4239,6 +5064,13 @@
           "MID": "Yuekai",
           "ADC": "xiaoyueji",
           "SUP": "Lucas"
+        },
+        "summerRoster": {
+          "TOP": "Zika",
+          "JUG": "XUN",
+          "MID": "Yuekai",
+          "ADC": "Ahn",
+          "SUP": "Wink"
         }
       },
       {
@@ -4461,6 +5293,123 @@
           "ADC": "Sty1e",
           "SUP": "Bie"
         }
+      },
+      {
+        "tag": "DK",
+        "tier": "LCK 豪门",
+        "style": "中野节奏/团战拉扯",
+        "result": "S12 全球总决赛八强（与 GEN 史诗 BO5）",
+        "roster": {
+          "TOP": "Nuguri",
+          "JUG": "Canyon",
+          "MID": "ShowMaker",
+          "ADC": "deokdam",
+          "SUP": "Kellin"
+        }
+      },
+      {
+        "tag": "LSB",
+        "tier": "LCK 黑马",
+        "style": "极致下路核/浪漫团战",
+        "result": "LCK 夏季赛季军",
+        "roster": {
+          "TOP": "Dove",
+          "JUG": "Croco",
+          "MID": "Clozer",
+          "ADC": "Prince",
+          "SUP": "Kael"
+        }
+      },
+      {
+        "tag": "KT",
+        "tier": "LCK 劲旅",
+        "style": "稳健打架/拉扯",
+        "result": "LCK 夏季赛季后赛",
+        "roster": {
+          "TOP": "Rascal",
+          "JUG": "Cuzz",
+          "MID": "VicLa",
+          "ADC": "Aiming",
+          "SUP": "Life"
+        }
+      },
+      {
+        "tag": "KDF",
+        "tier": "LCK 中游",
+        "style": "上单单核",
+        "result": "LCK 春季赛四强",
+        "roster": {
+          "TOP": "Kiin",
+          "JUG": "Ellim",
+          "MID": "FATE",
+          "ADC": "Teddy",
+          "SUP": "Hoit"
+        }
+      },
+      {
+        "tag": "BRO",
+        "tier": "LCK 下游",
+        "style": "强队水鬼/中后期反打",
+        "result": "LCK 春季赛季后赛",
+        "roster": {
+          "TOP": "Morgan",
+          "JUG": "UmTi",
+          "MID": "Lava",
+          "ADC": "Hena",
+          "SUP": "Delight"
+        }
+      },
+      {
+        "tag": "NS",
+        "tier": "LCK 下游",
+        "style": "纸面银河战舰磨合受挫",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "Canna",
+          "JUG": "Dread",
+          "MID": "Bdd",
+          "ADC": "Ghost",
+          "SUP": "Effort"
+        }
+      },
+      {
+        "tag": "HLE",
+        "tier": "LCK 垫底",
+        "style": "新人练兵",
+        "result": "LCK 常规赛第十",
+        "roster": {
+          "TOP": "DuDu",
+          "JUG": "OnFleek",
+          "MID": "Karis",
+          "ADC": "SamD",
+          "SUP": "Vsta"
+        }
+      },
+      {
+        "tag": "TL",
+        "tier": "LCS 豪门",
+        "style": "欧美银河战舰",
+        "result": "LCS 四强",
+        "roster": {
+          "TOP": "Bwipo",
+          "JUG": "Santorin",
+          "MID": "Bjergsen",
+          "ADC": "Hans sama",
+          "SUP": "CoreJJ"
+        }
+      },
+      {
+        "tag": "PSG",
+        "tier": "PCS 霸主",
+        "style": "下路运营",
+        "result": "MSI 正赛",
+        "roster": {
+          "TOP": "Hanabi",
+          "JUG": "Juhan",
+          "MID": "Bay",
+          "ADC": "Unified",
+          "SUP": "Kaiwing"
+        }
       }
     ],
     "cast": [
@@ -4652,6 +5601,13 @@
           "MID": "Rookie",
           "ADC": "JackeyLove",
           "SUP": "Mark"
+        },
+        "summerRoster": {
+          "TOP": "Wayward",
+          "JUG": "Tian",
+          "MID": "Rookie",
+          "ADC": "JackeyLove",
+          "SUP": "Mark"
         }
       },
       {
@@ -4698,6 +5654,13 @@
           "MID": "Angel",
           "ADC": "GALA",
           "SUP": "Ming"
+        },
+        "summerRoster": {
+          "TOP": "Breathe",
+          "JUG": "Wei",
+          "MID": "Tangyuan",
+          "ADC": "LP",
+          "SUP": "LvMao"
         }
       },
       {
@@ -4721,6 +5684,13 @@
         "roster": {
           "TOP": "Xiaolaohu",
           "JUG": "H4cker",
+          "MID": "Care",
+          "ADC": "Lwx",
+          "SUP": "QiuQiu"
+        },
+        "summerRoster": {
+          "TOP": "Xiaolaohu",
+          "JUG": "Bonnie",
           "MID": "Care",
           "ADC": "Lwx",
           "SUP": "QiuQiu"
@@ -4959,6 +5929,123 @@
           "ADC": "Slayder",
           "SUP": "Palette"
         }
+      },
+      {
+        "tag": "DK",
+        "tier": "LCK 豪门",
+        "style": "中野联动/下路经验",
+        "result": "S13 瑞士轮",
+        "roster": {
+          "TOP": "Canna",
+          "JUG": "Canyon",
+          "MID": "ShowMaker",
+          "ADC": "Deft",
+          "SUP": "Kellin"
+        }
+      },
+      {
+        "tag": "HLE",
+        "tier": "LCK 豪门",
+        "style": "三冠王拼图/重金买人",
+        "result": "LCK 季后赛四强",
+        "roster": {
+          "TOP": "Kingen",
+          "JUG": "Clid",
+          "MID": "Zeka",
+          "ADC": "Viper",
+          "SUP": "Life"
+        }
+      },
+      {
+        "tag": "DRX",
+        "tier": "LCK 中下游",
+        "style": "冠军解体后重建",
+        "result": "LCK 夏季赛季后赛",
+        "roster": {
+          "TOP": "Rascal",
+          "JUG": "Croco",
+          "MID": "FATE",
+          "ADC": "Paduck",
+          "SUP": "BeryL"
+        }
+      },
+      {
+        "tag": "KDF",
+        "tier": "LCK 青年军",
+        "style": "新人冲击",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "DuDu",
+          "JUG": "YoungJae",
+          "MID": "BuLLDoG",
+          "ADC": "Taeyoon",
+          "SUP": "Jun"
+        }
+      },
+      {
+        "tag": "LSB",
+        "tier": "LCK 中下游",
+        "style": "中路刺客打架",
+        "result": "LCK 春季赛季后赛",
+        "roster": {
+          "TOP": "Burdol",
+          "JUG": "Willer",
+          "MID": "Clozer",
+          "ADC": "Teddy",
+          "SUP": "Kael"
+        }
+      },
+      {
+        "tag": "BRO",
+        "tier": "LCK 下游",
+        "style": "水鬼反打",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "Morgan",
+          "JUG": "UmTi",
+          "MID": "Karis",
+          "ADC": "Hena",
+          "SUP": "Effort"
+        }
+      },
+      {
+        "tag": "NS",
+        "tier": "LCK 青年军",
+        "style": "二队全员提拔练兵",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "DnDn",
+          "JUG": "Sylvie",
+          "MID": "FIESTA",
+          "ADC": "Jiwoo",
+          "SUP": "Peter"
+        }
+      },
+      {
+        "tag": "MAD",
+        "tier": "LEC 劲旅",
+        "style": "打架运营",
+        "result": "LEC 春季赛冠军 / S13 瑞士轮",
+        "roster": {
+          "TOP": "Chasy",
+          "JUG": "Elyoya",
+          "MID": "Nisqy",
+          "ADC": "Carzzy",
+          "SUP": "Hylissang"
+        }
+      },
+      {
+        "tag": "BDS",
+        "tier": "LEC 黑马",
+        "style": "绝活上单/铁血团战",
+        "result": "S13 瑞士轮（Adam 盖伦/诺手出圈）",
+        "roster": {
+          "TOP": "Adam",
+          "JUG": "Sheo",
+          "MID": "nuc",
+          "ADC": "Crownie",
+          "SUP": "Labrov"
+        }
       }
     ],
     "cast": [
@@ -5122,6 +6209,13 @@
           "MID": "Yagao",
           "ADC": "Ruler",
           "SUP": "MISSING"
+        },
+        "summerRoster": {
+          "TOP": "sheer",
+          "JUG": "Kanavi",
+          "MID": "Yagao",
+          "ADC": "Ruler",
+          "SUP": "MISSING"
         }
       },
       {
@@ -5168,6 +6262,13 @@
           "MID": "Fisher",
           "ADC": "Leave",
           "SUP": "Vampire"
+        },
+        "summerRoster": {
+          "TOP": "Solokill",
+          "JUG": "Jiejie",
+          "MID": "Cryin",
+          "ADC": "Leave",
+          "SUP": "Wink"
         }
       },
       {
@@ -5194,6 +6295,13 @@
           "MID": "Tangyuan",
           "ADC": "Lwx",
           "SUP": "Ming"
+        },
+        "summerRoster": {
+          "TOP": "Juice",
+          "JUG": "Geju",
+          "MID": "Tangyuan",
+          "ADC": "huanfeng",
+          "SUP": "Iwandy"
         }
       },
       {
@@ -5207,6 +6315,13 @@
           "MID": "FoFo",
           "ADC": "Stay",
           "SUP": "Iwandy"
+        },
+        "summerRoster": {
+          "TOP": "Wayward",
+          "JUG": "Heng",
+          "MID": "FoFo",
+          "ADC": "LP",
+          "SUP": "Mark"
         }
       },
       {
@@ -5233,6 +6348,13 @@
           "MID": "Cryin",
           "ADC": "Ahn",
           "SUP": "Wink"
+        },
+        "summerRoster": {
+          "TOP": "YSKM",
+          "JUG": "glfs",
+          "MID": "neny",
+          "ADC": "Ahn",
+          "SUP": "Vampire"
         }
       },
       {
@@ -5255,6 +6377,13 @@
         "result": "",
         "roster": {
           "TOP": "Hery",
+          "JUG": "Croco",
+          "MID": "Shanks",
+          "ADC": "Hope",
+          "SUP": "Kael"
+        },
+        "summerRoster": {
+          "TOP": "Ale",
           "JUG": "Croco",
           "MID": "Shanks",
           "ADC": "Hope",
@@ -5428,6 +6557,149 @@
           "MID": "Emo",
           "ADC": "EasyLove",
           "SUP": "Elio"
+        }
+      },
+      {
+        "tag": "DK",
+        "tier": "LCK 豪门",
+        "style": "中野冲阵/下路收割",
+        "result": "S14 瑞士轮（三号种子）",
+        "roster": {
+          "TOP": "Kingen",
+          "JUG": "Lucid",
+          "MID": "ShowMaker",
+          "ADC": "Aiming",
+          "SUP": "Kellin"
+        }
+      },
+      {
+        "tag": "KT",
+        "tier": "LCK 劲旅",
+        "style": "老将带新/神经刀",
+        "result": "LCK 冒泡赛决胜局",
+        "roster": {
+          "TOP": "PerfecT",
+          "JUG": "Pyosik",
+          "MID": "Bdd",
+          "ADC": "Deft",
+          "SUP": "BeryL"
+        }
+      },
+      {
+        "tag": "DRX",
+        "tier": "LCK 下游",
+        "style": "重建过渡",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "Rascal",
+          "JUG": "Sponge",
+          "MID": "SeTab",
+          "ADC": "Teddy",
+          "SUP": "Pleata"
+        }
+      },
+      {
+        "tag": "KDF",
+        "tier": "LCK 中游",
+        "style": "前中期运营",
+        "result": "LCK 春季赛季后赛",
+        "roster": {
+          "TOP": "DuDu",
+          "JUG": "Cuzz",
+          "MID": "BuLLDoG",
+          "ADC": "Bull",
+          "SUP": "Andil"
+        }
+      },
+      {
+        "tag": "NS",
+        "tier": "LCK 下游",
+        "style": "青年军稳步成长",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "DnDn",
+          "JUG": "Sylvie",
+          "MID": "FIESTA",
+          "ADC": "Jiwoo",
+          "SUP": "Peter"
+        }
+      },
+      {
+        "tag": "BRO",
+        "tier": "LCK 垫底",
+        "style": "水鬼反咬",
+        "result": "LCK 常规赛第十",
+        "roster": {
+          "TOP": "Morgan",
+          "JUG": "Gideon",
+          "MID": "Karis",
+          "ADC": "Envyy",
+          "SUP": "Pollu"
+        }
+      },
+      {
+        "tag": "FOX",
+        "tier": "LCK 中游",
+        "style": "进攻节奏",
+        "result": "LCK 夏季赛季后赛",
+        "roster": {
+          "TOP": "Clear",
+          "JUG": "Willer",
+          "MID": "Clozer",
+          "ADC": "Hena",
+          "SUP": "Execute"
+        }
+      },
+      {
+        "tag": "MDK",
+        "tier": "LEC 劲旅",
+        "style": "西班牙青年军进攻",
+        "result": "S14 瑞士轮",
+        "roster": {
+          "TOP": "Myrwn",
+          "JUG": "Elyoya",
+          "MID": "Fresskowy",
+          "ADC": "Supa",
+          "SUP": "Alvaro"
+        }
+      },
+      {
+        "tag": "C9",
+        "tier": "LCS 强队",
+        "style": "个人能力对线",
+        "result": "LCS 季后赛",
+        "roster": {
+          "TOP": "Thanatos",
+          "JUG": "Blaber",
+          "MID": "Jojopyun",
+          "ADC": "Berserker",
+          "SUP": "Vulcan"
+        }
+      },
+      {
+        "tag": "100T",
+        "tier": "LCS 劲旅",
+        "style": "快节奏突进",
+        "result": "S14 入围赛",
+        "roster": {
+          "TOP": "Sniper",
+          "JUG": "River",
+          "MID": "Quid",
+          "ADC": "Tomo",
+          "SUP": "Eyla"
+        }
+      },
+      {
+        "tag": "CFO",
+        "tier": "PCS 强队",
+        "style": "中下核心",
+        "result": "PCS 季后赛",
+        "roster": {
+          "TOP": "Rest",
+          "JUG": "Karsa",
+          "MID": "Gori",
+          "ADC": "Shunn",
+          "SUP": "SwordArt"
         }
       }
     ],
@@ -5739,6 +7011,13 @@
           "MID": "Doinb",
           "ADC": "Leave",
           "SUP": "ppgod"
+        },
+        "summerRoster": {
+          "TOP": "Solokill",
+          "JUG": "naiyou",
+          "MID": "Doinb",
+          "ADC": "Leave",
+          "SUP": "Niket"
         }
       },
       {
@@ -5765,6 +7044,13 @@
           "MID": "Angel",
           "ADC": "Assum",
           "SUP": "Wink"
+        },
+        "summerRoster": {
+          "TOP": "Zdz",
+          "JUG": "Xiaohao",
+          "MID": "Angel",
+          "ADC": "Ahn",
+          "SUP": "Parukia"
         }
       },
       {
@@ -5788,6 +7074,13 @@
         "roster": {
           "TOP": "Cube",
           "JUG": "Tianzhen",
+          "MID": "Karis",
+          "ADC": "Taeyoon",
+          "SUP": "Vampire"
+        },
+        "summerRoster": {
+          "TOP": "Cube",
+          "JUG": "Monki",
           "MID": "Karis",
           "ADC": "Taeyoon",
           "SUP": "Vampire"
@@ -5829,6 +7122,13 @@
           "JUG": "sorrow",
           "MID": "Care",
           "ADC": "bat",
+          "SUP": "Jwei"
+        },
+        "summerRoster": {
+          "TOP": "sheer",
+          "JUG": "milkyway",
+          "MID": "Care",
+          "ADC": "JiaQi",
           "SUP": "Jwei"
         }
       },
@@ -6012,6 +7312,97 @@
           "MID": "Fisher",
           "ADC": "Jiwoo",
           "SUP": "Lehends"
+        }
+      },
+      {
+        "tag": "DRX",
+        "tier": "LCK 中下游",
+        "style": "中下老带新",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "Rich",
+          "JUG": "Sponge",
+          "MID": "Ucal",
+          "ADC": "Teddy",
+          "SUP": "Andil"
+        }
+      },
+      {
+        "tag": "DNF",
+        "tier": "LCK 中下游",
+        "style": "前中期进攻",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "DuDu",
+          "JUG": "Pyosik",
+          "MID": "BuLLDoG",
+          "ADC": "Berserker",
+          "SUP": "Life"
+        }
+      },
+      {
+        "tag": "BFX",
+        "tier": "LCK 黑马",
+        "style": "新生代下路核/快攻",
+        "result": "LCK 季后赛",
+        "roster": {
+          "TOP": "Clear",
+          "JUG": "Raptor",
+          "MID": "VicLa",
+          "ADC": "Diable",
+          "SUP": "Kellin"
+        }
+      },
+      {
+        "tag": "BRO",
+        "tier": "LCK 下游",
+        "style": "坚韧防守反击",
+        "result": "LCK 常规赛",
+        "roster": {
+          "TOP": "Morgan",
+          "JUG": "HamBak",
+          "MID": "Clozer",
+          "ADC": "Hype",
+          "SUP": "Pollu"
+        }
+      },
+      {
+        "tag": "KC",
+        "tier": "LEC 新王",
+        "style": "蓝墙激情进攻/下路超新星",
+        "result": "2025 LEC 冬季赛冠军 / 全球先锋赛亚军",
+        "roster": {
+          "TOP": "Canna",
+          "JUG": "Yike",
+          "MID": "Vladi",
+          "ADC": "Caliste",
+          "SUP": "Targamas"
+        }
+      },
+      {
+        "tag": "TL",
+        "tier": "LTA 劲旅",
+        "style": "韩援运营体系",
+        "result": "LTA 冬季赛冠军 / 全球先锋赛",
+        "roster": {
+          "TOP": "Impact",
+          "JUG": "UmTi",
+          "MID": "APA",
+          "ADC": "Yeon",
+          "SUP": "CoreJJ"
+        }
+      },
+      {
+        "tag": "C9",
+        "tier": "LTA 强队",
+        "style": "野核快节奏",
+        "result": "LTA 季后赛",
+        "roster": {
+          "TOP": "Thanatos",
+          "JUG": "Blaber",
+          "MID": "Loki",
+          "ADC": "Zven",
+          "SUP": "Vulcan"
         }
       }
     ],
@@ -6216,6 +7607,13 @@
           "MID": "Creme",
           "ADC": "JiaQi",
           "SUP": "fengyue"
+        },
+        "summerRoster": {
+          "TOP": "369",
+          "JUG": "naiyou",
+          "MID": "Creme",
+          "ADC": "JackeyLove",
+          "SUP": "fengyue"
         }
       },
       {
@@ -6229,6 +7627,13 @@
           "MID": "Rookie",
           "ADC": "Photic",
           "SUP": "Jwei"
+        },
+        "summerRoster": {
+          "TOP": "Soboro",
+          "JUG": "Wei",
+          "MID": "Rookie",
+          "ADC": "Photic",
+          "SUP": "Meiko"
         }
       },
       {
@@ -6580,6 +7985,110 @@
           "MID": "Scout",
           "ADC": "Jiwoo",
           "SUP": "Lehends"
+        }
+      },
+      {
+        "tag": "BFX",
+        "tier": "LCK 新锐",
+        "style": "青年军进攻/下路核心",
+        "result": "2026 LCK 常规赛",
+        "roster": {
+          "TOP": "Clear",
+          "JUG": "Raptor",
+          "MID": "VicLa",
+          "ADC": "Diable",
+          "SUP": "Kellin"
+        }
+      },
+      {
+        "tag": "BRO",
+        "tier": "LCK 下游",
+        "style": "中下老带新/水鬼反打",
+        "result": "2026 LCK 常规赛",
+        "roster": {
+          "TOP": "Casting",
+          "JUG": "GIDEON",
+          "MID": "Clozer",
+          "ADC": "Teddy",
+          "SUP": "Namgung"
+        }
+      },
+      {
+        "tag": "DRX",
+        "tier": "LCK 中下游",
+        "style": "双C发育反打",
+        "result": "2026 LCK 常规赛",
+        "roster": {
+          "TOP": "Rich",
+          "JUG": "Vincenzo",
+          "MID": "Ucal",
+          "ADC": "Jiwoo",
+          "SUP": "Andil"
+        }
+      },
+      {
+        "tag": "DNF",
+        "tier": "LCK 中下游",
+        "style": "野核节奏",
+        "result": "2026 LCK 常规赛",
+        "roster": {
+          "TOP": "DuDu",
+          "JUG": "Pyosik",
+          "MID": "BuLLDoG",
+          "ADC": "Berserker",
+          "SUP": "Life"
+        }
+      },
+      {
+        "tag": "FNC",
+        "tier": "LEC 豪门",
+        "style": "中野冲阵",
+        "result": "2026 LEC 季后赛",
+        "roster": {
+          "TOP": "Oscarinin",
+          "JUG": "Razork",
+          "MID": "Humanoid",
+          "ADC": "Upset",
+          "SUP": "Mikyx"
+        }
+      },
+      {
+        "tag": "FLY",
+        "tier": "LCS 劲旅",
+        "style": "欧美运营/团战拉扯",
+        "result": "2026 LCS 季后赛",
+        "roster": {
+          "TOP": "Bwipo",
+          "JUG": "Inspired",
+          "MID": "Quad",
+          "ADC": "Massu",
+          "SUP": "Busio"
+        }
+      },
+      {
+        "tag": "GAM",
+        "tier": "LCP 劲旅",
+        "style": "越南野核乱战",
+        "result": "2026 LCP 季后赛",
+        "roster": {
+          "TOP": "Kiaya",
+          "JUG": "Levi",
+          "MID": "Aress",
+          "ADC": "Artemis",
+          "SUP": "Elio"
+        }
+      },
+      {
+        "tag": "PSG",
+        "tier": "LCP 强队",
+        "style": "台港澳老牌运营",
+        "result": "2026 LCP 季后赛",
+        "roster": {
+          "TOP": "Azhi",
+          "JUG": "JunJia",
+          "MID": "Maple",
+          "ADC": "Betty",
+          "SUP": "Woody"
         }
       }
     ],

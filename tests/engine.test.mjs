@@ -14,7 +14,7 @@ import { getDefaultLoadout } from '../engine/loadout_data.js';
 import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
 import { parseLiveRosterOverrides, parseHeroProficiencyMap, detectSideFromChatText } from '../ui/st_bridge.js';
 import { applyLegacySpellOverride } from '../engine/legacy_spells.js';
-import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers, pickActiveCelebrities, resolveLocationCountry, buildGenderBendProfile, saveCustomPerson, deleteCustomPerson, buildCustomPersonAiPrompt } from '../engine/live_db.js';
+import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers, pickActiveCelebrities, resolveLocationCountry, buildGenderBendProfile, saveCustomPerson, deleteCustomPerson, buildCustomPersonAiPrompt, resolveClubKey } from '../engine/live_db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const champions = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/champions.json'), 'utf8'));
@@ -375,7 +375,43 @@ test('V2.0 全联盟活数据库：逐赛季真实十维、双轨历史分歧点
   const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
   const idx = buildLiveDbIndex(db);
   assert.equal(db.peopleCount, 954);
-  assert.equal(db.clubCount, 87);
+  assert.equal(db.clubCount, 90);
+  assert.ok(db.clubs.NS && db.clubs.BRO && db.clubs.BFX, 'New LCK clubs NS/BRO/BFX must exist');
+  assert.equal(resolveClubKey(db, 'SKT'), 'T1');
+  assert.equal(resolveClubKey(db, 'DWG'), 'DK');
+  assert.equal(resolveClubKey(db, 'GEN'), 'GEN.G / GEN');
+  assert.equal(resolveClubKey(db, 'DNF'), 'AFS');
+  assert.equal(resolveClubKey(db, 'SB'), 'BFX');
+  assert.equal(resolveClubKey(db, 'MKOI'), 'MAD / MDK');
+
+  // S1-S16 全赛季阵容洁净度与关键纠错断言
+  for (const [sid, s] of Object.entries(seasons)) {
+    for (const t of s.teams) {
+      for (const pos of ROLES) {
+        const val = t.roster?.[pos];
+        assert.ok(val && val !== 'undefined' && !/；|教练|中野|团战|上中野/.test(val), `${sid} ${t.tag} ${pos} must be clean, got ${val}`);
+      }
+      if (t.summerRoster) {
+        for (const pos of ROLES) {
+          const val = t.summerRoster[pos];
+          assert.ok(val && val !== 'undefined', `${sid} ${t.tag} summerRoster.${pos} must be clean`);
+        }
+      }
+    }
+  }
+  const s4Omg = seasons.S4.teams.find((t) => t.tag === 'OMG');
+  assert.equal(s4Omg.summerRoster.MID, 'Cool');
+  const s6Rng = seasons.S6.teams.find((t) => t.tag === 'RNG');
+  assert.equal(s6Rng.roster.ADC, 'wuxx');
+  assert.equal(s6Rng.summerRoster.ADC, 'Uzi');
+  const s11T1 = seasons.S11.teams.find((t) => t.tag === 'T1');
+  assert.equal(s11T1.summerRoster.ADC, 'Gumayusi');
+  const s11Dk = seasons.S11.teams.find((t) => t.tag === 'DK');
+  assert.equal(s11Dk.roster.TOP, 'Khan');
+  assert.equal(resolveTeamCoach(db, 'BLG', 'S16').id, 'Daeny');
+  assert.equal(resolveTeamCoach(db, 'HLE', 'S16').id, 'Homme');
+  assert.equal(resolveTeamCoach(db, 'AL', 'S16').id, 'BigWei');
+  assert.equal(resolveTeamCoach(db, 'TES', 'S16').id, 'Poppy');
   assert.deepEqual(db.people.homme.types, ['选手', '教练'], 'Homme must merge player+coach profiles');
   assert.equal(championsById.Fiddlesticks.releaseSeason, 1, 'Fiddlesticks must be S1');
 

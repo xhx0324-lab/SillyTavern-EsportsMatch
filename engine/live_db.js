@@ -852,6 +852,85 @@ export function findPartnerKeysForPerson(db, personKey) {
   return list.filter((pk) => Boolean(db.people[pk]));
 }
 
+// 俱乐部曾用名 / 简称 / 复合键归一映射表
+export const CLUB_TAG_ALIASES = {
+  SKT: 'T1',
+  SKT1: 'T1',
+  'SKT T1': 'T1',
+  DWG: 'DK',
+  DAMWON: 'DK',
+  TOP: 'TES',
+  SNG: 'WBG',
+  SN: 'WBG',
+  SUNING: 'WBG',
+  LZ: 'DRX',
+  LONGZHU: 'DRX',
+  KZ: 'DRX',
+  KINGZONE: 'DRX',
+  SHRC: 'RNG',
+  RYL: 'RNG',
+  AF: 'AFS',
+  KDF: 'AFS',
+  DNF: 'AFS',
+  DNS: 'AFS',
+  M5: 'GMB / GAMBIT',
+  GMB: 'GMB / GAMBIT',
+  GAMBIT: 'GMB / GAMBIT',
+  SSW: 'SSG',
+  SSB: 'SSG',
+  SSO: 'SSG',
+  'SAMSUNG OZONE': 'SSG',
+  GEN: 'GEN.G / GEN',
+  'GEN.G': 'GEN.G / GEN',
+  GENG: 'GEN.G / GEN',
+  IM: 'IMAY',
+  MKOI: 'MAD / MDK',
+  MAD: 'MAD / MDK',
+  MDK: 'MAD / MDK',
+  KOO: 'ROX',
+  'KOO TIGERS': 'ROX',
+  SB: 'BFX',
+  LSB: 'BFX',
+  FOX: 'BFX',
+  DYN: 'NS',
+  GRF: 'GRF / GRIFFIN',
+  GRIFFIN: 'GRF / GRIFFIN',
+  NJS: 'NJS / NAJIN',
+  NJWS: 'NJS / NAJIN',
+  NJBS: 'NJS / NAJIN',
+  'NAJIN SWORD': 'NJS / NAJIN',
+  'NAJIN BLACK SWORD': 'NJS / NAJIN',
+  'NAJIN WHITE SHIELD': 'NJS / NAJIN',
+  'AZUBU FROST': 'FROST',
+  'CJ ENTUS': 'FROST',
+  FNC: 'FNC / FNATIC',
+  FNATIC: 'FNC / FNATIC',
+  OG: 'OG / ORIGEN',
+  MSF: 'MSF / MISFITS',
+  VIT: 'VIT / VITALITY',
+  RGE: 'RGE / ROGUE',
+  C9: 'C9 / CLOUD9',
+  '100T': '100T / 100',
+  TL: 'TL / TEAM LIQUID',
+  FLY: 'FLY / FLYQUEST',
+  FW: 'FW / 闪电狼',
+  MCX: 'MCX / MACHI',
+};
+
+export function resolveClubKey(db, rawTag) {
+  if (!db?.clubs || !rawTag) return '';
+  const k = String(rawTag).trim().toUpperCase();
+  if (!k) return '';
+  if (db.clubs[k]) return k;
+  const mapped = CLUB_TAG_ALIASES[k];
+  if (mapped && db.clubs[mapped]) return mapped;
+  for (const ck of Object.keys(db.clubs)) {
+    const parts = ck.split('/').map((s) => s.trim().toUpperCase());
+    if (parts.includes(k)) return ck;
+  }
+  return '';
+}
+
 /**
  * 为正文 AI 拼装“本轮静默精准注入块”（通过 SillyTavern setExtensionPrompt 喂给 AI，0 冗余 Token）
  */
@@ -934,20 +1013,27 @@ export function buildAiContextInjection({
     if (hit) addPersonKey(hit.key, false);
   }
 
-  // 2. 收集相关俱乐部（当前蓝红双方 + 正文提到的俱乐部）
+  // 2. 收集相关俱乐部（当前蓝红双方 + 正文提到的俱乐部，支持曾用名/复合键归一）
   const pickedClubKeys = [];
   const addClubKey = (tag) => {
-    const k = String(tag || '').toUpperCase();
-    if (!k || pickedClubKeys.includes(k) || pickedClubKeys.length >= maxClubs) return;
-    if (db.clubs?.[k]) pickedClubKeys.push(k);
+    const resolved = resolveClubKey(db, tag);
+    if (!resolved || pickedClubKeys.includes(resolved) || pickedClubKeys.length >= maxClubs) return;
+    pickedClubKeys.push(resolved);
   };
   addClubKey(blueTag);
   addClubKey(redTag);
   if (textLower.length > 0 && db.clubs) {
     for (const k of Object.keys(db.clubs)) {
       if (pickedClubKeys.length >= maxClubs) break;
-      if (k.length >= 2 && new RegExp(`(?:^|[^a-z0-9])${k}(?:$|[^a-z0-9])`, 'i').test(textLower)) {
+      const tokens = k.split('/').map((s) => s.trim()).filter((s) => s.length >= 2);
+      if (tokens.some((tk) => new RegExp(`(?:^|[^a-z0-9])${tk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`, 'i').test(textLower))) {
         addClubKey(k);
+      }
+    }
+    for (const [alias, target] of Object.entries(CLUB_TAG_ALIASES)) {
+      if (pickedClubKeys.length >= maxClubs) break;
+      if (alias.length >= 2 && new RegExp(`(?:^|[^a-z0-9])${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`, 'i').test(textLower)) {
+        addClubKey(target);
       }
     }
   }

@@ -261,21 +261,25 @@ export function resolveTeamCoach(esportsDb, teamTag = '', seasonId = 'S15') {
   const yr = 2010 + sNum;
   const people = esportsDb?.people || {};
 
-  // 常见豪门代表教练直连（按时代匹配）
+  // 常见豪门代表教练直连（按时代匹配，已同步 2025-2026 核对执教记录）
   const FAMOUS_TEAM_COACH = {
-    T1: yr >= 2024 ? 'kkoma' : (yr >= 2022 ? 'bengi' : (yr >= 2020 ? 'kim' : 'kkoma')),
+    T1: yr >= 2026 ? 'tom' : (yr >= 2024 ? 'kkoma' : (yr >= 2022 ? 'bengi' : (yr >= 2020 ? 'kim' : 'kkoma'))),
     SKT: 'kkoma',
-    GEN: yr >= 2024 ? 'kim' : (yr >= 2022 ? 'score' : 'hirai'),
-    HLE: yr >= 2023 ? 'dandy' : 'nofe',
+    GEN: yr >= 2026 ? 'ryu' : (yr >= 2024 ? 'kim' : (yr >= 2022 ? 'score' : 'hirai')),
+    HLE: yr >= 2026 ? 'homme' : (yr >= 2023 ? 'dandy' : 'nofe'),
     KT: yr >= 2025 ? 'score' : 'hirai',
-    DK: yr >= 2021 ? 'daeny' : 'kim',
+    DK: yr >= 2026 ? 'cvmax' : (yr >= 2021 ? 'daeny' : 'kim'),
+    DWG: yr >= 2021 ? 'daeny' : 'kim',
     NS: yr >= 2026 ? 'dandy' : 'hirai',
-    BLG: yr >= 2023 ? 'tabe' : 'chashao',
-    JDG: yr >= 2025 ? 'clearlove' : 'homme',
-    TES: yr >= 2025 ? 'homme' : '白色月牙',
-    EDG: yr >= 2024 ? 'clearlove' : (yr >= 2021 ? 'maokai' : '阿布'),
-    WBG: yr >= 2023 ? 'daeny' : 'easyhoon',
-    AL: 'tabe',
+    DRX: yr >= 2026 ? 'joker' : 'cvmax',
+    BRO: 'hirai',
+    BFX: 'hirai',
+    BLG: yr >= 2026 ? 'daeny' : (yr >= 2023 ? 'tabe' : 'chashao'),
+    JDG: yr >= 2026 ? 'tabe' : (yr >= 2025 ? 'clearlove' : 'homme'),
+    TES: yr >= 2026 ? 'poppy' : (yr >= 2025 ? 'homme' : '白色月牙'),
+    EDG: yr >= 2026 ? 'maokai' : (yr >= 2024 ? 'clearlove' : (yr >= 2021 ? 'maokai' : '阿布')),
+    WBG: yr >= 2026 ? 'clearlove' : (yr >= 2023 ? 'daeny' : 'easyhoon'),
+    AL: yr >= 2026 ? 'bigwei' : 'tabe',
     LNG: yr >= 2025 ? 'lvmao' : 'maokai',
     IG: yr >= 2025 ? 'daeny' : (yr >= 2018 ? 'kim' : 'chris'),
     RNG: yr >= 2021 ? 'tabe' : (yr >= 2017 ? 'firefox' : 'heart'),
