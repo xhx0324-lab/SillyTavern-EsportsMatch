@@ -927,4 +927,14 @@ test('T1 选手入库校验 + 退役转教练/主播解说跨时代自动身份�
     seasonObj: { id: 'S6', name: 'S6' }, dateStr: '2016-06-01', currentYear: 2016,
   });
   assert.ok(!inj2016.text.includes('已退役转型为'));
+
+  // 5. T2 285 人入库抽检（串台修复、真名补全、教练期保留、退役转型按年份切换）
+  assert.ok(db.people.mitsuki.summary.includes('卢嘉伦') && db.people.mitsuki.summary.includes('辅助'));
+  assert.ok(db.people.about.summary.includes('文炯皙') && db.people.about.summary.includes('射手'));
+  assert.ok(db.people.nl.summary.includes('熊汶铵') && !db.people.nl.summary.includes('卡莎'));
+  assert.ok(db.people.homme.summary.includes('[教练期档案]') && db.people.heart.summary.includes('[教练期档案]'));
+  assert.equal(resolveCoachStatus(db.people.cain, 2013), null);
+  assert.ok(resolveCoachStatus(db.people.cain, 2019)?.isCoach);
+  assert.equal(resolvePostCareerStatus(db.people.kid, 2015), null);
+  assert.ok(resolvePostCareerStatus(db.people.kid, 2025)?.role.includes('二路解说'));
 });
