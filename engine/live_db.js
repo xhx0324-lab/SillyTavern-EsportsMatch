@@ -274,6 +274,12 @@ export function findPersonInDb(db, index, rawId, overlay = null) {
   if (hits && hits.length === 1 && db?.people?.[hits[0]]) {
     return { key: hits[0], person: db.people[hits[0]], isCustom: false };
   }
+  // 兜底精确匹配单字符/特殊 key 的正式 ID（如 S1 Tyloo 射手 X）
+  for (const [k, p] of Object.entries(db?.people || {})) {
+    if (String(p?.id || '').trim().toLowerCase() === norm) {
+      return { key: k, person: p, isCustom: false };
+    }
+  }
   return null;
 }
 

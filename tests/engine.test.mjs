@@ -374,7 +374,7 @@ test('S1-S16 全面防时空错乱校验：英雄上线年份 + 节点机制文�
 test('V2.0 全联盟活数据库：逐赛季真实十维、双轨历史分歧点隔离与正文 AI 静默注入', () => {
   const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
   const idx = buildLiveDbIndex(db);
-  assert.equal(db.peopleCount, 972);
+  assert.equal(db.peopleCount, 1203);
   assert.equal(db.clubCount, 90);
   assert.ok(db.people['炫神'] && db.people['炫神'].name === '许昊龙', 'XuanShen must exist in DB');
   assert.ok(!db.people['戚蓝伊'] && !db.people['徐蜜乐'] && !db.people['lena'], 'Duplicate non-player entries must be merged');
@@ -960,4 +960,25 @@ test('T1 选手入库校验 + 退役转教练/主播解说跨时代自动身份�
   assert.equal(resolveTeamCoach(db, 'TL', 'S15').id, 'Spawn');
   assert.equal(resolveTeamCoach(db, 'CFO', 'S16').id, 'Chawy');
   assert.equal(resolveTeamCoach(db, 'GAM', 'S15').id, 'Archie');
+
+  // 8. S1-S16 全 2670 个阵容席位 100% 命中人物库（0 缺档大满贯校验！）+ 补档选手完整十维属性校验
+  let totalSlots = 0;
+  let missingSlots = [];
+  for (const [sid, s] of Object.entries(seasons)) {
+    for (const t of s.teams || []) {
+      for (const roster of [t.roster, t.summerRoster].filter(Boolean)) {
+        for (const r of ROLES) {
+          const ign = String(roster[r] || '').trim();
+          if (!ign) continue;
+          totalSlots++;
+          const res = resolvePlayerSeasonProfile({ db, index: idx, ign, seasonId: sid, role: r });
+          if (!res?.foundInDb) missingSlots.push(`${sid} ${t.tag} ${r}:${ign}`);
+        }
+      }
+    }
+  }
+  assert.equal(missingSlots.length, 0, `Expected 100% roster DB coverage across ${totalSlots} slots, missing: ${missingSlots.join(', ')}`);
+  const kellinS16 = resolvePlayerSeasonProfile({ db, index: idx, ign: 'Kellin', seasonId: 'S16', role: 'SUP' });
+  assert.ok(kellinS16.foundInDb && kellinS16.ovr >= 80 && kellinS16.signatures.length >= 3, 'Newly added Kellin must have real 10-dim seasonStats and signatures');
+  assert.ok(resolveCoachStatus(db.people.ssong, 2022)?.isCoach && resolveCoachStatus(db.people.zefa, 2020)?.isCoach, 'SSONG & Zefa must have coachPeriods');
 });
