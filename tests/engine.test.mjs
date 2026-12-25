@@ -937,4 +937,16 @@ test('T1 选手入库校验 + 退役转教练/主播解说跨时代自动身份�
   assert.ok(resolveCoachStatus(db.people.cain, 2019)?.isCoach);
   assert.equal(resolvePostCareerStatus(db.people.kid, 2015), null);
   assert.ok(resolvePostCareerStatus(db.people.kid, 2025)?.role.includes('二路解说'));
+
+  // 6. T3 124 人入库抽检（位置/国籍/姓名/战绩纠错、教练期保留与跨时代标签）
+  assert.ok(db.people.unf0rgiven.summary.includes('瑞典'));
+  assert.ok(db.people.voidle.name === 'Erih Sommermann' && db.people.voidle.summary.includes('八强'));
+  assert.ok(db.people.baeme.summary.includes('I May') && !db.people.baeme.summary.includes('OMG'));
+  assert.equal(db.people.firerain.role, 'MID');
+  assert.equal(db.people.march.role, 'JUG');
+  assert.ok(db.people.fury.summary.includes('[教练期档案]'));
+  assert.equal(resolveCoachStatus(db.people.teacherma, 2020), null);
+  assert.ok(resolveCoachStatus(db.people.teacherma, 2025)?.isCoach);
+  assert.equal(resolvePostCareerStatus(db.people.sicca, 2013), null);
+  assert.ok(resolvePostCareerStatus(db.people.sicca, 2025)?.role.includes('德云色'));
 });
