@@ -374,8 +374,12 @@ test('S1-S16 全面防时空错乱校验：英雄上线年份 + 节点机制文�
 test('V2.0 全联盟活数据库：逐赛季真实十维、双轨历史分歧点隔离与正文 AI 静默注入', () => {
   const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
   const idx = buildLiveDbIndex(db);
-  assert.equal(db.peopleCount, 954);
+  assert.equal(db.peopleCount, 962);
   assert.equal(db.clubCount, 90);
+  assert.equal(resolveTeamCoach(db, 'DRX', 'S16').id, 'Joker(赵在邑)');
+  assert.equal(resolveTeamCoach(db, 'GEN', 'S16').id, 'Ryu');
+  assert.equal(resolveTeamCoach(db, 'JDG', 'S16').id, 'Tabe');
+  assert.ok(db.people.tabe.coachStats && db.people.ryu.coachStats && db.people.joker_kr.coachStats, 'Tabe/Ryu/Joker_KR must have coachStats');
   assert.ok(db.clubs.NS && db.clubs.BRO && db.clubs.BFX, 'New LCK clubs NS/BRO/BFX must exist');
   assert.equal(resolveClubKey(db, 'SKT'), 'T1');
   assert.equal(resolveClubKey(db, 'DWG'), 'DK');

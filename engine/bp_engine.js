@@ -271,7 +271,7 @@ export function resolveTeamCoach(esportsDb, teamTag = '', seasonId = 'S15') {
     DK: yr >= 2026 ? 'cvmax' : (yr >= 2021 ? 'daeny' : 'kim'),
     DWG: yr >= 2021 ? 'daeny' : 'kim',
     NS: yr >= 2026 ? 'dandy' : 'hirai',
-    DRX: yr >= 2026 ? 'joker' : 'cvmax',
+    DRX: yr >= 2026 ? 'joker_kr' : 'cvmax',
     BRO: 'hirai',
     BFX: 'hirai',
     BLG: yr >= 2026 ? 'daeny' : (yr >= 2023 ? 'tabe' : 'chashao'),
