@@ -40,7 +40,8 @@ export const SHOP_TIERS = [
   { id: 'BOOTS', label: '鞋子' },
   { id: 'BASIC', label: '基础装备' },
   { id: 'EPIC', label: '史诗装备' },
-  { id: 'LEGENDARY', label: '传说 / 时代核心装备' },
+  { id: 'MYTHIC', label: '✨ 神话装备（S11–S13 限购 1 件）' },
+  { id: 'LEGENDARY', label: '传说装备' },
 ];
 
 // 内置精简兜底（浏览器端会由 index.js 注入完整 214 件 data/shop_items.json，Node 测试环境自动同步读取 JSON）
@@ -65,12 +66,34 @@ if (typeof process !== 'undefined' && process.versions?.node) {
 
 export function getItemIconUrl(item) {
   const id = item?.iconId || item?.id || '1036';
+  if (item?.iconCdn) return `${item.iconCdn}${id}.png`;
   return `${ITEM_ICON_CDN}${id}.png`;
+}
+
+export function isItemMythicInSeason(item, seasonNum = 15) {
+  const s = Number(seasonNum) || 15;
+  if (s < 11 || s > 13 || !item) return false;
+  if (item.tier === 'MYTHIC') return true;
+  if (Array.isArray(item.mythicRange) && item.mythicRange.length >= 2) {
+    return s >= item.mythicRange[0] && s <= item.mythicRange[1];
+  }
+  return false;
+}
+
+export function getEffectiveItemTier(item, seasonNum = 15) {
+  if (!item) return 'LEGENDARY';
+  if (isItemMythicInSeason(item, seasonNum)) return 'MYTHIC';
+  return item.tier === 'MYTHIC' ? 'LEGENDARY' : (item.tier || 'LEGENDARY');
 }
 
 export function getSeasonShopItems(seasonNum = 15) {
   const s = Number(seasonNum) || 15;
-  return SHOP_ITEMS.filter((it) => s >= (it.fromS || 1) && s <= (it.toS || 16));
+  return SHOP_ITEMS.filter(
+    (it) =>
+      s >= (it.fromS || 1) &&
+      s <= (it.toS || 16) &&
+      !(Array.isArray(it.excludedSeasons) && it.excludedSeasons.includes(s))
+  );
 }
 
 /**
@@ -108,8 +131,17 @@ export function calcEffectiveItemCost(item, inventoryIds = []) {
 export function buyShopItem(inventoryIds = [], gold = 0, itemId, opts = {}) {
   const item = SHOP_ITEMS_BY_ID[String(itemId)];
   if (!item) return { ok: false, reason: '装备不存在' };
+  const seasonNum = Number(opts.seasonNum) || 15;
   if (item.requiresFeatsQuest && !opts.featsUnlocked) {
     return { ok: false, reason: '【先机任务未完成】三阶进化鞋需比赛 ≥20 分钟（第 3 阶段）且持有 ≥2 件传说装后解锁！' };
+  }
+  // S11–S13 神话装备限购 1 件规则
+  if (isItemMythicInSeason(item, seasonNum)) {
+    const ownedMythicId = inventoryIds.find((id) => isItemMythicInSeason(SHOP_ITEMS_BY_ID[String(id)], seasonNum));
+    if (ownedMythicId) {
+      const ownedName = SHOP_ITEMS_BY_ID[String(ownedMythicId)]?.name || '神话装备';
+      return { ok: false, reason: `【S11–S13 神话限购】已持有神话装备「${ownedName}」，每位英雄仅限装备 1 件神话装！` };
+    }
   }
   const { cost, consumedIndices } = calcEffectiveItemCost(item, inventoryIds);
   if (gold < cost) return { ok: false, reason: `金币不足（还差 ${cost - gold}G）` };

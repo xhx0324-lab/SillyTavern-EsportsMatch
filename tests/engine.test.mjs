@@ -10,7 +10,7 @@ import { createSimState, stepSimNode, resolveSpecialChoice, setSimRealismMode, p
 import { STAR_PLAYER_TRAITS, detectTournamentContext, resolvePlayerTraitProfile, evaluatePlayerTraitForWave, updatePlayerMoraleAfterWave } from '../engine/player_traits.js';
 import { compileBpDirective, compileStageDirective, compileMatchDirective, buildMvuSyncPatch } from '../engine/report_compiler.js';
 import { CHAMPION_SIGNATURE_MECHANICS, rollChampionMechanicsForPhase } from '../engine/champion_mechanics.js';
-import { getSeasonShopItems, calcEffectiveItemCost, buyShopItem, sellShopItem, SHOP_ITEMS_BY_ID, SHOP_CATEGORIES } from '../engine/shop_data.js';
+import { getSeasonShopItems, calcEffectiveItemCost, buyShopItem, sellShopItem, SHOP_ITEMS_BY_ID, SHOP_CATEGORIES, isItemMythicInSeason, getEffectiveItemTier } from '../engine/shop_data.js';
 import { getDefaultLoadout } from '../engine/loadout_data.js';
 import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
 import { parseLiveRosterOverrides, parseHeroProficiencyMap, detectSideFromChatText } from '../ui/st_bridge.js';
@@ -1094,4 +1094,89 @@ test('V2.5 局内引擎深度打磨回归：55+明星特性 + 主角词条 + 真
   }
   assert.equal(SHOP_CATEGORIES.some((c) => c.id === 'RECOMMENDED'), false, 'Shop must not include RECOMMENDED tab');
   assert.equal(SHOP_CATEGORIES[0].id, 'ALL', 'First shop category must be ALL');
+});
+
+test('V2.5.1 玩家反馈专项回归：S1-S16全时代商店隔离+永霜神话体系、经济差绝不飙破2万、职业Mic Check队友Call', () => {
+  // 1. S11-S13 神话商店必须包含永霜/神圣分离者/暗行者之爪/暮刃/渴血/狂风，且严禁 S14-S16 装备与乱码/非峡谷装穿越！
+  const s12Shop = getSeasonShopItems(12);
+  const s12Ids = new Set(s12Shop.map((x) => String(x.id)));
+  for (const mustHave of ['6656', '6632', '6693', '6691', '6630', '6671', '4636', '4644', '3001', '3193']) {
+    assert.ok(s12Ids.has(mustHave), `S12 shop must include historical mythic/item ${mustHave}`);
+  }
+  assert.equal(SHOP_ITEMS_BY_ID['6656'].name, '永霜（神话）');
+  assert.equal(getEffectiveItemTier(SHOP_ITEMS_BY_ID['6656'], 12), 'MYTHIC');
+  assert.equal(getEffectiveItemTier(SHOP_ITEMS_BY_ID['3078'], 12), 'MYTHIC', 'Trinity Force must be MYTHIC in S12');
+  assert.equal(getEffectiveItemTier(SHOP_ITEMS_BY_ID['3078'], 15), 'LEGENDARY', 'Trinity Force must revert to LEGENDARY in S15');
+
+  const s12Mythics = s12Shop.filter((x) => isItemMythicInSeason(x, 12));
+  assert.ok(s12Mythics.length >= 22, `S12 should have 22+ Mythic items, got ${s12Mythics.length}`);
+
+  for (const forbiddenS14Plus of ['6610', '3118', '2503', '4646', '3302', '2523', '2520', '3865', '2141', '1086']) {
+    assert.equal(s12Ids.has(forbiddenS14Plus), false, `S12 shop must NOT leak S14-S16/non-SR item ${forbiddenS14Plus}`);
+  }
+  const s7Ids = new Set(getSeasonShopItems(7).map((x) => String(x.id)));
+  assert.equal(s7Ids.has('6656'), false, 'S7 must not have S11 Everfrost');
+  assert.ok(s7Ids.has('31740') && s7Ids.has('2049') && s7Ids.has('1401'), 'S7 must include classic Chalice, Sightstone & Cinderhulk');
+
+  // S12 神话装备严格限购 1 件
+  const b1 = buyShopItem([], 8000, '6656', { seasonNum: 12 });
+  assert.equal(b1.ok, true);
+  const b2 = buyShopItem(b1.inventoryIds, b1.gold, '6632', { seasonNum: 12 });
+  assert.equal(b2.ok, false, 'S12 must block buying a second Mythic item');
+
+  // 2. 经济曲线与语音 Call 20 局回归：同级强队均势经济差合理，0 局飙破 20,000G，且无野狗 Call！
+  const mech12 = resolveSeasonMechanics('S12', '2022-07-15');
+  const diffs = [];
+  let peakOver20k = 0;
+  let badCalls = 0;
+  for (let i = 0; i < 20; i++) {
+    const bp = createBpState({ banCountPerTeam: 5, fearless: false, userSide: 'BLUE' });
+    while (!bp.finished) applyBpAction(bp, pickAiBpMove(bp, champions), championsById);
+    const mk = (slots, isB) => slots.map((s, idx) => ({
+      role: s.role,
+      ign: isB ? ['Bin', 'Wei', 'Knight', 'Elk', 'ON'][idx] : ['369', 'Kanavi', 'Chovy', 'Ruler', 'Keria'][idx],
+      isProtagonist: isB && s.role === 'MID',
+      champId: s.champId,
+      champName: championsById[s.champId]?.name || s.champId,
+      champArchetype: championsById[s.champId]?.archetype || 'balanced',
+      ability: buildRosterStats('顶级豪门', s.role),
+      proficiency: 90,
+      condition: 90,
+    }));
+    const sim = createSimState({
+      matchMeta: { tournament: 'LPL 夏季赛', round: '第 1 局', bo: 'BO3', blueTag: 'BLG', redTag: 'JDG' },
+      mechanics: mech12,
+      bluePlayers: mk(bp.picks.BLUE, true),
+      redPlayers: mk(bp.picks.RED, false),
+      userSide: 'BLUE',
+      userRole: 'MID',
+      seed: 9100 + i * 53,
+    });
+    let prevCallLine = '';
+    let maxD = 0;
+    while (!sim.finished) {
+      protagonistAutoBuy(sim);
+      const vc = sim.activeVoiceCall;
+      if (vc) {
+        const curDiff = sim.teams.BLUE.gold - sim.teams.RED.gold;
+        if (vc.callerRole === 'ADC' && vc.choiceId === 'PICK_OFF') badCalls++;
+        if (vc.callerRole !== 'JUG' && vc.line.includes('惩戒我盯着')) badCalls++;
+        if (vc.line.includes('执行【')) badCalls++;
+        if (vc.line === prevCallLine) badCalls++;
+        if (curDiff <= -3000 && /视野.*做好|借兵线优势|把对面打穿/.test(vc.line)) badCalls++;
+        prevCallLine = vc.line;
+      }
+      const node = sim.nodes[sim.nodeIndex];
+      const cid = vc && i % 2 === 0 ? vc.choiceId : node.choices[i % node.choices.length].id;
+      stepSimNode(sim, cid);
+      const d = Math.abs(sim.teams.BLUE.gold - sim.teams.RED.gold);
+      if (d > maxD) maxD = d;
+    }
+    diffs.push(Math.abs(sim.teams.BLUE.gold - sim.teams.RED.gold));
+    if (maxD >= 20000) peakOver20k++;
+  }
+  const avgDiff = Math.round(diffs.reduce((a, b) => a + b, 0) / diffs.length);
+  assert.equal(peakOver20k, 0, `Equal-tier matches must NOT hit 20k+ gold diff, got ${peakOver20k}/20`);
+  assert.ok(avgDiff <= 9500, `Average equal-tier final gold diff should stay realistic (<=9500G), got ${avgDiff}G`);
+  assert.equal(badCalls, 0, `Voice calls must have zero role/deficit/robotic/duplicate errors, got ${badCalls}`);
 });

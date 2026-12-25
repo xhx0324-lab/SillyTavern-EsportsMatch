@@ -39,6 +39,8 @@ import {
   SHOP_ITEMS_BY_ID,
   getItemIconUrl,
   getSeasonShopItems,
+  getEffectiveItemTier,
+  isItemMythicInSeason,
   calcEffectiveItemCost,
   evaluateInventoryCombatState,
 } from '../engine/shop_data.js';
@@ -2097,7 +2099,16 @@ export class EsportsMatchApp {
     const invState = { ...invEval.flags, flashReady: sim.shop?.flashReady !== false };
     const q = (this.shopSearchQuery || '').trim().toLowerCase();
 
-    const eraLabel = seasonNum <= 4 ? 'S1-S4 远古商店（含冥火/400先知）' : seasonNum <= 10 ? 'S5-S10 经典商店' : seasonNum <= 13 ? 'S11-S13 神话商店' : 'S14-S16 现代全量商店';
+    const seasonItemIdSet = new Set(allSeasonItems.map((x) => String(x.id)));
+    const eraLabel = seasonNum <= 4
+      ? 'S1-S4 远古商店（冥火/400先知/灯笼）'
+      : seasonNum <= 10
+        ? 'S5-S10 经典商店（打野刀/圣杯/香炉）'
+        : seasonNum <= 13
+          ? 'S11-S13 神话商店（永霜/分离者/渴血/狂风 · 限1件神话）'
+          : seasonNum === 14
+            ? 'S14 现代商店（移除神话 · 焚天/残疫/界弓）'
+            : `S${seasonNum} 现代全量商店`;
 
     const filtered = allSeasonItems.filter((it) => {
       if (q && !String(it.name || '').toLowerCase().includes(q) && !String(it.desc || '').toLowerCase().includes(q)) {
@@ -2113,13 +2124,15 @@ export class EsportsMatchApp {
     });
 
     const featsUnlocked = isFeatsQuestUnlocked(sim);
+    const ownedMythicId = invIds.find((id) => isItemMythicInSeason(SHOP_ITEMS_BY_ID[String(id)], seasonNum));
     const selectedItem =
-      (this.shopSelectedItemId ? SHOP_ITEMS_BY_ID[String(this.shopSelectedItemId)] : null) ||
+      (this.shopSelectedItemId && seasonItemIdSet.has(String(this.shopSelectedItemId)) ? SHOP_ITEMS_BY_ID[String(this.shopSelectedItemId)] : null) ||
       filtered[0] ||
       allSeasonItems[0];
     const selCostInfo = selectedItem ? calcEffectiveItemCost(selectedItem, invIds) : { cost: 0, consumedIndices: [] };
     const selFeatsLocked = Boolean(selectedItem?.requiresFeatsQuest && !featsUnlocked);
-    const canBuySel = selectedItem && !selFeatsLocked && gold >= selCostInfo.cost && (invIds.length < 6 || selCostInfo.consumedIndices.length > 0);
+    const selMythicLocked = Boolean(selectedItem && isItemMythicInSeason(selectedItem, seasonNum) && ownedMythicId);
+    const canBuySel = selectedItem && !selFeatsLocked && !selMythicLocked && gold >= selCostInfo.cost && (invIds.length < 6 || selCostInfo.consumedIndices.length > 0);
 
     // 递归渲染 1:1 LOL 树状合成图（最多展示 3 层：大件 -> 史诗件 -> 基础小件）
     const renderTreeNode = (itemId, depth = 0) => {
@@ -2147,25 +2160,30 @@ export class EsportsMatchApp {
     };
 
     const buildsIntoHtml = selectedItem && (selectedItem.into || []).length
-      ? `<div style="margin-bottom:8px;">
+      ? (() => {
+          const validIntos = selectedItem.into
+            .filter((tid) => seasonItemIdSet.has(String(tid)))
+            .map((tid) => SHOP_ITEMS_BY_ID[String(tid)])
+            .filter(Boolean)
+            .slice(0, 8);
+          if (!validIntos.length) return '';
+          return `<div style="margin-bottom:8px;">
            <div style="font-size:10.5px;color:#8d9aab;margin-bottom:4px;">可合成（Builds Into）：</div>
            <div style="display:flex;gap:5px;flex-wrap:wrap;">
-             ${selectedItem.into
-               .map((tid) => SHOP_ITEMS_BY_ID[String(tid)])
-               .filter(Boolean)
-               .slice(0, 8)
+             ${validIntos
                .map((ti) => `<div data-act="shop-select" data-item-id="${esc(ti.id)}" title="${esc(ti.name)} (${ti.cost}G)" style="cursor:pointer;display:flex;align-items:center;gap:4px;padding:2px 5px;border-radius:4px;border:1px solid rgba(200,170,110,0.38);background:rgba(10,18,34,0.9);">
                  <img src="${esc(getItemIconUrl(ti))}" style="width:22px;height:22px;border-radius:2px;" />
                  <span style="font-size:10px;color:#e6d5b2;">${esc(ti.name)}</span>
                </div>`)
                .join('')}
            </div>
-         </div>`
+         </div>`;
+        })()
       : '';
 
-    // 按真实 LOL 装备阶梯分组（出门/消耗、鞋子、基础、史诗、传说）
+    // 按真实 LOL 装备阶梯分组（出门/消耗、鞋子、基础、史诗、S11-13神话、传说）
     const groupedHtml = SHOP_TIERS.map((tierObj) => {
-      const list = filtered.filter((it) => it.tier === tierObj.id);
+      const list = filtered.filter((it) => getEffectiveItemTier(it, seasonNum) === tierObj.id);
       if (!list.length) return '';
       return `
         <div class="em-shop-tier-group">
@@ -2178,12 +2196,13 @@ export class EsportsMatchApp {
                 const affordable = gold >= cInfo.cost;
                 const isOwned = invIds.some((x) => String(x) === String(it.id));
                 const isFeatsLocked = Boolean(it.requiresFeatsQuest && !featsUnlocked);
+                const isMythicLock = Boolean(isItemMythicInSeason(it, seasonNum) && ownedMythicId && String(ownedMythicId) !== String(it.id));
                 return `
-                  <div class="em-shop-item ${isSel ? 'selected' : ''} ${affordable && !isFeatsLocked ? '' : 'too-expensive'}" data-act="shop-select" data-item-id="${esc(it.id)}" title="${esc(it.name)} · ${it.cost}G${isFeatsLocked ? '（需第3阶段20m+先机任务解锁）' : ''}">
+                  <div class="em-shop-item ${isSel ? 'selected' : ''} ${affordable && !isFeatsLocked && !isMythicLock ? '' : 'too-expensive'}" data-act="shop-select" data-item-id="${esc(it.id)}" title="${esc(it.name)} · ${it.cost}G${isFeatsLocked ? '（需第3阶段20m+先机任务解锁）' : isMythicLock ? '（S11-S13 仅限 1 件神话装）' : ''}">
                     <img src="${esc(getItemIconUrl(it))}" alt="${esc(it.name)}" />
                     <div class="em-shop-item-name">${esc(it.name)}</div>
-                    <div class="em-shop-item-cost" style="color:${isFeatsLocked ? '#f87171' : affordable ? '#ffd875' : '#8d9aab'};">
-                      ${isFeatsLocked ? '🔒先机' : cInfo.cost < it.cost ? `<span style="color:#6ee7b7;">${cInfo.cost}G</span>` : `${it.cost}G`}
+                    <div class="em-shop-item-cost" style="color:${isFeatsLocked || isMythicLock ? '#f87171' : affordable ? '#ffd875' : '#8d9aab'};">
+                      ${isFeatsLocked ? '🔒先机' : isMythicLock ? '🔒神话限1' : cInfo.cost < it.cost ? `<span style="color:#6ee7b7;">${cInfo.cost}G</span>` : `${it.cost}G`}
                       ${isOwned ? ' ✓' : ''}
                     </div>
                   </div>
@@ -2260,7 +2279,7 @@ export class EsportsMatchApp {
                     ${esc(selectedItem.desc || '实用装备')}
                   </div>
                   <button class="em-btn em-btn-gold" style="width:100%;padding:8px;font-weight:900;" data-act="shop-buy" data-item-id="${esc(selectedItem.id)}" ${canBuySel ? '' : 'disabled'}>
-                    ${selFeatsLocked ? '🔒 需先机任务解锁（第3阶段 20m+ 且持有≥2件传说装）' : canBuySel ? `💰 购买 ${esc(selectedItem.name)}（花费 ${selCostInfo.cost}G）` : gold < selCostInfo.cost ? `金币不足（还差 ${selCostInfo.cost - gold}G）` : '装备栏已满（请先选中下方装备出售）'}
+                    ${selFeatsLocked ? '🔒 需先机任务解锁（第3阶段 20m+ 且持有≥2件传说装）' : selMythicLocked ? '🔒 S11–S13 已持有神话装（每位英雄限购 1 件）' : canBuySel ? `💰 购买 ${esc(selectedItem.name)}（花费 ${selCostInfo.cost}G）` : gold < selCostInfo.cost ? `金币不足（还差 ${selCostInfo.cost - gold}G）` : '装备栏已满（请先选中下方装备出售）'}
                   </button>
                   ${
                     selectedBagItem

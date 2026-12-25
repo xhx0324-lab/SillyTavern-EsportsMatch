@@ -1751,7 +1751,11 @@ export function updatePlayerMoraleAfterWave({ player, wonFight, wonLane, killsTh
 }
 
 /**
- * 队内语音 Call 生成器：每波开打前由 1 位非主角队友结合性格、位置与场上局势主动喊话提建议
+ * 队内语音 Call 生成器（V2.5.1 职业麦克风 Mic Check 重写版）：
+ * - 严格按位置分工（ADC 只喊发育/保排/输出/控龙，绝不带头喊蹲草抓上单开团！）
+ * - 严格按真实局势（大劣势绝不吹牛“视野全做好了强接龙”或“借兵线优势推高地”，改报真实止损/偷龙/抓脱节）
+ * - 过滤战绩大崩的队友瞎指挥，优先让打野/辅助/指挥型中上发声
+ * - 彻底去除“执行【按钮全名】”机器念菜单腔，改为短促接地气的 LPL/LCK 队内语音风格
  */
 export function generateTeammateVoiceCall({ sim, node, rng = Math.random }) {
   if (!sim || !node || !Array.isArray(node.choices) || !node.choices.length) return null;
@@ -1764,65 +1768,270 @@ export function generateTeammateVoiceCall({ sim, node, rng = Math.random }) {
   const goldDiff = sim.userSide === 'BLUE'
     ? sim.teams.BLUE.gold - sim.teams.RED.gold
     : sim.teams.RED.gold - sim.teams.BLUE.gold;
+  const minute = Number(node.minute || sim.minute || 4);
+  const stageGroup = node.stageGroup ?? Math.min(3, Math.floor((sim.nodeIndex || 0) / 3));
+  const choices = node.choices;
 
-  // 优先选指挥型（SUP/JUG/大心脏/老将指挥）或当前手感最火热的队友发声
+  // 各位置允许喊的合理战术白名单（彻底杜绝 ADC 喊蹲草开团等野狗 Call！）
+  const ROLE_FORBIDDEN_CHOICES = {
+    ADC: new Set(['PICK_OFF', 'DIVE_SIDELANE', 'ALL_IN_ENGAGE', 'BASE_RACE']),
+    SUP: new Set(['BASE_RACE']),
+    TOP: new Set([]),
+    JUG: new Set([]),
+    MID: new Set([]),
+  };
+
+  // 1. 先按真实局势 + 队内综合条件选出最像职业队主指挥的发声队友（大崩盘战绩者大幅降权）
   const caller = [...teammates].sort((a, b) => {
     const score = (p) => {
-      let s = (p.ovr || 80) * 0.25 + (p.morale || 0) * 3.5 + rng() * 14;
-      if (p.role === 'JUG' || p.role === 'SUP') s += 5;
-      if (p.traitProfile?.source === 'star') s += 4;
-      if (/指挥|大脑|老队长/.test(p.traitProfile?.name || '')) s += 6;
+      const kdaBad = (p.d >= 3 && p.k === 0 && p.a <= 1) || (p.d - p.k >= 3);
+      let s = (p.ovr || 80) * 0.22 + (p.morale || 0) * 2.5 + rng() * 10;
+      if (p.role === 'JUG' || p.role === 'SUP') s += 9;
+      else if (p.role === 'MID') s += 4;
+      else if (p.role === 'ADC') s -= 3; // ADC 除非大核发力或指挥型，否则少抢前期开团麦
+      if (p.traitProfile?.source === 'star') s += 3;
+      if (/指挥|大脑|老队长|大脑/.test(p.traitProfile?.name || '')) s += 7;
+      if (kdaBad) s -= 16;
+      // 如果这波节点没有任何适合 ADC 喊的选项，降低 ADC 抢麦权重
+      const forbid = ROLE_FORBIDDEN_CHOICES[p.role];
+      if (forbid && choices.every((c) => forbid.has(c.id))) s -= 20;
       return s;
     };
     return score(b) - score(a);
   })[0];
 
   const style = caller.traitProfile?.voiceStyle || '';
-  const choices = node.choices;
+  const forbidSet = ROLE_FORBIDDEN_CHOICES[caller.role] || new Set();
+  const eligibleChoices = choices.filter((c) => !forbidSet.has(c.id));
+  const pool = eligibleChoices.length ? eligibleChoices : choices;
 
-  // 根据队友性格 + 当前局势挑出他最想喊的战术
-  let preferred = choices[0];
+  // 2. 结合真实经济差、时间段、位置与性格选出合乎逻辑的建议战术
+  const isBigLead = goldDiff >= 3000;
+  const isLead = goldDiff >= 1200;
+  const isBigBehind = goldDiff <= -3000;
+  const isBehind = goldDiff <= -1200;
+  const soulDanger = enemyTeam.dragons >= 3;
+  const mySoulPoint = userTeam.dragons >= 3;
+
+  let preferred = pool[0];
   let bestScore = -999;
-  for (const ch of choices) {
-    let sc = rng() * 4;
-    if (goldDiff >= 2000 && AGGRO_CHOICES.has(ch.id)) sc += 7;
-    if (goldDiff <= -2000 && MACRO_CHOICES.has(ch.id)) sc += 7;
-    if (goldDiff <= -2000 && ch.id === 'PICK_OFF') sc += 5;
-    if ((style.includes('aggro') || style.includes('carry')) && AGGRO_CHOICES.has(ch.id)) sc += 6;
-    if ((style.includes('brain') || style.includes('control') || style.includes('captain')) && (OBJ_CHOICES.has(ch.id) || ch.id === 'COUNTER_ENGAGE')) sc += 6;
-    if (style === 'top_carry' && SPLIT_CHOICES.has(ch.id)) sc += 7;
-    if (style === 'adc_carry' && (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE' || ch.id === 'COUNTER_ENGAGE')) sc += 5;
+  for (const ch of pool) {
+    let sc = rng() * 2.5;
+    if (isBigLead) {
+      if (AGGRO_CHOICES.has(ch.id) || ch.id === 'FORCE_BARON' || ch.id === 'CONTEST_HERALD' || ch.id === 'POKE_SIEGE') sc += 8;
+      if (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE') sc -= 8;
+    } else if (isLead) {
+      if (AGGRO_CHOICES.has(ch.id) || OBJ_CHOICES.has(ch.id)) sc += 5;
+      if (ch.id === 'SAFE_FARM') sc -= 3;
+    } else if (isBigBehind) {
+      // 大劣势绝对理性：优先发育/换资源/防反/仅在被迫时抓脱节或拼惩戒，重罚硬压与无脑强开！
+      if (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE' || ch.id === 'CROSS_MAP_TRADE' || ch.id === 'COUNTER_ENGAGE') sc += 10;
+      if (ch.id === 'PICK_OFF' && caller.role !== 'ADC') sc += 5;
+      if (soulDanger && (ch.id === 'SMITE_OBJECTIVE' || ch.id === 'CONTEST_DRAGON')) sc += 6;
+      if (ch.id === 'AGGRESSIVE_LANE' || ch.id === 'DIVE_SIDELANE' || ch.id === 'ALL_IN_ENGAGE' || ch.id === 'POKE_SIEGE' || ch.id === 'FORCE_BARON') sc -= 12;
+    } else if (isBehind) {
+      if (MACRO_CHOICES.has(ch.id) || ch.id === 'COUNTER_ENGAGE' || (ch.id === 'PICK_OFF' && caller.role !== 'ADC')) sc += 6;
+      if (ch.id === 'DIVE_SIDELANE' || ch.id === 'ALL_IN_ENGAGE') sc -= 5;
+    } else {
+      // 均势局看资源点与选手风格
+      if (mySoulPoint && (ch.id === 'CONTEST_DRAGON' || ch.id === 'SMITE_OBJECTIVE')) sc += 6;
+      if (OBJ_CHOICES.has(ch.id)) sc += 3;
+    }
+
+    if (caller.role === 'ADC' && (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE' || ch.id === 'COUNTER_ENGAGE' || ch.id === 'POKE_SIEGE')) sc += 5;
+    if (caller.role === 'TOP' && (ch.id === 'CROSS_MAP_TRADE' || ch.id === 'BASE_RACE' || ch.id === 'DIVE_SIDELANE')) sc += 4;
+    if ((caller.role === 'JUG' || caller.role === 'SUP') && (OBJ_CHOICES.has(ch.id) || ch.id === 'PICK_OFF' || ch.id === 'COUNTER_ENGAGE')) sc += 4;
+    if ((style.includes('aggro') || style.includes('carry')) && !isBigBehind && AGGRO_CHOICES.has(ch.id)) sc += 3.5;
+    if ((style.includes('brain') || style.includes('control') || style.includes('captain')) && (OBJ_CHOICES.has(ch.id) || ch.id === 'COUNTER_ENGAGE')) sc += 3.5;
+
     if (sc > bestScore) {
       bestScore = sc;
       preferred = ch;
     }
   }
 
-  // 结合角色位置与性格生成真实接地气的队内麦克风语音台词
+  // 3. 按【真实局势 × 位置 × 战术】生成短促自然、绝不念按钮全名的职业 Mic Check 语音！
   const laneHint = sim.laneStates?.[caller.role];
   const callerLead = laneHint ? (sim.userSide === 'BLUE' ? laneHint.blueLead : -laneHint.blueLead) : 0;
-  const enemyTop = enemyTeam.players.find((p) => p.role === 'TOP')?.ign || '对面';
-  const enemyMid = enemyTeam.players.find((p) => p.role === 'MID')?.ign || '中路';
+  const enemyMid = enemyTeam.players.find((p) => p.role === 'MID')?.ign || '对面中单';
+  const enemyAdc = enemyTeam.players.find((p) => p.role === 'ADC')?.ign || '对面AD';
+  const enemyJug = enemyTeam.players.find((p) => p.role === 'JUG')?.ign || '对面打野';
+  const prevLine = sim.activeVoiceCall?.line || '';
+  const pickOne = (arr) => {
+    const fresh = arr.filter((x) => x !== prevLine);
+    const list = fresh.length ? fresh : arr;
+    return list[Math.floor(rng() * list.length) % list.length];
+  };
+  const isJug = caller.role === 'JUG';
+  const objWord = stageGroup === 0 ? '河蟹和前期资源' : (sim.mechanics?.hasHerald ? '峡谷先锋' : '小龙区资源');
 
   let line = '';
-  if (preferred.id === 'AGGRESSIVE_LANE' || preferred.id === 'DIVE_SIDELANE') {
-    line = callerLead >= 1.2
-      ? `我这条路压得死死的，对面没闪！听我的，直接【${preferred.label}】把对面打穿！`
-      : `兄弟们别怂，这波我们技能全齐，直接【${preferred.label}】打一波硬仗！`;
-  } else if (preferred.id === 'JUNGLE_OBJECTIVE' || preferred.id === 'CONTEST_HERALD' || preferred.id === 'CONTEST_DRAGON' || preferred.id === 'FORCE_BARON' || preferred.id === 'SMITE_OBJECTIVE') {
-    line = `视野我都做好了，对面 ${enemyMid} 状态不好，快靠过来执行【${preferred.label}】，这波资源必须拿！`;
-  } else if (preferred.id === 'PICK_OFF') {
-    line = `对面 ${enemyTop} 落单带线太深了！跟我蹲草执行【${preferred.label}】，先秒一个再接大节奏！`;
-  } else if (preferred.id === 'CROSS_MAP_TRADE' || preferred.id === 'BASE_RACE') {
-    line = `正面这波我们不太好接，听我的执行【${preferred.label}】，换塔换资源绝对不亏！`;
-  } else if (preferred.id === 'SAFE_FARM' || preferred.id === 'DEFEND_SCALE') {
-    line = goldDiff < -1200
-      ? `先别急着接团！稳住执行【${preferred.label}】，拖到我们双 C 成装就有机会翻盘！`
-      : `对面这波强势期太猛，先执行【${preferred.label}】发育稳一手，不给对面节奏！`;
-  } else if (preferred.id === 'COUNTER_ENGAGE') {
-    line = `对面肯定急着开团，我们抱团执行【${preferred.label}】，保住后排等他们脱节反打一波！`;
+  const cid = preferred.id;
+
+  if (cid === 'AGGRESSIVE_LANE') {
+    if (callerLead >= 1.0) {
+      line = pickOne([
+        '我这条线血量压得死死的，对面没闪！可以打，直接给压力！',
+        '线权在我手里，对面补刀都费劲，这波直接压上去打！',
+      ]);
+    } else if (caller.role === 'JUG' || caller.role === 'SUP') {
+      line = pickOne([
+        `对面 ${enemyJug} 刚露头在另一侧，你们线上大胆换血，我就在后面反蹲！`,
+        '前期我们战斗力更强，线推过去直接压他们血线，别给对面喘气机会。',
+      ]);
+    } else {
+      line = pickOne([
+        '我状态和技能都在，这波对线可以硬换一波血找单杀机会！',
+        '对面走位靠前了，打一波换血逼他交闪！',
+      ]);
+    }
+  } else if (cid === 'DIVE_SIDELANE') {
+    line = isLead
+      ? pickOne([
+          '大波兵线马上进塔，对面边路半血没闪！直接靠过来越塔强杀！',
+          '我能扛塔！打野中路一起来，四包二直接把他们边路打穿！',
+        ])
+      : pickOne([
+          `对面 ${enemyJug} 在上半区刷野，下路这波兵线进塔能越，速战速决！`,
+          '边路血线压残了，技能全交一套带走，越完直接吃塔皮撤！',
+        ]);
+  } else if (cid === 'JUNGLE_OBJECTIVE' || cid === 'CONTEST_HERALD') {
+    if (isBehind) {
+      line = pickOne([
+        `这波${objWord}不能白放，先占住三角草，等对面动龙我们找角度打一波。`,
+        '先推完中线再一起往河道靠，别一个一个葫芦娃送进去。',
+        '对方人数占优，先拿技能探草拉扯，看看有没有机会抢下来就撤。',
+      ]);
+    } else {
+      line = isJug
+        ? pickOne([
+            `中上先推线，${enemyJug} 的惩戒我盯着，直接抱团把这波${objWord}收了！`,
+            `我惩戒留着呢，河道线权都在我们手里，直接动${objWord}逼他们接！`,
+            `视野我已经点亮河道了，中辅靠一下直接控掉这波${objWord}！`,
+          ])
+        : pickOne([
+            `河道视野我排干净了，线权都有，直接靠过来控这波${objWord}！`,
+            `对面打野刚露头，趁现在人齐直接把${objWord}拿下来滚雪球！`,
+            `中线已经推进塔了，快跟打野合流把这波${objWord}稳稳收掉！`,
+          ]);
+    }
+  } else if (cid === 'CONTEST_DRAGON' || cid === 'SMITE_OBJECTIVE') {
+    if (isBigBehind) {
+      line = soulDanger
+        ? pickOne([
+            isJug
+              ? '对面听牌龙了实在放不了，我找机会进坑拼惩戒，你们打完拉扯别全交待在龙坑里！'
+              : '对面听牌龙了实在放不了，保打野找角度进坑拼惩戒，抢完立刻拉开！',
+            '经济劣势正面不好硬拼，拉好龙坑口等打野拼惩戒，能换一个是一个！',
+            '这波龙魂必须看一眼，站龙坑外围骚扰打断他们节奏，别吃满先手控制！',
+          ])
+        : pickOne([
+            '这波团硬接有点难，先在河道口消耗逼技能，看打野有没有机会拼惩戒。',
+            '别急着全冲进去，站在龙坑外拉扯，看看对面会不会急着开龙给机会。',
+            '对面站位压得很深，我们在三角草卡视野骚扰，能抢就抢不能抢立刻转线。',
+          ]);
+    } else {
+      line = pickOne([
+        '提前 30 秒落位小龙坑！真眼排光他们视野，这波龙团正面我们随便打！',
+        mySoulPoint
+          ? '听牌龙魂局！全员集结龙坑，这波打赢直接锁死比赛！'
+          : `对面 ${enemyMid} 状态被压回家了，直接落位开龙，他们不敢硬接！`,
+        '下路双人组先推完线靠河道，我们控好龙坑草丛直接打正面！',
+      ]);
+    }
+  } else if (cid === 'FORCE_BARON') {
+    line = isBigBehind
+      ? pickOne([
+          '正面发育已经拖不住了，趁对面下路露头直接偷一波大龙赌命翻盘！',
+          '大龙坑对面没视野！快速 Rush 一波大龙，这是我们唯一的翻盘口！',
+          '对面回家补装备的空档，抱团赌一波极速偷男爵，拿到就能续命！',
+        ])
+      : pickOne([
+          '对面少人且没 TP，直接开大龙逼团！他敢来看就转身先秒前排！',
+          '视野全压进野区了，直接动纳什男爵，大龙逼出来他们接不起的！',
+          '扫干净龙坑视野先打半血逼对面脸探草丛，他们敢靠过来直接开团全留！',
+        ]);
+  } else if (cid === 'PICK_OFF') {
+    line = isBehind
+      ? pickOne([
+          `正面 5v5 装备差太多打不了，先排视野蹲一波草，抓对面 ${enemyAdc} 或落单做眼的辅助！`,
+          '别接正面团了，卡视野阴一波落单的，先秒掉一个才有机会打！',
+          '对面推进站位有点散，我们去河道盲区蹲一波落单的脆皮先拿赏金！',
+        ])
+      : pickOne([
+          `对面 ${enemyMid} 转线爱走河道盲区，跟我一起排眼蹲草，阴死他直接转大龙！`,
+          '扫描开起来，对面辅助肯定要来做龙坑视野，蹲草先秒一个直接多打少！',
+          '边线兵线放出去了，对面 C 位肯定要出来收线，包过去先抓死他再推塔！',
+        ]);
+  } else if (cid === 'CROSS_MAP_TRADE' || cid === 'BASE_RACE') {
+    if (isBehind) {
+      line = pickOne([
+        '正面这波我们装备差一截接不了，直接放掉龙去换另一侧外塔，尽量止损！',
+        '别去龙坑白给！先带边线把二塔推了换经济，中路守好线就行！',
+        '这波资源让给他们，我们换另一半区防御塔和野区经济，尽量少亏！',
+      ]);
+    } else {
+      line = pickOne([
+        '边线有 TP，先单带牵扯把二塔拔了，他们来抓人另一侧直接开大资源！',
+        '正面拉扯住别死，边路顺势把防御塔拆了，这波跨图换资源血赚！',
+        '兵线三路齐推，逼他们分兵回防，哪路漏人我们就拆哪路！',
+      ]);
+    }
+  } else if (cid === 'SAFE_FARM' || cid === 'DEFEND_SCALE') {
+    if (stageGroup === 0) {
+      line = pickOne([
+        '前期对面中野太凶了，稳着补刀防 Gank，等 6 级有大招再跟他们打！',
+        '别上头换血，把线控在塔前安稳发育，这波不死就是赚！',
+        '对面打野肯定在蹲，河道放个眼稳健发育，熬过这波强势期！',
+      ]);
+    } else if (isBehind) {
+      line = caller.role === 'ADC'
+        ? pickOne([
+            '兄弟们帮我拖两分钟！我马上三件套出山，守好高地别出去乱接！',
+            '这波别接团了，高地清完线保我发育，等我关键大件出来正面随便打！',
+            '别急别急，再让我吃两波兵线把核心大件摸出来，高地塔下能守住！',
+          ])
+        : pickOne([
+            '经济落后别急着出高地送，守好防御塔清兵等对面越塔犯错！',
+            '这波资源先放掉，保双 C 补发育，拖到后面我们阵容更好打！',
+            '稳住心态别出去脸探草丛，高地清完兵线等双 C 装备成型！',
+          ]);
+    } else {
+      line = pickOne([
+        '对面现在是强势期，没必要硬碰硬，先稳健刷钱等下一波大件齐了再打！',
+        '技能还没全转好，先收完这波线回城补装备，不给对面抓破绽的机会。',
+        '身上钱够买关键大件了，先稳着处理完兵线回城更新装备再接团！',
+      ]);
+    }
+  } else if (cid === 'COUNTER_ENGAGE') {
+    line = caller.role === 'ADC'
+      ? pickOne([
+          '对面冲阵太猛了，这波别乱冲后排，保着我先融化冲进来的前排就行！',
+          '我有闪现和保命装，你们留控制反手保护，等对面交完突进我直接收割！',
+          '打前排打前排！只要保住我不被秒，对面冲进来全得交待在这！',
+        ])
+      : pickOne([
+          '对面急着开团肯定会脱节，阵型站紧打反手，保住双 C 一波把他们全留住！',
+          '别先交关键控制，等对面开团手冲进来直接集火反打，这波反手最好打！',
+          '保护好后排位置，等他们突进交光位移我们反手一套技能直接融化！',
+        ]);
+  } else if (cid === 'POKE_SIEGE') {
+    line = isBehind
+      ? pickOne([
+          '先靠长手清兵拉扯消耗血线，把兵线推出去再看有没有反打机会。',
+          '站好安全距离消耗对面状态，别被强开，一点点把视野往外推。',
+        ])
+      : pickOne([
+          '兵线带进塔了，先别急着越塔，靠手长消耗他们血线慢慢磨掉这座塔！',
+          `对面清线费劲，抱团压中线把 ${minute >= 22 ? '高地塔' : '外塔'} 血量磨光，逼他们出来送！`,
+        ]);
+  } else if (cid === 'ALL_IN_ENGAGE') {
+    line = pickOne([
+      `对面 ${enemyAdc} 没闪现！我看准位置直接强开，所有人跟伤害一波结束比赛！`,
+      '技能全齐、状态拉满，别犹豫了！看我信号直接全员压进一战定乾坤！',
+    ]);
   } else {
-    line = `这波很关键，我建议全队统一执行【${preferred.label}】，你来拍板！`;
+    line = '这波节奏非常关键，全队听指挥统一行动，别脱节！';
   }
 
   return {

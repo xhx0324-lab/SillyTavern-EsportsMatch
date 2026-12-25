@@ -853,6 +853,7 @@ export function protagonistBuyItem(sim, itemId) {
   if (!sim || !sim.shop) return { ok: false, reason: '商店未就绪' };
   const res = buyShopItem(sim.shop.inventoryIds, sim.shop.unspentGold, itemId, {
     featsUnlocked: isFeatsQuestUnlocked(sim),
+    seasonNum: sim.mechanics?.seasonNum || 15,
   });
   if (!res.ok) return res;
   sim.shop.unspentGold = res.gold;
@@ -915,7 +916,7 @@ export function setSimRealismMode(sim, mode) {
 /**
  * 敌方 NPC 对称视野/保命装/合剂评估（与主角商店单人维度严格对称，绝不双边重复计分）
  */
-function evaluateEnemyInventoryCombatState(enemyTeam, nodeIndex, rng) {
+function evaluateEnemyInventoryCombatState(enemyTeam, stageGroup, rng) {
   const logs = [];
   let bonus = 0;
   const players = enemyTeam?.players || [];
@@ -927,35 +928,35 @@ function evaluateEnemyInventoryCombatState(enemyTeam, nodeIndex, rng) {
   const jug = players.find((p) => p.role === 'JUG') || players[0];
   const visAvg = ((Number(sup?.ability?.意识) || sup?.ovr || 80) + (Number(jug?.ability?.意识) || jug?.ovr || 80)) / 2;
 
-  if (nodeIndex <= 1) {
+  if (stageGroup <= 1) {
     const wardChance = Math.min(0.62, Math.max(0.28, (visAvg - 70) / 42));
     if (rng() < wardChance) {
-      bonus += 1.4;
-      logs.push(`👁️ 敌方视野严谨：${enemyTeam.tag} 提前布下控制守卫化解河道绕后（敌方 +1.4 战力）`);
+      bonus += 1.2;
+      logs.push(`👁️ 敌方视野严谨：${enemyTeam.tag} 提前布下控制守卫化解河道绕后（敌方 +1.2 战力）`);
     } else if (rng() < 0.30) {
-      bonus -= 1.5;
-      logs.push(`⚠️ 敌方视野出现盲区：${enemyTeam.tag} 边路缺乏真眼保护露出破绽（敌方 -1.5 战力）`);
+      bonus -= 1.2;
+      logs.push(`⚠️ 敌方视野出现盲区：${enemyTeam.tag} 边路缺乏真眼保护露出破绽（敌方 -1.2 战力）`);
     }
-  } else if (nodeIndex >= 2) {
+  } else if (stageGroup >= 2) {
     const carries = players.filter((p) => p.role === 'MID' || p.role === 'ADC' || p.role === 'TOP');
     const explicitSave = carries.find((p) =>
       (p.items || []).some((it) => /中娅|沙漏|守护天使|复活甲|水银|饮魔刀|女妖/.test(it.name || ''))
     );
     const highGoldCarry = carries.sort((a, b) => (b.gold || 0) - (a.gold || 0))[0];
-    if (explicitSave && rng() < 0.65) {
+    if (explicitSave && rng() < 0.60) {
       saveHolderSet.add(explicitSave);
-      bonus += 1.7;
-      logs.push(`🛡️ 敌方保命装立功：${explicitSave.fullName} 关键保命装规避集火（敌方 +1.7 战力）`);
-    } else if (avgGold >= 9800 && highGoldCarry && rng() < 0.36) {
-      saveHolderSet.add(highGoldCarry);
       bonus += 1.5;
-      logs.push(`🛡️ 敌方保命装生效：${highGoldCarry.fullName} 掏出秒表/复活甲顶住先手秒杀（敌方 +1.5 战力）`);
+      logs.push(`🛡️ 敌方保命装立功：${explicitSave.fullName} 关键保命装规避集火（敌方 +1.5 战力）`);
+    } else if (avgGold >= 9200 && highGoldCarry && rng() < 0.34) {
+      saveHolderSet.add(highGoldCarry);
+      bonus += 1.3;
+      logs.push(`🛡️ 敌方保命装生效：${highGoldCarry.fullName} 掏出秒表/复活甲顶住先手秒杀（敌方 +1.3 战力）`);
     }
   }
 
-  if (nodeIndex >= 3 && avgGold >= 13200 && rng() < 0.55) {
-    bonus += 1.3;
-    logs.push(`🧪 敌方终极合剂拉满：${enemyTeam.tag} 全员嗑药迎战决胜团（敌方 +1.3 战力）`);
+  if (stageGroup >= 3 && avgGold >= 11500 && rng() < 0.55) {
+    bonus += 1.1;
+    logs.push(`🧪 敌方终极合剂拉满：${enemyTeam.tag} 全员嗑药迎战决胜团（敌方 +1.1 战力）`);
   }
 
   return { bonus, logs, saveHolderSet };
@@ -1032,7 +1033,7 @@ function pickSmartEnemyChoice({ sim, node, enemyTeam, userTeam, enemyCoach, rng 
 /**
  * 计算单人有效战力（支持真实 5v5 对称生态 vs 传奇主角模式）
  */
-function calcPlayerEffectiveScore(p, mods = {}, nodeIndex = 0, traitEval = null, realismMode = 'REALISTIC') {
+function calcPlayerEffectiveScore(p, mods = {}, stageGroup = 0, traitEval = null, realismMode = 'REALISTIC', oppGold = null) {
   const stateFactor = 0.85 + 0.15 * (p.condition / 100);
   const profFactor = getProficiencyFactor(p.proficiency);
   let modBonus = 0;
@@ -1041,10 +1042,12 @@ function calcPlayerEffectiveScore(p, mods = {}, nodeIndex = 0, traitEval = null,
     modBonus += (baseVal / 100) * delta;
   }
   const clutchEdge =
-    realismMode === 'LEGEND' && nodeIndex >= 2 && p.clutchBonus ? Number(p.clutchBonus) * 18 : 0;
-  const goldEdge = Math.max(-6, Math.min(8, (p.gold - 3000) / 1800));
-  const moraleBonus = getMoraleMeta(p.morale).powerBonus;
-  const traitPower = (traitEval?.fightBonus || 0) + (traitEval?.laneBonus || 0) * 0.45;
+    realismMode === 'LEGEND' && stageGroup >= 2 && p.clutchBonus ? Number(p.clutchBonus) * 18 : 0;
+  // 按对位相对经济差计算装备压制（而非绝对金币），防滚雪球无限放大
+  const refGold = Number.isFinite(oppGold) ? oppGold : 3000;
+  const goldEdge = Math.max(-3.0, Math.min(3.5, (p.gold - refGold) / 1450));
+  const moraleBonus = getMoraleMeta(p.morale).powerBonus * 0.72;
+  const traitPower = (traitEval?.fightBonus || 0) + (traitEval?.laneBonus || 0) * 0.42;
   return p.ovr * stateFactor * profFactor + modBonus + clutchEdge + goldEdge + moraleBonus + traitPower;
 }
 
@@ -1056,7 +1059,7 @@ function evaluateTeamPowerWithBarrel({
   oppTeam,
   mods = {},
   oppMods = {},
-  nodeIndex = 0,
+  stageGroup = 0,
   coach = null,
   traitMap,
   realismMode = 'REALISTIC',
@@ -1075,8 +1078,8 @@ function evaluateTeamPowerWithBarrel({
     const pTrait = traitMap.get(p) || {};
     const oTrait = traitMap.get(opp) || {};
 
-    const myScore = calcPlayerEffectiveScore(p, mods, nodeIndex, pTrait, realismMode);
-    const oppScore = calcPlayerEffectiveScore(opp, oppMods, nodeIndex, oTrait, realismMode);
+    const myScore = calcPlayerEffectiveScore(p, mods, stageGroup, pTrait, realismMode, opp?.gold);
+    const oppScore = calcPlayerEffectiveScore(opp, oppMods, stageGroup, oTrait, realismMode, p?.gold);
     const roleDiff = myScore - oppScore;
 
     // 真实 5v5 模式：单点领先超过 +6 后收益递减（单点血C难凭一己之力抵消三路全崩）
@@ -1095,22 +1098,22 @@ function evaluateTeamPowerWithBarrel({
 
     const ls = laneStates?.[p.role];
     const cumLead = ls ? (side === 'BLUE' ? ls.blueLead : -ls.blueLead) : 0;
-    if (roleDiff <= -3.2 || cumLead <= -1.45) {
+    if (roleDiff <= -3.4 || cumLead <= -1.6) {
       losingLanesCount += 1;
       collapsingRoles.push(`${p.roleCn}(${p.ign})`);
     }
   }
 
-  // 木桶短板拖累（真实 5v5 模式生效）：当 ≥2 条路显著溃败时，团队前排脱节/视野失控，触发额外短板惩罚
+  // 木桶短板拖累（真实 5v5 模式生效，温和封顶防单向滚雪球失控）
   let barrelDrag = 0;
   if (realismMode === 'REALISTIC') {
-    if (losingLanesCount === 2) barrelDrag = -1.7;
-    else if (losingLanesCount === 3) barrelDrag = -3.6;
-    else if (losingLanesCount >= 4) barrelDrag = -5.4;
+    if (losingLanesCount === 2) barrelDrag = -1.2;
+    else if (losingLanesCount === 3) barrelDrag = -2.4;
+    else if (losingLanesCount >= 4) barrelDrag = -3.6;
   }
 
   const coachMacro = coach?.coachStats?.macro ? (coach.coachStats.macro - 80) * 0.14 : 0;
-  const coachAdapt = nodeIndex >= 2 && coach?.coachStats?.adapt ? (coach.coachStats.adapt - 80) * 0.12 : 0;
+  const coachAdapt = stageGroup >= 2 && coach?.coachStats?.adapt ? (coach.coachStats.adapt - 80) * 0.12 : 0;
 
   return {
     power: sum / 5 + superstarBonus + Math.max(-3.5, Math.min(4.5, teamAura)) + barrelDrag + coachMacro + coachAdapt,
@@ -1450,9 +1453,9 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     }
   }
 
-  // 1. 42 英雄时代限定专属机制判定（使用独立子随机流，避免干扰核心战力掷骰稳定性）
+  // 1. 42 英雄时代限定专属机制判定（按真实 stageGroup 阶段，而非 12 波 nodeIndex！）
   const mechRng = makeSeededRng(sim.rngState + sim.nodeIndex * 4999 + 17);
-  const phaseType = sim.nodeIndex === 0 ? 'lane' : sim.nodeIndex === 2 ? 'objective' : 'teamfight';
+  const phaseType = stageGroup === 0 ? 'lane' : stageGroup === 2 ? 'objective' : 'teamfight';
   const rawMechs = rollChampionMechanicsForPhase({
     bluePlayers: sim.teams.BLUE.players,
     redPlayers: sim.teams.RED.players,
@@ -1469,51 +1472,51 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const userMechObjBonus = userMechs.reduce((s, m) => s + (m.objectiveBonus || 0), 0);
   const enemyMechObjBonus = enemyMechs.reduce((s, m) => s + (m.objectiveBonus || 0), 0);
 
-  // 2. 玩家真实装备/真眼/闪现 vs 敌方对称装备/视野/保命装评估
+  // 2. 玩家真实装备/真眼/闪现 vs 敌方对称装备/视野/保命装评估（全部严格按 stageGroup 0~3 判定！）
   const protag = getProtagonist(sim);
   const invEval = evaluateInventoryCombatState(sim.shop?.inventoryIds || []);
   const invState = { ...invEval.flags, flashReady: sim.shop?.flashReady !== false };
   const itemEventLogs = [];
   let itemEventBonus = 0;
 
-  if (sim.nodeIndex >= 1) {
+  if (sim.nodeIndex >= 2) {
     const unspent = sim.shop?.unspentGold || 0;
     const itemCount = (sim.shop?.inventoryIds || []).length;
     const expectedProtagPower = Math.max(0, ((protag?.gold || 500) - 500) / 1400);
-    if (itemCount === 0 && unspent >= 1500) {
-      itemEventBonus -= 3.2;
-      itemEventLogs.push(`⚠️ 身上揣着 ${unspent}G 却空着装备栏！缺乏属性支撑，对拼明显吃亏（-3.2 战力，请打开商店买装备）`);
+    if (itemCount === 0 && unspent >= 2000) {
+      itemEventBonus -= 2.0;
+      itemEventLogs.push(`⚠️ 身上揣着 ${unspent}G 却空着装备栏！缺乏属性支撑，对拼吃亏（-2.0 战力，请打开商店买装备）`);
     } else if (invEval.totalPower > 0) {
       // 仅对“高于/低于同经济基准的精明出装差”计入小额加成，避免把正常买装算成全队单边白嫖
-      const relDelta = invEval.totalPower * 0.22 - expectedProtagPower * 0.14;
-      itemEventBonus += Math.max(-1.0, Math.min(2.2, relDelta));
+      const relDelta = invEval.totalPower * 0.20 - expectedProtagPower * 0.13;
+      itemEventBonus += Math.max(-0.9, Math.min(2.0, relDelta));
     }
   }
 
-  if (sim.nodeIndex <= 1) {
+  if (stageGroup <= 1) {
     if (invState.hasControlWard) {
-      itemEventBonus += 1.6;
-      itemEventLogs.push('👁️ 控制守卫立功：提前照出敌方打野绕后动向，反手化险为夷（+1.6 战力）');
-    } else if (sim.shop?.manualShopUsed && rng() < 0.35) {
-      itemEventBonus -= 1.6;
-      itemEventLogs.push('⚠️ 视野缺失被抓：身上未带控制守卫，河道草丛惨遭敌方打野盲视野 Gank（-1.6 战力）');
+      itemEventBonus += 1.4;
+      itemEventLogs.push('👁️ 控制守卫立功：提前照出敌方打野绕后动向，反手化险为夷（+1.4 战力）');
+    } else if (sim.shop?.manualShopUsed && rng() < 0.30) {
+      itemEventBonus -= 1.3;
+      itemEventLogs.push('⚠️ 视野缺失被抓：身上未带控制守卫，河道草丛惨遭敌方打野盲视野 Gank（-1.3 战力）');
     }
-  } else if (sim.nodeIndex >= 2) {
+  } else if (stageGroup >= 2) {
     if (invState.hasZhonya || invState.hasGA || invState.hasQss || invState.hasMaw) {
       const saveName = invState.hasZhonya ? '中娅沙漏' : invState.hasGA ? '守护天使' : invState.hasQss ? '水银饰带' : '饮魔刀';
-      itemEventBonus += 1.8;
-      itemEventLogs.push(`🛡️ 关键保命装生效：【${saveName}】关键时刻规避敌方集火秒杀，团战容错拉满（+1.8 战力）`);
-    } else if (sim.shop?.manualShopUsed && !invState.flashReady && rng() < 0.40) {
-      itemEventBonus -= 1.8;
-      itemEventLogs.push('💀 无保命装且无闪现：团战被敌方开团手精准锁头，未能拉出足够输出（-1.8 战力）');
+      itemEventBonus += 1.6;
+      itemEventLogs.push(`🛡️ 关键保命装生效：【${saveName}】关键时刻规避敌方集火秒杀，团战容错拉满（+1.6 战力）`);
+    } else if (sim.shop?.manualShopUsed && !invState.flashReady && rng() < 0.36) {
+      itemEventBonus -= 1.5;
+      itemEventLogs.push('💀 无保命装且无闪现：团战被敌方开团手精准锁头，未能拉出足够输出（-1.5 战力）');
     }
   }
-  if (invState.hasElixir && sim.nodeIndex >= 3) {
-    itemEventBonus += 1.5;
-    itemEventLogs.push('🧪 500G 终极合剂生效：后期团战属性临时拉满（+1.5 战力）');
+  if (invState.hasElixir && stageGroup >= 3) {
+    itemEventBonus += 1.3;
+    itemEventLogs.push('🧪 500G 终极合剂生效：后期团战属性临时拉满（+1.3 战力）');
   }
 
-  const enemyItemEval = evaluateEnemyInventoryCombatState(enemyTeam, sim.nodeIndex, makeSeededRng(sim.rngState + sim.nodeIndex * 3571));
+  const enemyItemEval = evaluateEnemyInventoryCombatState(enemyTeam, stageGroup, makeSeededRng(sim.rngState + sim.nodeIndex * 3571));
   const enemyItemBonus = realismMode === 'LEGEND' ? enemyItemEval.bonus * 0.55 : enemyItemEval.bonus;
   if (enemyItemEval.logs.length) {
     itemEventLogs.push(...enemyItemEval.logs);
@@ -1566,7 +1569,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     oppTeam: enemyTeam,
     mods: choice.mods,
     oppMods: enemyChoice.mods,
-    nodeIndex: sim.nodeIndex,
+    stageGroup,
     coach: userCoach,
     traitMap,
     realismMode,
@@ -1578,7 +1581,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     oppTeam: userTeam,
     mods: enemyChoice.mods,
     oppMods: choice.mods,
-    nodeIndex: sim.nodeIndex,
+    stageGroup,
     coach: enemyCoach,
     traitMap,
     realismMode,
@@ -1736,6 +1739,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   }
 
   let protagGoldEarnedThisStage = 0;
+  // 真实 LOL 兵线 1:30 才上线，开局第 1 波（0→4m）有效刷钱时间扣除 1.5 分钟空窗
+  const effectiveFarmMin = sim.nodeIndex === 0 ? Math.max(2.0, deltaMin - 1.5) : deltaMin;
 
   for (const side of ['BLUE', 'RED']) {
     const t = sim.teams[side];
@@ -1746,23 +1751,30 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     const isVision = VISION_CHOICES.has(sideChoice?.id);
     t.players.forEach((p) => {
       const pTr = traitMap.get(p) || {};
-      const laneEdge = Math.max(-10, Math.min(10, roleEdgeByPlayer.get(p) || 0));
-      const laneCsMult = 1 + laneEdge * 0.014;
-      const laneDmgMult = 1 + laneEdge * 0.022 + (pTr.personalCarryBoost || 0) * 0.045;
-      const csRate = p.role === 'SUP' ? 1.35 : p.role === 'JUG' ? 6.2 : 8.4;
-      const macroMult = isMacro ? 1.15 : 1.0;
-      const combatMult = isCombat ? 1.14 : 1.0;
-      const gainCs = Math.round(deltaMin * csRate * macroMult * (pTr.csMult || 1) * laneCsMult * (isWin ? 1.04 : 0.96) + (rng() - 0.4) * 3.5);
-      const gainGold = Math.round(deltaMin * (isMacro ? 148 : 132) + Math.max(1, gainCs) * (p.role === 'SUP' ? 28 : 21) + Math.max(0, laneEdge) * 18);
+      const laneEdge = Math.max(-8, Math.min(8, roleEdgeByPlayer.get(p) || 0));
+      const laneCsMult = 1 + laneEdge * 0.0065;
+      const laneDmgMult = 1 + laneEdge * 0.02 + (pTr.personalCarryBoost || 0) * 0.045;
+      const csRate = p.role === 'SUP' ? 1.3 : p.role === 'JUG' ? 6.0 : 8.2;
+      const macroMult = isMacro ? 1.07 : 1.0;
+      const combatMult = isCombat ? 1.12 : 1.0;
+      const gainCs = Math.round(effectiveFarmMin * csRate * macroMult * (pTr.csMult || 1) * laneCsMult * (isWin ? 1.02 : 0.98) + (rng() - 0.45) * 2.5);
+      // 真实职业赛自然工资 + 补刀经济（去除夸张空气加钱，30分钟胜方总经济稳在 53k-58k）
+      const passivePerMin = p.role === 'SUP' ? (isMacro ? 152 : 145) : (isMacro ? 114 : 106);
+      const csUnitGold = p.role === 'SUP' ? 18 : 20;
+      const plateTrickle = Math.max(0, Math.round(laneEdge * 4));
+      // 落后方兵线回推高地集中收线补经济（真实 LOL 守高地回血机制，防同级强队莫名滚出 17k+ 畸形差）
+      const sideGoldDiffNow = side === 'BLUE' ? curBlueGoldDiff : -curBlueGoldDiff;
+      const catchupBonus = sideGoldDiffNow <= -4500 ? Math.min(180, Math.round((-sideGoldDiffNow - 3500) * 0.025)) : 0;
+      const gainGold = Math.round(effectiveFarmMin * passivePerMin + Math.max(1, gainCs) * csUnitGold + plateTrickle + catchupBonus);
       p.cs += Math.max(1, gainCs);
       p.gold += gainGold;
       if (p === protag) protagGoldEarnedThisStage += gainGold;
-      p.damage += Math.round(deltaMin * (p.role === 'SUP' ? 310 : 620) * combatMult * Math.max(0.7, laneDmgMult) * (isWin ? 1.12 : 0.94));
-      p.taken += Math.round(deltaMin * (p.champArchetype === 'engage' || p.role === 'TOP' ? 860 : 510) * combatMult);
+      p.damage += Math.round(effectiveFarmMin * (p.role === 'SUP' ? 300 : 600) * combatMult * Math.max(0.7, laneDmgMult) * (isWin ? 1.10 : 0.95));
+      p.taken += Math.round(effectiveFarmMin * (p.champArchetype === 'engage' || p.role === 'TOP' ? 840 : 500) * combatMult);
       const baseVisRate = p.role === 'SUP' ? 2.4 : p.role === 'JUG' ? 1.4 : 0.85;
       const awFactor = 0.8 + ((Number(p.ability?.意识) || p.ovr) / 100) * 0.4;
       const visMult = isVision ? 1.35 : 1.0;
-      p.vision = (p.vision || 0) + Math.max(1, Math.round(deltaMin * baseVisRate * awFactor * visMult * (isWin ? 1.08 : 0.95)));
+      p.vision = (p.vision || 0) + Math.max(1, Math.round(deltaMin * baseVisRate * awFactor * visMult * (isWin ? 1.06 : 0.96)));
       p.alive = true;
       p.justKilled = false;
     });
@@ -1839,10 +1851,14 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
         rng
       ) || victimPool[0];
 
+      // 真实 LOL 击杀与终结赏金 + 150G 共享助攻池（绝不再按助攻人数发 3x150=450G！）
+      const shutdownBounty = victim.streak >= 3 ? Math.min(500, (victim.streak - 2) * 150) : 0;
+      const fbBonus = isFirstBloodRound && atkTeam.kills === 0 && defTeam.kills === 0 ? 100 : 0;
+      const killGold = 300 + fbBonus + shutdownBounty;
       killer.k += 1;
       killer.streak += 1;
-      killer.gold += 350;
-      if (killer === protag) protagGoldEarnedThisStage += 350;
+      killer.gold += killGold;
+      if (killer === protag) protagGoldEarnedThisStage += killGold;
       killer.damage += 1200 + Math.round(rng() * 800);
       killer.justKilled = true;
       victim.d += 1;
@@ -1859,13 +1875,15 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
         .filter((p) => p !== killer)
         .sort(() => rng() - 0.5)
         .slice(0, Math.min(3, 1 + Math.floor(rng() * 3)));
+      const assistEach = assistants.length ? Math.max(50, Math.round(150 / assistants.length)) : 0;
       assistants.forEach((ap) => {
         ap.a += 1;
-        ap.gold += 150;
-        if (ap === protag) protagGoldEarnedThisStage += 150;
+        ap.gold += assistEach;
+        if (ap === protag) protagGoldEarnedThisStage += assistEach;
         ap.damage += 450;
       });
-      killLines.push(`${killer.fullName}(${killer.champName}) 击杀 ${victim.fullName}(${victim.champName})`);
+      const bountyTag = shutdownBounty > 0 ? `【终结 +${shutdownBounty}G】` : '';
+      killLines.push(`${killer.fullName}(${killer.champName}) 击杀 ${victim.fullName}(${victim.champName})${bountyTag}`);
     }
   };
 
@@ -2026,7 +2044,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   } else if (node.id === 'MID_1' || node.id === 'MID_3') {
     const tGain = outcomeTier === 'CRUSH' ? 2 : 1;
     wTeam.towers = Math.min(11, wTeam.towers + tGain);
-    addTeamGold(wTeam, tGain * 160);
+    addTeamGold(wTeam, tGain * 110);
     objLogs.push(`${wTeam.tag} 推掉 ${tGain} 座防御塔`);
   } else if (node.id === 'MID_2') {
     if (sim.mechanics.hasHerald) {
@@ -2038,12 +2056,12 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     }
     const tGain = outcomeTier === 'CRUSH' ? 2 : 1;
     wTeam.towers = Math.min(11, wTeam.towers + tGain);
-    addTeamGold(wTeam, tGain * 150);
+    addTeamGold(wTeam, tGain * 110);
     objLogs.push(`${wTeam.tag} 借资源推掉 ${tGain} 座外塔`);
   } else if (node.id === 'BARON_1') {
     if (sim.mechanics.hasAtakhan && objTeam.atakhan === 0) {
       objTeam.atakhan += 1;
-      addTeamGold(objTeam, 250);
+      addTeamGold(objTeam, 200);
       objLogs.push(`${objTeam.tag} 抢下厄塔汗全队增益`);
     } else {
       objTeam.dragons += 1;
@@ -2051,12 +2069,12 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     }
   } else if (node.id === 'BARON_2') {
     objTeam.barons += 1;
-    addTeamGold(objTeam, 350);
+    addTeamGold(objTeam, 300);
     objLogs.push(`${objTeam.tag} 拿下纳什男爵`);
   } else if (node.id === 'BARON_3') {
     const tGain = outcomeTier === 'CRUSH' ? 2 : 1;
     wTeam.towers = Math.min(11, wTeam.towers + tGain);
-    addTeamGold(wTeam, 200);
+    addTeamGold(wTeam, tGain * 110);
     objLogs.push(`${wTeam.tag} 借推进节奏拔掉 ${tGain} 座防御塔`);
   } else if (node.id === 'FINAL_1') {
     objTeam.dragons += 1;
@@ -2070,6 +2088,14 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   } else {
     wTeam.towers = Math.min(11, Math.max(wTeam.towers + 2, 9));
     objLogs.push(sim.mechanics.hasElderDragon ? `${objTeam.tag} 掌控终极龙区，${wTeam.tag} 赢下决战直扑主水晶` : `${wTeam.tag} 赢下终极团战一波推平水晶`);
+  }
+
+  // 战略点赏金（Objective Bounty）：落后 ≥3.5k 的一方抢回资源或赢下团战时获得翻盘赏金，防经济差无上限滚成 20k+
+  const wPrevBehind = (fightWinnerSide === 'BLUE' ? -prevGoldDiff : prevGoldDiff);
+  if (!isMacroExchange && wPrevBehind >= 3500) {
+    const bountyPerPlayer = wPrevBehind >= 7000 ? 160 : 110;
+    addTeamGold(wTeam, bountyPerPlayer);
+    objLogs.push(`💰 战略点赏金触发：${wTeam.tag} 逆境扳回一城，全队额外追回 +${bountyPerPlayer * 5}G 赏金`);
   }
 
   // 每次决策后自动消耗一次性消耗品（真眼、红药、400先知、500G合剂），绝不买一次永久白嫖！
@@ -2467,7 +2493,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
 
   // (B) 第 3 阶段 29m 结束后超大优势，或第 4 阶段第 2 波（35m）碾压且推塔≥7：直接一波结束比赛！
   const midStompEnd =
-    (node.id === 'BARON_3' && Math.abs(goldDiff) >= 9000 && Math.max(sim.teams.BLUE.towers, sim.teams.RED.towers) >= 7) ||
+    (node.id === 'BARON_3' && Math.abs(goldDiff) >= 8500 && Math.max(sim.teams.BLUE.towers, sim.teams.RED.towers) >= 6) ||
     (node.id === 'FINAL_2' && outcomeTier === 'CRUSH' && Math.max(sim.teams.BLUE.towers, sim.teams.RED.towers) >= 7);
 
   // (C) 第 4 阶段 38m 结束后：若依然胶着，动态追加 Stage 5（45 分钟膀胱加时）
