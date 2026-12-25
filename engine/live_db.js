@@ -338,6 +338,8 @@ export function resolvePlayerSeasonProfile({
       return {
         foundInDb: true,
         isCustom: false,
+        id: hit.person.id,
+        key: hit.key,
         ability,
         ovr: calcOvr(ability, role),
         signatures: sigs,
@@ -345,6 +347,26 @@ export function resolvePlayerSeasonProfile({
         majorEvents: change?.majorEvents || [],
       };
     }
+  }
+
+  // 库内有档案但暂无逐赛季十维表（如教练兼选手期或新增档案）：仍标记命中并保留性格与绝活，十维按战队层级生成
+  if (hit && hit.person) {
+    const baseAbility = buildRosterStats(tier, role, seedBias, ign);
+    const adjusted = ovrDelta
+      ? Object.fromEntries(ABILITY_DIMS.map((d) => [d, Math.min(99, Math.max(45, Math.round(baseAbility[d] + ovrDelta)))]))
+      : baseAbility;
+    const sigs = (hit.person.signatures || []).filter((sg) => (typeof sg === 'object' ? (sg.fromS || 1) : 1) <= sNum);
+    return {
+      foundInDb: true,
+      isCustom: false,
+      id: hit.person.id,
+      key: hit.key,
+      ability: adjusted,
+      ovr: calcOvr(adjusted, role),
+      signatures: sigs,
+      trait: hit.person.trait || '',
+      majorEvents: change?.majorEvents || [],
+    };
   }
 
   // 兜底：早期/冷门/海外小赛区未建档选手，按战队层级生成能力值

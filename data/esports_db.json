@@ -1,7 +1,7 @@
 {
   "version": "2.2.3",
   "generatedAt": "2026-12-18",
-  "peopleCount": 960,
+  "peopleCount": 972,
   "clubCount": 90,
   "people": {
     "369": {
@@ -19294,7 +19294,7 @@
         "卖票小子",
         "上单混子",
         "大赛隐身",
-        "Curse"
+        "Curse(陈晨)"
       ],
       "signatures": [
         {
@@ -41756,7 +41756,6 @@
         "改名狂魔",
         "黑暗势力最后守夜人",
         "马哥御用老搭档",
-        "Amazing",
         "Five",
         "小五（2016.07）",
         "改名狂魔（2020.03）"
@@ -69909,7 +69908,8 @@
       "id": "Mithy",
       "name": "Alfonso Aguirre",
       "types": [
-        "选手"
+        "选手",
+        "教练"
       ],
       "birth": "1994-10-05",
       "role": "SUP",
@@ -69996,11 +69996,18 @@
       "coachPeriods": [
         {
           "from": 2020,
-          "to": 2027,
-          "role": "主教练",
-          "note": "执教 FNC/C9/100T/FLY/TH，2026年底回归 G2 主帅"
+          "to": 2026,
+          "role": "主教练/助教",
+          "note": "2020 起退役转型名帅，历任 Fnatic、Cloud9（夺 LCS 冠军）、100T 与 FLY 教练组"
         }
-      ]
+      ],
+      "coachStats": {
+        "draft": 87,
+        "macro": 88,
+        "adapt": 85,
+        "morale": 86,
+        "style": "欧美运营大脑与BP教练"
+      }
     },
     "pobelter": {
       "id": "Pobelter",
@@ -71243,10 +71250,11 @@
       "id": "Mafa",
       "name": "元相延",
       "types": [
+        "选手",
         "教练"
       ],
       "birth": "1992-10-30",
-      "role": "教练 / 战术教练",
+      "role": "SUP",
       "trait": "战术与复盘型教练，偏对线与视野细节",
       "aliases": [
         "Mafa",
@@ -71254,14 +71262,22 @@
       ],
       "signatures": [],
       "seasonStats": {},
-      "summary": "ID: Mafa\n姓名: 元相延\n出生年月日: 1992-10-30\n位置: 教练 / 战术教练\n职业轨迹: S5-S9 IG 教练组（2018 世界冠军教练组）、S16 年初回归任 IG 主教练（第一赛段后卸任）\n执教风格: 战术与复盘型教练，偏对线与视野细节\n招牌体系: IG 2018 的“三线压制 + 野区入侵”\n名场面与梗: \n  - 2018-11｜S8 决赛 IG 3-0 FNC，教练组夺冠\n黑称: 无稳定黑称（论坛多用本名或 ID 代称）\n黑料争议:\n  - 无公开可靠黑料\n性格标签: 低调、执行力强\n说话方式: 语速慢，韩语经翻译\n五维能力: BP 84 / 培养 86 / 管理 78 / 复盘 90 / 临场 82",
+      "summary": "ID: Mafa\n姓名: 元相延（Won Sang-yeon）\n常用位置: 辅助（S3 KT Bullets 功勋辅助，2015 起转型 S8 IG 世界冠军教练组成员！）\n曾用与现用ID:\n- Mafa（2012-2014 选手期｜KT Rolster Bullets（2013 OGN 夏亚 & 2014 IEM8 世界冠军！）；2015 至今转型教练）\n---\nID: Mafa\n姓名: 元相延\n出生年月日: 1992-10-30\n位置: 教练 / 战术教练\n职业轨迹: S5-S9 IG 教练组（2018 世界冠军教练组）、S16 年初回归任 IG 主教练（第一赛段后卸任）\n执教风格: 战术与复盘型教练，偏对线与视野细节\n招牌体系: IG 2018 的“三线压制 + 野区入侵”\n名场面与梗: \n  - 2018-11｜S8 决赛 IG 3-0 FNC，教练组夺冠\n黑称: 无稳定黑称（论坛多用本名或 ID 代称）\n黑料争议:\n  - 无公开可靠黑料\n性格标签: 低调、执行力强\n说话方式: 语速慢，韩语经翻译\n五维能力: BP 84 / 培养 86 / 管理 78 / 复盘 90 / 临场 82",
       "coachStats": {
         "draft": 84,
         "macro": 86,
         "adapt": 85,
         "morale": 85,
         "style": "S8冠军战术助教/细致对线与视野复盘"
-      }
+      },
+      "coachPeriods": [
+        {
+          "from": 2015,
+          "to": 2026,
+          "role": "主教练/战术教练",
+          "note": "2015 起转型名帅，执教 IG（S8 世界冠军助教/BP 核心！）、GEN 与 NS 教练组"
+        }
+      ]
     },
     "kezman": {
       "id": "Kezman",
@@ -71603,6 +71619,7 @@
       "id": "Assassin",
       "name": "周翼翔",
       "types": [
+        "选手",
         "教练"
       ],
       "birth": "1995-09-29",
@@ -71621,7 +71638,15 @@
         "adapt": 82,
         "morale": 80,
         "style": "职业赛训教练/均衡阵容与常规运营"
-      }
+      },
+      "coachPeriods": [
+        {
+          "from": 2016,
+          "to": 2026,
+          "role": "教练",
+          "note": "早年退役转型 LPL/LDL 教练"
+        }
+      ]
     },
     "corgi": {
       "id": "CorGi",
@@ -74584,12 +74609,15 @@
       "id": "Joker(赵在邑)",
       "name": "赵在邑",
       "types": [
+        "选手",
         "教练"
       ],
       "aliases": [
         "Joker_KR",
         "조재읍",
-        "赵在邑"
+        "赵在邑",
+        "Joker(赵在邑)",
+        "Cho Jae-eup"
       ],
       "coachStats": {
         "draft": 84,
@@ -74598,7 +74626,16 @@
         "morale": 86,
         "style": "LCK实战派监督/善用临场指挥与语音复盘"
       },
-      "summary": "ID: Joker(赵在邑)\n姓名: 赵在邑（조재읍）\n出生年月日: 1991-03-04（韩国）\n位置: 主教练 / 监督\n职业轨迹: 前 LCK SB（SANDBOX）辅助选手；2024 AL 监督 / BRO 教练、2025 BFX 教练（辅佐 Ryu）、2026 DRX（Kiwoom DRX）监督\n执教风格: 辅助出身，擅长视野布置、下路对线细节与临场语音指挥调度\n招牌体系: DRX/BFX 的“视野反打 + 双 C 发育”体系\n名场面与梗: \n  - 2026｜执教 DRX 期间因高频且精准活用“教练语音”获称“赵帕戈”\n黑称: 赵帕戈\n黑料争议:\n  - 无公开可靠黑料\n性格标签: 沉稳、实战派\n说话方式: 语速平稳，注重实战细节\n五维能力: BP 84 / 培养 84 / 管理 86 / 复盘 85 / 临场 86"
+      "summary": "ID: Joker(赵在邑)\n姓名: 赵在邑（조재읍）\n出生年月日: 1991-03-04（韩国）\n位置: 主教练 / 监督\n职业轨迹: 前 LCK SB（SANDBOX）辅助选手；2024 AL 监督 / BRO 教练、2025 BFX 教练（辅佐 Ryu）、2026 DRX（Kiwoom DRX）监督\n执教风格: 辅助出身，擅长视野布置、下路对线细节与临场语音指挥调度\n招牌体系: DRX/BFX 的“视野反打 + 双 C 发育”体系\n名场面与梗: \n  - 2026｜执教 DRX 期间因高频且精准活用“教练语音”获称“赵帕戈”\n黑称: 赵帕戈\n黑料争议:\n  - 无公开可靠黑料\n性格标签: 沉稳、实战派\n说话方式: 语速平稳，注重实战细节\n五维能力: BP 84 / 培养 84 / 管理 86 / 复盘 85 / 临场 86",
+      "role": "SUP",
+      "coachPeriods": [
+        {
+          "from": 2021,
+          "to": 2026,
+          "role": "主教练/教练",
+          "note": "退役后转型 LCK 教练，2026 出任 DRX 主教练"
+        }
+      ]
     },
     "炫神": {
       "id": "炫神",
@@ -74616,6 +74653,361 @@
         "准时不早退的炫神"
       ],
       "summary": "ID: 炫神（Last炫神丶zz）\n姓名: 许昊龙\n出生年月日: 1999-04-05（福建福州）\n身份定位: 英雄联盟国服顶尖 Carry 上单路人王 / 顶流抽象整活游戏主播 & 二路解说\n所属赛区与平台: LPL 生态 / 曾播斗鱼、虎牙、抖音、B站\n招牌绝活: 杰斯、锐雯、剑姬（S6 艾欧尼亚电信一区首个最强王者，早年被称“小 TheShy”）\n代表热梗与外号: 炫狗、炫酱、福州真龙、准时不早退的炫神、炫家军；弹幕高频刷“炫炫炫”、“我是狗”、“就这？”\n直播风格: 从早年腼腆技术流演变为极致嘴臭整活、高强度与弹幕互喷的抽象顶流，常因红温对线产出海量 B 站鬼畜切片\n黑料争议:\n  - 2025-08｜LPL 二路解说风波｜在 LPL 赛事二路直播间因多次使用针对选手（如 IG 选手）的不当黑称言论，遭粉丝大规模投诉，官方取消其 LPL 二路解说资格\n性格标签: 嘴硬心直、极易红温、节目效果拉满\n说话方式: 福建口音带高频反问与嘲讽，单杀必喊“就这？”，破防时语速极快"
+    },
+    "amazing": {
+      "id": "Amazing",
+      "name": "Maurice Stückenschneider",
+      "types": [
+        "选手",
+        "教练"
+      ],
+      "birth": "1994-04-03",
+      "role": "JUG",
+      "trait": "性格极其自信直率的德国野王（S4 TSM 夺冠、S5 Origen 杀入世界赛四强，退役后转型欧美分析师与教练）",
+      "aliases": [
+        "Amazing",
+        "Amazingx",
+        "Maurice Stückenschneider",
+        "德国野王",
+        "Origen打野",
+        "TSM打野"
+      ],
+      "signatures": [
+        [
+          "LeeSin",
+          92
+        ],
+        [
+          "Elise",
+          92
+        ],
+        [
+          "Gragas",
+          91
+        ],
+        [
+          "RekSai",
+          90
+        ]
+      ],
+      "coachStats": {
+        "draft": 82,
+        "macro": 84,
+        "adapt": 82,
+        "morale": 83,
+        "style": "德式严谨节奏分析"
+      },
+      "coachPeriods": [
+        {
+          "from": 2020,
+          "to": 2026,
+          "role": "教练/LEC官方分析师",
+          "note": "2019 底淡出赛场后转型欧美战队教练与官方解说分析台常客"
+        }
+      ],
+      "summary": "ID: Amazing\n姓名: Maurice Stückenschneider\n生日: 1994-04-03\n常用位置: 打野（2020 后转型教练与官方分析师）\n曾用与现用ID:\n- Amazing（2013-2019｜Copenhagen Wolves、**TSM（2014 NA LCS 夏冠 & S4 世界赛八强！）**、**Origen（S5 全球总决赛四强！）**、Fnatic、Schalke 04 及 100 Thieves 唯一主 ID）\n昵称: 德国野王 / 神奇哥\n黑称: 英雄池窄（S4 曾因瞎子/蜘蛛被 Ban 遭吐槽）\n性格标签: 性格直爽自信、观点犀利的德国老牌节奏打野\n打法与绝活: 偏向前期野区节奏带动与视野控图的欧陆实用派打野｜代表英雄：李青（S4-S6｜92招牌）、伊莉丝（S4-S6｜92招牌）、古拉加斯（S5-S7｜91招牌）\n伤病隐患: 无公开重大职业伤病记录。\n黑料争议:\n- 2015-10｜随 xPeke 组建黑马 Origen 从次级联赛一路杀入 S5 世界赛四强，创造欧美奇迹。"
+    },
+    "dylanfalco": {
+      "id": "Dylan Falco",
+      "name": "Dylan Falco",
+      "types": [
+        "教练"
+      ],
+      "birth": "1990-06-27",
+      "role": "教练",
+      "trait": "欧美历史最成功主教练之一（执教 FNC 打入 S8 决赛、执教 G2 豪取多座 LEC 冠军！）",
+      "aliases": [
+        "Dylan Falco",
+        "Dylan",
+        "G2主教练",
+        "迪伦教练"
+      ],
+      "coachStats": {
+        "draft": 93,
+        "macro": 92,
+        "adapt": 91,
+        "morale": 89,
+        "style": "欧洲顶级创意BP与多核体系"
+      },
+      "summary": "ID: Dylan Falco\n姓名: Dylan Falco（加拿大）\n位置: 主教练\n职业轨迹: TSM 分析师 → Immortals → **Fnatic（2017–2018，率队夺得 2018 LEC 双冠并杀入 S8 全球总决赛亚军！）** → Schalke 04 → **G2 Esports（2022–2026 春，豪取多座 LEC 冠军并打造欧洲统治级王朝，2026 夏退居二线由 Perkz 接班！）**\n执教风格: 兼具极高纪律性与天马行空摇摆 BP 的欧美第一梯队名帅。\n五维能力: BP 93 / 培养 90 / 管理 90 / 复盘 92 / 临场 91"
+    },
+    "grabbz": {
+      "id": "GrabbZ",
+      "name": "Fabian Lohmann",
+      "types": [
+        "教练"
+      ],
+      "birth": "1995-04-29",
+      "role": "教练",
+      "trait": "S9 G2 传奇大满贯王朝主教练（2019 MSI 冠军 & S9 世界赛亚军，2025–2026 执教 Fnatic）",
+      "aliases": [
+        "GrabbZ",
+        "Fabian Lohmann",
+        "格拉布兹",
+        "G2冠军教练",
+        "FNC主教练"
+      ],
+      "coachStats": {
+        "draft": 91,
+        "macro": 90,
+        "adapt": 92,
+        "morale": 94,
+        "style": "更衣室减压与极速放飞快乐BP"
+      },
+      "summary": "ID: GrabbZ\n姓名: Fabian Lohmann（德国）\n位置: 主教练\n职业轨迹: ROCCAT → **G2 Esports（2018–2021，执教史上最强欧洲银河战舰夺得 2019 MSI 冠军、四连 LEC 冠军 & S9 世界赛亚军！）** → Team BDS → **Fnatic（2025–2026 主教练，2026 赛季末离任）**\n执教风格: 极擅长安抚明星选手心态、激发更衣室幽默氛围的冠军名帅（常被 G2 队员当面吐槽 BP 却无比信任）。\n五维能力: BP 91 / 培养 88 / 管理 94 / 复盘 90 / 临场 92"
+    },
+    "yamatocannon": {
+      "id": "YamatoCannon",
+      "name": "Jakob Mebdi",
+      "types": [
+        "教练"
+      ],
+      "birth": "1995-12-30",
+      "role": "教练",
+      "trait": "标志性低音炮演讲大师（首位执教 LCK 战队 SANDBOX 的西方主教练！）",
+      "aliases": [
+        "YamatoCannon",
+        "Jakob Mebdi",
+        "番茄大炮",
+        "低音炮教练"
+      ],
+      "coachStats": {
+        "draft": 85,
+        "macro": 86,
+        "adapt": 86,
+        "morale": 95,
+        "style": "铁血激情演讲与凝聚力大师"
+      },
+      "summary": "ID: YamatoCannon\n姓名: Jakob Mebdi（瑞典）\n位置: 主教练 / 官方解说嘉宾\n职业轨迹: Splyce → Team Vitality（S8 世界赛爆冷击败 RNG/GEN）→ **SANDBOX Gaming（2020 成为史上首位执教 LCK 的西方主教练！）** → Fnatic（2021–2022）→ Karmine Corp（2024）\n执教风格: 拥有极具磁性的低音炮嗓音与电影级更衣室动员演说，擅长点燃草根战队斗志。\n五维能力: BP 85 / 培养 87 / 管理 95 / 复盘 86 / 临场 86"
+    },
+    "mac": {
+      "id": "Mac",
+      "name": "James MacCormack",
+      "types": [
+        "教练"
+      ],
+      "birth": "1995-03-19",
+      "role": "教练",
+      "trait": "两夺 LEC 年度最佳教练的 MAD Lions 冠军教父（2021 双冠 & 2023 春冠）",
+      "aliases": [
+        "Mac",
+        "James MacCormack",
+        "MAD冠军教练"
+      ],
+      "coachStats": {
+        "draft": 89,
+        "macro": 89,
+        "adapt": 88,
+        "morale": 91,
+        "style": "新人培养与数据化团战运营"
+      },
+      "summary": "ID: Mac\n姓名: James MacCormack（英国）\n位置: 主教练\n职业轨迹: Splyce → **MAD Lions（2020–2023，率青春风暴打破 G2/FNC 垄断夺得 2021 春夏双冠与 2023 春冠，两获 LEC 最佳教练！）** → Team Vitality（2024–2025）\n执教风格: 极其擅长挖掘并培养年轻新人、打造团结默契的欧洲团战强队。\n五维能力: BP 89 / 培养 93 / 管理 91 / 复盘 89 / 临场 88"
+    },
+    "melzhet": {
+      "id": "Melzhet",
+      "name": "Tomás Campelos Fernández",
+      "types": [
+        "教练"
+      ],
+      "birth": "1996-05-14",
+      "role": "教练",
+      "trait": "西班牙新生代铁血名帅（执教 Movistar KOI 至 2028，率全西班底杀入世界赛）",
+      "aliases": [
+        "Melzhet",
+        "Tomás Campelos Fernández",
+        "MKOI主教练"
+      ],
+      "coachStats": {
+        "draft": 88,
+        "macro": 87,
+        "adapt": 88,
+        "morale": 90,
+        "style": "高强度赛训纪律与新锐进攻体系"
+      },
+      "summary": "ID: Melzhet\n姓名: Tomás Campelos Fernández（西班牙）\n位置: 主教练\n职业轨迹: Movistar Riders（西班牙次级霸主）→ **MAD Lions KOI / Movistar KOI（2024–2026 主教练，率年轻阵容连战 S14/S15/S16 并获俱乐部续约至 2028！）**\n执教风格: 注重高强度训练纪律与野辅进攻联动的新生代欧洲名帅。\n五维能力: BP 88 / 培养 91 / 管理 90 / 复盘 88 / 临场 88"
+    },
+    "reapered": {
+      "id": "Reapered",
+      "name": "福汉奎",
+      "types": [
+        "选手",
+        "教练"
+      ],
+      "birth": "1992-01-23",
+      "role": "TOP",
+      "trait": "欧美历史最传奇韩援名帅（S2 Azubu Blaze 冠军上单，执教 C9 杀入 S8 四强、执教 100T 夺冠、2026 赴欧执教 KC！）",
+      "aliases": [
+        "Reapered",
+        "福汉奎",
+        "Bok Han-gyu",
+        "大木老师",
+        "C9教父",
+        "四届LCS最佳教练"
+      ],
+      "coachStats": {
+        "draft": 92,
+        "macro": 91,
+        "adapt": 90,
+        "morale": 89,
+        "style": "韩式铁血纪律融合欧美创意奇招"
+      },
+      "coachPeriods": [
+        {
+          "from": 2015,
+          "to": 2026,
+          "role": "主教练",
+          "note": "执教 EDG、Cloud9（S8 四强 & 四获最佳教练）、100T（2021 夏冠）及 2026 欧洲 KC 主教练"
+        }
+      ],
+      "summary": "ID: Reapered\n姓名: 福汉奎（Bok Han-gyu / 복한규）\n生日: 1992-01-23\n位置: 前传奇上单 / 世界级主教练\n职业轨迹: 选手期为 Azubu Blaze 2012 OGN 初代冠军上单；转型教练后历任 EDG（2015 MSI 冠军教练组！）→ **Cloud9（2016–2020 & 2024–2025，率队创北美历史杀入 S8 世界赛四强并四夺 LCS 最佳教练！）** → **100 Thieves（2021 夏冠）** → **Karmine Corp（2026 赴欧执教！）**\n执教风格: 擅长化腐朽为神奇、大胆在世界赛祭出奇招英雄的欧美传奇教父。\n五维能力: BP 92 / 培养 92 / 管理 90 / 复盘 91 / 临场 90"
+    },
+    "spawn": {
+      "id": "Spawn",
+      "name": "Jake Tiberi",
+      "types": [
+        "教练"
+      ],
+      "birth": "1991-09-25",
+      "role": "教练",
+      "trait": "澳洲铁血战术大师（2024–2026 执教 Team Liquid 豪取北美冠军并带队在国际赛硬刚中韩！）",
+      "aliases": [
+        "Spawn",
+        "Jake Tiberi",
+        "TL主教练",
+        "澳洲名帅"
+      ],
+      "coachStats": {
+        "draft": 90,
+        "macro": 92,
+        "adapt": 89,
+        "morale": 91,
+        "style": "极致换线运营与严密视野纪律"
+      },
+      "summary": "ID: Spawn\n姓名: Jake Tiberi（澳大利亚）\n位置: 主教练\n职业轨迹: 大洋洲 OPL 解说与教练 → Team Liquid Academy → **Team Liquid（2024–2026 主教练，率 TL 重夺北美联赛冠军并在 2024 MSI/EWC 与 2025–2026 国际赛场打出北美最高运营水准！）**\n执教风格: 以极致严密的换线设计、前期资源运营与坦诚直接的更衣室沟通著称。\n五维能力: BP 90 / 培养 90 / 管理 91 / 复盘 92 / 临场 89"
+    },
+    "nukeduck": {
+      "id": "Nukeduck",
+      "name": "Erlend Våtevik Holm",
+      "types": [
+        "选手",
+        "教练"
+      ],
+      "birth": "1996-05-08",
+      "role": "MID",
+      "trait": "挪威“核弹鸭”中单转名帅（2024–2025 执教 FlyQuest 夺冠并在 S14 八强与 GEN 打满五局震惊世界！）",
+      "aliases": [
+        "Nukeduck",
+        "Erlend Holm",
+        "核弹鸭",
+        "FLY冠军教练"
+      ],
+      "coachStats": {
+        "draft": 91,
+        "macro": 89,
+        "adapt": 92,
+        "morale": 88,
+        "style": "天马行空黑科技BP（稻草人/努努/瑟提）"
+      },
+      "coachPeriods": [
+        {
+          "from": 2023,
+          "to": 2026,
+          "role": "主教练/教练",
+          "note": "执教 100T、FlyQuest（2024–2025 夺冠 & S14 八强五局血战 GEN！）及 2026 Team Heretics"
+        }
+      ],
+      "summary": "ID: Nukeduck\n姓名: Erlend Våtevik Holm（挪威）\n生日: 1996-05-08\n位置: 前 LEC 十年传奇中单 / 名帅\n职业轨迹: 选手期效力 Lemondogs（S3 世界赛）、VIT、S04、OG、XL 长达十年；转型教练后执教 100T → **FlyQuest（2024–2025 主教练，率队连夺北美冠军并在 S14 八强靠黑科技 BP 逼出 GEN 生死第五局！）** → **Team Heretics（2026 夏回归欧洲）**\n执教风格: 敢在世界赛生死局掏出努努、稻草人、萨勒芬妮等奇招的黑科技 BP 鬼才。\n五维能力: BP 91 / 培养 87 / 管理 88 / 复盘 89 / 临场 92"
+    },
+    "parth": {
+      "id": "Parth",
+      "name": "Parth Naidu",
+      "types": [
+        "教练"
+      ],
+      "birth": "1990-08-12",
+      "role": "教练",
+      "trait": "TSM 黄金王朝功勋主帅兼总经理（率 Bjergsen/Doublelift 豪取多座 NA LCS 冠军）",
+      "aliases": [
+        "Parth",
+        "Parth Naidu",
+        "TSM主教练"
+      ],
+      "coachStats": {
+        "draft": 84,
+        "macro": 86,
+        "adapt": 82,
+        "morale": 86,
+        "style": "数据化赛训与豪门管理"
+      },
+      "summary": "ID: Parth\n姓名: Parth Naidu（美国）\n位置: 主教练 / 战队总经理\n职业轨迹: **Team SoloMid（2015–2021 历任分析师、主教练与总经理，率 TSM 夺得 2016 夏、2017 春夏三连冠及 2020 夏冠！）**\n执教风格: 偏向数据分析与稳健体系运营，是 TSM 鼎盛时代幕后核心支柱。\n五维能力: BP 84 / 培养 85 / 管理 88 / 复盘 87 / 临场 82"
+    },
+    "chawy": {
+      "id": "Chawy",
+      "name": "黄心磊",
+      "types": [
+        "选手",
+        "教练"
+      ],
+      "birth": "1991-11-28",
+      "role": "MID",
+      "trait": "新加坡传奇中单转名帅（TPA/AHQ 名宿，2025–2026 执教 CFO 称霸太平洋联赛 LCP 震撼世界！）",
+      "aliases": [
+        "Chawy",
+        "黄心磊",
+        "Wong Xing Lei",
+        "大将",
+        "CFO主教练"
+      ],
+      "coachStats": {
+        "draft": 90,
+        "macro": 89,
+        "adapt": 90,
+        "morale": 91,
+        "style": "台港澳与东南亚全能赛训大师"
+      },
+      "coachPeriods": [
+        {
+          "from": 2019,
+          "to": 2026,
+          "role": "主教练",
+          "note": "历任 HKA、TSM 及 2025–2026 CTBC Flying Oyster（CFO）主教练，率队连战 FST/MSI/世界赛"
+        }
+      ],
+      "summary": "ID: Chawy\n姓名: 黄心磊（Wong Xing Lei，新加坡）\n生日: 1991-11-28\n位置: 前传奇中单 / 主教练\n职业轨迹: 选手期效力 SGS、TPA、ahq（S5/S6/S7 世界赛）；转型教练后执教 HKA（S9 世界赛）、北美 TSM（2022–2023）及 **CTBC Flying Oyster（CFO，2025–2026 主教练，率 CFO 称霸 LCP 并在 FST/MSI/世界赛屡创佳绩！）**\n执教风格: 精通中英双语、极擅长调教双核对线与快节奏资源团的亚太名帅。\n五维能力: BP 90 / 培养 90 / 管理 91 / 复盘 89 / 临场 90"
+    },
+    "archie": {
+      "id": "Archie",
+      "name": "Trần Minh Nhựt",
+      "types": [
+        "选手",
+        "教练"
+      ],
+      "birth": "1992-07-02",
+      "role": "SUP",
+      "trait": "越南电竞初代教父（S2 西贡小丑传奇元老，执教 GAM Esports 称霸 VCS 多年！）",
+      "aliases": [
+        "Archie",
+        "Trần Minh Nhựt",
+        "越南教父",
+        "GAM主教练",
+        "肥佬"
+      ],
+      "coachStats": {
+        "draft": 87,
+        "macro": 86,
+        "adapt": 89,
+        "morale": 93,
+        "style": "越南铁血疯狗团战与奇招设计"
+      },
+      "coachPeriods": [
+        {
+          "from": 2019,
+          "to": 2025,
+          "role": "主教练",
+          "note": "2019 起转型越南顶级名帅，长期执教 GAM Esports 称霸 VCS 并征战多届 MSI/世界赛至 2025 底"
+        }
+      ],
+      "summary": "ID: Archie\n姓名: Trần Minh Nhựt（越南）\n生日: 1992-07-02\n位置: 前全能元老选手 / 主教练\n职业轨迹: 选手期为 S2 Saigon Jokers 与 S7 GAM 传奇老将；转型教练后执教 Cerberus 与 **GAM Esports（2023–2025 主教练，率 GAM 连夺 VCS 冠军并在 S13 淘汰 TL、S14 闯入瑞士轮！）**\n执教风格: 深谙越南赛区血性团战基因，极擅长激励队伍在国际赛场以弱胜强。\n五维能力: BP 87 / 培养 89 / 管理 93 / 复盘 86 / 临场 89"
     }
   },
   "clubs": {
