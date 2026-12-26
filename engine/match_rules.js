@@ -174,6 +174,211 @@ export function swapSideRosterOverrides(overrides = {}) {
 }
 
 /**
+ * 统一解析 S1–S16 全赛区全赛段的真实赛制（BO1/BO2/BO3/BO5）、赛事标题与全局 BP 开关
+ * 优先级：赛事/轮次显式写出 BO > MVU 显式非默认 BO > S1–S16 历史赛制表 & 正文关键词推导
+ */
+export function resolveMatchFormat({
+  seasonId = 'S15',
+  date = '',
+  region = 'LPL',
+  eventName = '',
+  roundName = '',
+  mvuBo = null,
+  chatText = '',
+  seasonName = '',
+} = {}) {
+  const sm = String(seasonId || 'S15').toUpperCase().match(/S(\d{1,2})/);
+  const seasonNum = sm ? Math.min(16, Math.max(1, Number(sm[1]))) : 15;
+  const year = 2010 + seasonNum;
+  const dm = String(date || '').match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
+  const month = dm ? Number(dm[2]) : 3;
+  const reg = String(region || 'LPL').toUpperCase();
+
+  const cleanStr = (s) => {
+    const t = String(s || '').trim();
+    return /^(暂无|无|none|null|undefined|-)$/i.test(t) ? '' : t;
+  };
+  const ev = cleanStr(eventName);
+  const rd = cleanStr(roundName);
+  const metaText = `${ev} ${rd}`.trim();
+  const recentText = String(chatText || '').slice(-1200);
+  const scanText = metaText || recentText;
+
+  const parseBoVal = (raw) => {
+    if (raw === null || raw === undefined || raw === '') return null;
+    const s = String(raw).toUpperCase();
+    const m = s.match(/BO\s*([1235])/) || s.match(/^([1235])$/);
+    if (!m) return null;
+    return `BO${m[1]}`;
+  };
+
+  const explicitMetaBo = parseBoVal(metaText);
+  const parsedMvuBo = parseBoVal(mvuBo);
+  const explicitChatBo = (() => {
+    const m = recentText.match(/\bBO\s*([1235])\b/i);
+    return m ? `BO${m[1]}` : null;
+  })();
+
+  let inferredBo = 'BO3';
+  let strongRule = false;
+  let inferredFearless = seasonNum >= 15;
+  let defaultTitle = `${seasonName || `${year} ${reg}`} 常规赛`;
+
+  const isPlayoffOrKo = /季后赛|淘汰赛|骑士之路|冒泡赛|资格赛|决赛|半决赛|四强|八强|胜者组|败者组|Playoffs|Knockout|Finals/i.test(scanText);
+  const isFirstStand = /全球先锋赛|先锋赛|First\s*Stand/i.test(scanText);
+  const isWorlds = /全球总决赛|世界赛|Worlds|S\d+\s*总决赛/i.test(scanText);
+  const isMsi = /\bMSI\b|季中冠军赛|季中赛/i.test(scanText);
+  const isEwc = /\bEWC\b|石油杯|电竞世界杯/i.test(scanText);
+  const isDemacia = /德玛西亚杯|德杯/i.test(scanText);
+
+  if (isFirstStand) {
+    defaultTitle = `${year} 全球先锋赛 (First Stand)`;
+    inferredFearless = true;
+    strongRule = true;
+    if (seasonNum >= 16) {
+      // 2026 起扩军 8 队，小组赛与淘汰赛全程 BO5
+      inferredBo = 'BO5';
+    } else {
+      // 2025 首届先锋赛：循环赛 BO3，淘汰赛 BO5
+      inferredBo = /淘汰|半决赛|决赛|四强/.test(scanText) ? 'BO5' : 'BO3';
+    }
+  } else if (isWorlds) {
+    defaultTitle = `S${seasonNum} 全球总决赛`;
+    strongRule = true;
+    const wStage = rd || ev.replace(/全球总决赛|世界赛|S\d+\s*总决赛/gi, '');
+    if (/瑞士轮|Swiss/i.test(scanText)) {
+      inferredBo = /生死|晋级|淘汰|2-0|0-2|2-1|1-2|2-2|2胜|2负/.test(scanText) ? 'BO3' : 'BO1';
+    } else if (/入围赛|Play-?In/i.test(scanText)) {
+      if (seasonNum >= 15) inferredBo = 'BO5';
+      else if (seasonNum === 14) inferredBo = 'BO3';
+      else inferredBo = /小组|循环/.test(scanText) ? 'BO1' : 'BO5';
+    } else if (/小组赛|循环赛/.test(scanText)) {
+      inferredBo = 'BO1';
+    } else if (/八强|四分之一/.test(wStage)) {
+      inferredBo = seasonNum <= 3 ? 'BO3' : 'BO5';
+    } else if (/半决赛|四强|决赛|冠亚|淘汰赛/.test(wStage)) {
+      inferredBo = seasonNum <= 1 ? 'BO3' : 'BO5';
+    } else {
+      inferredBo = 'BO1';
+    }
+  } else if (isMsi) {
+    defaultTitle = `${year} MSI 季中冠军赛`;
+    strongRule = true;
+    if (seasonNum >= 13) {
+      if (/入围赛|Play-?In/i.test(scanText)) inferredBo = seasonNum >= 15 ? 'BO5' : 'BO3';
+      else inferredBo = 'BO5';
+    } else {
+      inferredBo = /淘汰赛|半决赛|决赛|四强/.test(scanText) ? 'BO5' : 'BO1';
+    }
+  } else if (isEwc) {
+    defaultTitle = `${year} EWC 电竞世界杯`;
+    strongRule = true;
+    inferredBo = (!/半决赛/.test(scanText) && /决赛|冠亚/.test(scanText)) ? 'BO5' : 'BO3';
+  } else if (isDemacia) {
+    defaultTitle = `${year} 德玛西亚杯`;
+    strongRule = true;
+    inferredBo = /小组赛|循环/.test(scanText) ? 'BO1' : 'BO5';
+  } else if (seasonNum === 15 && /LPL/.test(reg) && (/第一赛段/.test(scanText) || (!metaText && month <= 2))) {
+    // 2025 (S15) LPL 第一赛段（1-2月）：组内赛与淘汰赛全程 BO5 + 全局无畏征召
+    defaultTitle = '2025 LPL 第一赛段';
+    inferredBo = 'BO5';
+    inferredFearless = true;
+    strongRule = true;
+  } else if (seasonNum === 15 && /LPL/.test(reg) && (/第二赛段/.test(scanText) || (!metaText && month >= 3 && month <= 6))) {
+    defaultTitle = '2025 LPL 第二赛段';
+    inferredFearless = true;
+    if (isPlayoffOrKo) { inferredBo = 'BO5'; strongRule = true; }
+    else if (/小组赛|双循环/.test(scanText)) { inferredBo = 'BO1'; strongRule = true; }
+    else { inferredBo = 'BO3'; }
+  } else if (seasonNum === 15 && /LPL/.test(reg) && (/第三赛段/.test(scanText) || (!metaText && month >= 7 && month <= 9))) {
+    defaultTitle = '2025 LPL 第三赛段';
+    inferredFearless = true;
+    if (isPlayoffOrKo) { inferredBo = 'BO5'; strongRule = true; }
+    else { inferredBo = 'BO3'; }
+  } else if (seasonNum === 16 && /LPL/.test(reg) && (/第一赛段/.test(scanText) || (!metaText && month <= 3))) {
+    // 2026 (S16) LPL 第一赛段：组内赛（登峰/坚毅/涅槃）双循环 BO3，骑士之路与淘汰赛 BO5
+    defaultTitle = '2026 LPL 第一赛段';
+    inferredFearless = true;
+    if (isPlayoffOrKo) { inferredBo = 'BO5'; strongRule = true; }
+    else { inferredBo = 'BO3'; }
+  } else if (seasonNum === 16 && /LPL/.test(reg) && (/第二赛段|第三赛段/.test(scanText) || (!metaText && month >= 4 && month <= 9))) {
+    defaultTitle = /第三赛段/.test(scanText) || (!metaText && month >= 7) ? '2026 LPL 第三赛段' : '2026 LPL 第二赛段';
+    inferredFearless = true;
+    if (isPlayoffOrKo) { inferredBo = 'BO5'; strongRule = true; }
+    else { inferredBo = 'BO3'; }
+  } else if (seasonNum >= 15 && /LCK/.test(reg) && (/LCK\s*Cup|第一赛段|杯赛/i.test(scanText) || (!metaText && month <= 2))) {
+    defaultTitle = `${year} LCK Cup`;
+    inferredFearless = true;
+    if (isPlayoffOrKo) { inferredBo = 'BO5'; strongRule = true; }
+    else { inferredBo = 'BO3'; }
+  } else if (isPlayoffOrKo) {
+    defaultTitle = `${seasonName || `${year} ${reg}`} 季后赛`;
+    inferredBo = seasonNum <= 1 ? 'BO3' : 'BO5';
+    strongRule = true;
+  } else if (
+    (seasonNum >= 3 && seasonNum <= 5 && /LPL/.test(reg)) ||
+    (seasonNum >= 1 && seasonNum <= 4 && /LCK|OGN/.test(reg)) ||
+    (seasonNum === 6 && /LEC|EU/.test(reg))
+  ) {
+    // S3–S5 LPL 常规赛、S1–S4 OGN 小组赛、S6 EU LCS 常规赛：经典 BO2 积分制
+    defaultTitle = `${seasonName || `${year} ${reg}`} ${month >= 6 ? '夏季赛' : '春季赛'}`;
+    inferredBo = 'BO2';
+    strongRule = true;
+  } else if (seasonNum === 14 && /LPL/.test(reg) && (/定组赛|全局|无畏/.test(scanText) || (month >= 6 && month <= 7 && !/MSI|季中/.test(scanText)))) {
+    // 2024 (S14) LPL 夏季赛定组赛：历史首次启用无畏征召（全局 BP）
+    defaultTitle = '2024 LPL 夏季赛定组赛';
+    inferredBo = 'BO3';
+    inferredFearless = true;
+  } else if (/LEC|EU|LCS|NA/.test(reg) && !(seasonNum === 7 && /LCS|NA/.test(reg)) && !(seasonNum === 6 && month >= 6 && /LCS|NA/.test(reg))) {
+    defaultTitle = `${seasonName || `${year} ${reg}`} 常规赛`;
+    inferredBo = 'BO1';
+    strongRule = true;
+  } else {
+    const splitCn = month <= 4 ? '春季赛' : month >= 6 && month <= 8 ? '夏季赛' : '常规赛';
+    defaultTitle = `${seasonName || `${year} ${reg}`} ${splitCn}`;
+    inferredBo = 'BO3';
+  }
+
+  // 全局 BP 显式覆盖检测
+  if (/全局\s*BP|无畏征召|Fearless/i.test(scanText)) inferredFearless = true;
+
+  // 决定最终 BO（严格避免 mvu_zod 默认值 3 覆盖明确的历史 BO5/BO2/BO1 赛制）
+  let finalBo = inferredBo;
+  let reason = '按赛季与赛段历史赛制自动推导';
+  if (explicitMetaBo) {
+    finalBo = explicitMetaBo;
+    reason = '按当前赛事/轮次显式标注赛制';
+  } else if (parsedMvuBo && parsedMvuBo !== 'BO3') {
+    finalBo = parsedMvuBo;
+    reason = '同步角色卡变量 比赛.当前.BO';
+  } else if (parsedMvuBo === 'BO3' && !strongRule) {
+    finalBo = 'BO3';
+    reason = '同步角色卡变量 比赛.当前.BO';
+  } else if (strongRule && explicitChatBo === 'BO3') {
+    finalBo = 'BO3';
+    reason = '正文显式声明 BO3';
+  } else if (!strongRule && explicitChatBo) {
+    finalBo = explicitChatBo;
+    reason = '按正文显式赛制自动识别';
+  }
+
+  // 组装展示用赛事标题（优先保留角色卡真实赛事名 + 轮次）
+  let tournament = defaultTitle;
+  if (ev) {
+    tournament = rd && !ev.includes(rd) ? `${ev} · ${rd}` : ev;
+  } else if (rd) {
+    tournament = `${defaultTitle} · ${rd}`;
+  }
+
+  return {
+    bo: finalBo,
+    tournament,
+    fearless: inferredFearless,
+    reason,
+  };
+}
+
+/**
  * 计算十维综合评分 (OVR)
  */
 export function calcOvr(abilityObj, role = 'MID') {

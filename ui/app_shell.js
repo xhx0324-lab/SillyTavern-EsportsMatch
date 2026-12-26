@@ -7,6 +7,7 @@ import {
   ROLE_CN,
   resolveSeasonMechanics,
   resolveSeasonOpChamps,
+  resolveMatchFormat,
   resolveRosterOverrideKey,
   swapSideRosterOverrides,
   buildRosterStats,
@@ -183,6 +184,7 @@ export class EsportsMatchApp {
 
     this.ctx = readProtagonistContext();
     this.config = this.buildDefaultConfig(this.ctx);
+    this.series.bo = this.config.bo;
     const initYear = Number(String(this.config.date || '').slice(0, 4)) || (2010 + resolveSeasonMechanics(this.config.seasonId, this.config.date).seasonNum);
     this.overlay = loadArchiveOverlay(initYear);
     this.bp = null;
@@ -259,7 +261,7 @@ export class EsportsMatchApp {
     return [...set].filter(Boolean);
   }
 
-  buildDefaultConfig(ctx) {
+  buildDefaultConfig(ctx, recentChat = '') {
     const sId = this.seasons[ctx.seasonId] ? ctx.seasonId : 'S15';
     const seasonObj = this.seasons[sId];
     const teams = seasonObj?.teams || [];
@@ -272,13 +274,23 @@ export class EsportsMatchApp {
       teams.find((t) => t.tag !== userTeamObj.tag) ||
       { tag: 'TES', tier: '顶级豪门', roster: null };
 
-    const mech = resolveSeasonMechanics(sId, ctx.date);
+    const dateStr = ctx.date || `${seasonObj?.year || 2025}-03-15`;
+    const fmt = resolveMatchFormat({
+      seasonId: sId,
+      date: dateStr,
+      region: ctx.region || 'LPL',
+      eventName: ctx.currentMatchEvent || '',
+      roundName: ctx.currentMatchRound || '',
+      mvuBo: ctx.currentMatchBo ?? null,
+      chatText: recentChat,
+      seasonName: seasonObj?.name || sId,
+    });
     return {
       seasonId: sId,
-      date: ctx.date || `${seasonObj?.year || 2025}-03-15`,
-      tournament: `${seasonObj?.name || sId} 常规赛`,
-      bo: 'BO3',
-      fearless: mech.fearlessDefault,
+      date: dateStr,
+      tournament: fmt.tournament,
+      bo: fmt.bo,
+      fearless: fmt.fearless,
       userSide: 'BLUE',
       userRole: ctx.role || 'MID',
       userIgn: ctx.ign || 'Starlight',
@@ -516,11 +528,12 @@ export class EsportsMatchApp {
     }
     const fresh = readProtagonistContext();
     if (fresh.fromLiveCard && this.stage === 'SETUP') {
+      const recentChat = getRecentChatText(3);
       this.ctx = fresh;
-      this.config = this.buildDefaultConfig(fresh);
+      this.config = this.buildDefaultConfig(fresh, recentChat);
+      this.series.bo = this.config.bo;
       const uTag = this.config.userSide === 'BLUE' ? this.config.blueTeamTag : this.config.redTeamTag;
       const eTag = this.config.userSide === 'BLUE' ? this.config.redTeamTag : this.config.blueTeamTag;
-      const recentChat = getRecentChatText(3);
       const detected = detectSideFromChatText(recentChat, uTag, eTag);
       if (detected && detected !== this.config.userSide) {
         this.config.userSide = detected;
@@ -1436,7 +1449,7 @@ export class EsportsMatchApp {
                 <div><label style="font-size:11px;color:#9ba7b8;">日期</label><input type="text" data-cfg="date" class="em-textarea" style="padding:5px;" value="${esc(this.config.date)}" /></div>
                 <div><label style="font-size:11px;color:#9ba7b8;">赛制 / 阵营</label>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
-                    <select data-cfg="bo" class="em-textarea" style="padding:5px;"><option value="BO1" ${this.config.bo === 'BO1' ? 'selected' : ''}>BO1</option><option value="BO3" ${this.config.bo === 'BO3' ? 'selected' : ''}>BO3</option><option value="BO5" ${this.config.bo === 'BO5' ? 'selected' : ''}>BO5</option></select>
+                    <select data-cfg="bo" class="em-textarea" style="padding:5px;"><option value="BO1" ${this.config.bo === 'BO1' ? 'selected' : ''}>BO1</option><option value="BO2" ${this.config.bo === 'BO2' ? 'selected' : ''}>BO2</option><option value="BO3" ${this.config.bo === 'BO3' ? 'selected' : ''}>BO3</option><option value="BO5" ${this.config.bo === 'BO5' ? 'selected' : ''}>BO5</option></select>
                     <select data-cfg="userSide" class="em-textarea" style="padding:5px;"><option value="BLUE" ${this.config.userSide === 'BLUE' ? 'selected' : ''}>蓝方</option><option value="RED" ${this.config.userSide === 'RED' ? 'selected' : ''}>红方</option></select>
                   </div>
                 </div>
@@ -2431,8 +2444,12 @@ export class EsportsMatchApp {
     const sim = this.sim;
     const winTag = sim.teams[sim.winner].tag;
     const mvp = sim.mvp;
-    const maxWins = this.config.bo === 'BO5' ? 3 : this.config.bo === 'BO3' ? 2 : 1;
-    const seriesOver = this.series.scoreBlue >= maxWins || this.series.scoreRed >= maxWins;
+    const isBo2 = this.config.bo === 'BO2';
+    const maxWins = this.config.bo === 'BO5' ? 3 : this.config.bo === 'BO3' ? 2 : isBo2 ? 2 : 1;
+    const seriesOver = isBo2
+      ? (this.series.scoreBlue + this.series.scoreRed >= 2)
+      : (this.series.scoreBlue >= maxWins || this.series.scoreRed >= maxWins);
+    const isBo2Draw = isBo2 && seriesOver && this.series.scoreBlue === 1 && this.series.scoreRed === 1;
     const mvpSplash = mvp?.champId ? `background-image:url('${SPLASH_CDN}${encodeURIComponent(mvp.champId)}_0.jpg')` : '';
 
     const loserSide = sim.winner === 'BLUE' ? 'RED' : 'BLUE';
@@ -2451,7 +2468,7 @@ export class EsportsMatchApp {
       <div style="position:relative;padding:18px 20px;border:1.5px solid #dfc184;background-size:cover;background-position:center 20%;margin-bottom:10px;${mvpSplash}">
         <div style="position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;background:rgba(5,11,22,0.78);padding:12px 16px;">
           <div>
-            <div style="font-size:20px;font-weight:900;color:#fff5dc;">🏆 ${esc(winTag)} 赢得第 ${this.series.gameNum} 局胜利！（${this.series.scoreBlue} : ${this.series.scoreRed}）</div>
+            <div style="font-size:20px;font-weight:900;color:#fff5dc;">🏆 ${esc(winTag)} 赢得第 ${this.series.gameNum} 局胜利！（${this.series.scoreBlue} : ${this.series.scoreRed}）${isBo2Draw ? ' · 🤝 BO2 战平（各积1分）' : ''}</div>
             ${mvp ? `<div style="font-size:13px;color:#ffd875;margin-top:4px;font-weight:700;">👑 本局 MVP：${esc(mvp.fullName)}（${esc(mvp.roleCn)} · ${esc(mvp.champName)}）｜KDA ${esc(mvp.kda)}｜伤占 ${mvp.dmgShare ?? 0}%｜视野 ${mvp.vision ?? 0}｜官方分 ${mvp.rating}</div>` : ''}
             ${sim.svp ? `<div style="font-size:12px;color:#93c5fd;margin-top:2px;font-weight:600;">🛡️ 败方 SVP：${esc(sim.svp.fullName)}（${esc(sim.svp.roleCn)} · ${esc(sim.svp.champName)}）｜KDA ${esc(sim.svp.kda)}｜视野 ${sim.svp.vision ?? 0}｜官方分 ${sim.svp.rating}</div>` : ''}
           </div>
@@ -2554,15 +2571,37 @@ export class EsportsMatchApp {
           swapSideRosterOverrides(this.customRosterOverrides);
         }
         this.config[key] = val;
+        if (key === 'bo') this.series.bo = val;
         if (key === 'blueTeamTag') delete this.customRosterOverrides['SIDE:BLUE'];
         if (key === 'redTeamTag') delete this.customRosterOverrides['SIDE:RED'];
+        if (key === 'date') {
+          const s = this.seasons[this.config.seasonId];
+          const fmt = resolveMatchFormat({
+            seasonId: this.config.seasonId,
+            date: val,
+            region: this.ctx?.region || 'LPL',
+            seasonName: s?.name || this.config.seasonId,
+          });
+          this.config.tournament = fmt.tournament;
+          this.config.bo = fmt.bo;
+          this.config.fearless = fmt.fearless;
+          this.series.bo = fmt.bo;
+        }
         if (key === 'seasonId') {
           this.customRosterOverrides = {};
           const s = this.seasons[val];
           if (s) {
-            this.config.date = `${s.year}-03-15`;
-            this.config.tournament = `${s.name} 常规赛`;
-            this.config.fearless = resolveSeasonMechanics(val, this.config.date).fearlessDefault;
+            this.config.date = s.year === 2025 ? '2025-01-12' : `${s.year}-03-15`;
+            const fmt = resolveMatchFormat({
+              seasonId: val,
+              date: this.config.date,
+              region: this.ctx?.region || 'LPL',
+              seasonName: s.name,
+            });
+            this.config.tournament = fmt.tournament;
+            this.config.bo = fmt.bo;
+            this.config.fearless = fmt.fearless;
+            this.series.bo = fmt.bo;
             if (s.teams?.length >= 2) {
               this.config.blueTeamTag = s.teams[0].tag;
               this.config.redTeamTag = s.teams[1].tag;
@@ -2744,9 +2783,24 @@ export class EsportsMatchApp {
         if (act === 'toggle-danmaku') { this.danmakuEnabled = !this.danmakuEnabled; return this.render(); }
         if (act === 'toggle-manual') { this.showManualOverride = !this.showManualOverride; return this.render(); }
         if (act === 'sync-card') {
+          const recentChat = getRecentChatText(3);
           this.ctx = readProtagonistContext();
-          this.config = this.buildDefaultConfig(this.ctx);
-          this.toast(this.ctx.fromLiveCard ? '已同步角色卡变量！' : '独立预览模式：已刷新默认档案。');
+          this.config = this.buildDefaultConfig(this.ctx, recentChat);
+          this.series.bo = this.config.bo;
+          const uTag = this.config.userSide === 'BLUE' ? this.config.blueTeamTag : this.config.redTeamTag;
+          const eTag = this.config.userSide === 'BLUE' ? this.config.redTeamTag : this.config.blueTeamTag;
+          const detected = detectSideFromChatText(recentChat, uTag, eTag);
+          if (detected && detected !== this.config.userSide) {
+            this.config.userSide = detected;
+            this.config.blueTeamTag = detected === 'BLUE' ? uTag : eTag;
+            this.config.redTeamTag = detected === 'BLUE' ? eTag : uTag;
+            swapSideRosterOverrides(this.customRosterOverrides);
+          }
+          this.isScrim = detectMatchTypeFromChatText(recentChat, {
+            赛事: this.ctx.currentMatchEvent,
+            轮次: this.ctx.currentMatchRound,
+          }) === 'scrim';
+          this.toast(this.ctx.fromLiveCard ? `已同步角色卡变量！（${this.config.tournament} · ${this.config.bo}）` : '独立预览模式：已刷新默认档案。');
           return this.render();
         }
         if (act === 'start-bp') return this.startBpStage();

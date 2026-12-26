@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { resolveSeasonMechanics, resolveSeasonOpChamps, resolveRosterOverrideKey, swapSideRosterOverrides, buildRosterStats, ROLES } from '../engine/match_rules.js';
+import { resolveSeasonMechanics, resolveSeasonOpChamps, resolveMatchFormat, resolveRosterOverrideKey, swapSideRosterOverrides, buildRosterStats, ROLES } from '../engine/match_rules.js';
 import { createBpState, applyBpAction, undoBpAction, swapPickRoles, pickAiBpMove, canSelectChampion, resolveTeamCoach } from '../engine/bp_engine.js';
 import { createSimState, stepSimNode, resolveSpecialChoice, setSimRealismMode, protagonistBuyItem, protagonistSellItem, protagonistAutoBuy, buildMatchNodes, getProficiencyFactor } from '../engine/sim_engine.js';
 import { STAR_PLAYER_TRAITS, detectTournamentContext, resolvePlayerTraitProfile, evaluatePlayerTraitForWave, updatePlayerMoraleAfterWave } from '../engine/player_traits.js';
@@ -1411,4 +1411,51 @@ test('V2.5.2 玩家综合反馈回归：教练防撞车 + 按赛段分版本 OP 
   swapSideRosterOverrides(mirrorOv);
   assert.equal(mirrorOv[resolveRosterOverrideKey('BLUE', 'BLG', 'BLG', 'BLG')]?.TOP, undefined);
   assert.equal(mirrorOv[resolveRosterOverrideKey('RED', 'BLG', 'BLG', 'BLG')]?.TOP, 'TheShy');
+});
+
+test('S1-S16 全赛区赛制与 BO 自动推导回归（含 S15 第一赛段 BO5、S16 第一赛段 BO3、BO2、先锋赛、S14 夏全局BP、国际赛各轮）', () => {
+  // 1. 玩家实测原例：2025-01-12 S15 LPL 第一赛段（哪怕 MVU 还是默认 BO=3！）必须自动识别为 BO5 + 全局BP！
+  const s15Split1DefaultMvu = resolveMatchFormat({ seasonId: 'S15', date: '2025-01-12', region: 'LPL', mvuBo: 3 });
+  assert.equal(s15Split1DefaultMvu.bo, 'BO5', '2025-01-12 S15 LPL Split 1 must be BO5 even when MVU has prefault 3');
+  assert.equal(s15Split1DefaultMvu.fearless, true);
+  assert.ok(s15Split1DefaultMvu.tournament.includes('第一赛段'));
+
+  const s15Split1Named = resolveMatchFormat({ seasonId: 'S15', date: '2025-01-12', region: 'LPL', eventName: '2025 LPL 第一赛段', roundName: '组内赛', mvuBo: 5 });
+  assert.equal(s15Split1Named.bo, 'BO5');
+  assert.equal(s15Split1Named.tournament, '2025 LPL 第一赛段 · 组内赛');
+
+  // 2. S15 LPL 第二赛段（小组赛 BO1 / 登峰组 BO3 / 淘汰赛 BO5）
+  assert.equal(resolveMatchFormat({ seasonId: 'S15', date: '2025-03-25', region: 'LPL', eventName: '第二赛段', roundName: '小组赛' }).bo, 'BO1');
+  assert.equal(resolveMatchFormat({ seasonId: 'S15', date: '2025-04-20', region: 'LPL', eventName: '第二赛段', roundName: '登峰组组内赛' }).bo, 'BO3');
+  assert.equal(resolveMatchFormat({ seasonId: 'S15', date: '2025-06-05', region: 'LPL', eventName: '第二赛段', roundName: '淘汰赛' }).bo, 'BO5');
+
+  // 3. S16 LPL 第一赛段（组内赛 BO3 / 骑士之路 & 淘汰赛 BO5）
+  assert.equal(resolveMatchFormat({ seasonId: 'S16', date: '2026-01-14', region: 'LPL', eventName: '第一赛段', roundName: '组内赛' }).bo, 'BO3');
+  assert.equal(resolveMatchFormat({ seasonId: 'S16', date: '2026-02-09', region: 'LPL', eventName: '第一赛段', roundName: '骑士之路' }).bo, 'BO5');
+  assert.equal(resolveMatchFormat({ seasonId: 'S16', date: '2026-02-20', region: 'LPL', eventName: '第一赛段', roundName: '淘汰赛' }).bo, 'BO5');
+
+  // 4. 全球先锋赛：2025 循环赛 BO3 / 淘汰赛 BO5；2026 扩军 8 队全程 BO5
+  assert.equal(resolveMatchFormat({ seasonId: 'S15', date: '2025-03-11', eventName: '全球先锋赛', roundName: '循环赛' }).bo, 'BO3');
+  assert.equal(resolveMatchFormat({ seasonId: 'S15', date: '2025-03-15', eventName: '全球先锋赛', roundName: '半决赛' }).bo, 'BO5');
+  assert.equal(resolveMatchFormat({ seasonId: 'S16', date: '2026-03-12', eventName: '全球先锋赛', roundName: '小组赛' }).bo, 'BO5');
+
+  // 5. S3-S5 LPL 常规赛 & S4 OGN 小组赛：经典 BO2
+  assert.equal(resolveMatchFormat({ seasonId: 'S5', date: '2015-03-15', region: 'LPL' }).bo, 'BO2');
+  assert.equal(resolveMatchFormat({ seasonId: 'S4', date: '2014-04-10', region: 'LCK' }).bo, 'BO2');
+  assert.equal(resolveMatchFormat({ seasonId: 'S5', date: '2015-04-20', region: 'LPL', roundName: '季后赛' }).bo, 'BO5');
+
+  // 6. S14 夏季赛定组赛首次全局 BP
+  const s14Sum = resolveMatchFormat({ seasonId: 'S14', date: '2024-06-15', region: 'LPL', eventName: '2024 LPL 夏季赛', roundName: '定组赛' });
+  assert.equal(s14Sum.bo, 'BO3');
+  assert.equal(s14Sum.fearless, true, '2024 LPL Summer placement stage must enable Fearless Draft');
+
+  // 7. 国际赛各轮（世界赛瑞士轮 / 八强 / MSI / EWC）与 MVU 显式非默认 BO 覆盖
+  assert.equal(resolveMatchFormat({ seasonId: 'S13', date: '2023-10-19', eventName: 'S13 全球总决赛', roundName: '瑞士轮首轮' }).bo, 'BO1');
+  assert.equal(resolveMatchFormat({ seasonId: 'S13', date: '2023-10-28', eventName: 'S13 全球总决赛', roundName: '瑞士轮 2-2 生死战' }).bo, 'BO3');
+  assert.equal(resolveMatchFormat({ seasonId: 'S13', date: '2023-11-04', eventName: 'S13 全球总决赛', roundName: '八强' }).bo, 'BO5');
+  assert.equal(resolveMatchFormat({ seasonId: 'S3', date: '2013-09-24', eventName: 'S3 全球总决赛', roundName: '八强' }).bo, 'BO3');
+  assert.equal(resolveMatchFormat({ seasonId: 'S13', date: '2023-05-15', eventName: 'MSI 季中冠军赛', roundName: '胜败分组赛' }).bo, 'BO5');
+  assert.equal(resolveMatchFormat({ seasonId: 'S15', date: '2025-07-18', eventName: 'EWC 石油杯', roundName: '半决赛' }).bo, 'BO3');
+  assert.equal(resolveMatchFormat({ seasonId: 'S15', date: '2025-07-20', eventName: 'EWC 石油杯', roundName: '决赛' }).bo, 'BO5');
+  assert.equal(resolveMatchFormat({ seasonId: 'S13', date: '2023-03-10', region: 'LPL', mvuBo: 5 }).bo, 'BO5', 'Explicit MVU BO=5 must override default BO3');
 });
