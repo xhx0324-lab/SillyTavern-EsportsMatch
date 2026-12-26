@@ -7,6 +7,8 @@ import {
   ROLE_CN,
   resolveSeasonMechanics,
   resolveSeasonOpChamps,
+  resolveRosterOverrideKey,
+  swapSideRosterOverrides,
   buildRosterStats,
   calcOvr,
 } from '../engine/match_rules.js';
@@ -171,7 +173,7 @@ export class EsportsMatchApp {
     this.skirmishFrameIdx = 0;
     this.activeCinematic = null; // 仅用于纯净无真人脸的开战/水晶胜负过场
     this.showStatsDrawer = false;
-    this.customRosterOverrides = { BLUE: {}, RED: {} };
+    this.customRosterOverrides = {};
     this.showDbPanel = false;
     this.dbTab = 'PEOPLE'; // PEOPLE | CLUBS
     this.dbTypeFilter = 'ALL'; // ALL | 选手 | 教练 | 解说 | 女
@@ -524,6 +526,7 @@ export class EsportsMatchApp {
         this.config.userSide = detected;
         this.config.blueTeamTag = detected === 'BLUE' ? uTag : eTag;
         this.config.redTeamTag = detected === 'BLUE' ? eTag : uTag;
+        swapSideRosterOverrides(this.customRosterOverrides);
         this.sideSelectionNote = `根据正文自动识别：主角方 ${uTag} 位于${detected === 'BLUE' ? '蓝色方' : '红色方'}`;
       }
       this.isScrim = detectMatchTypeFromChatText(recentChat, {
@@ -585,7 +588,8 @@ export class EsportsMatchApp {
     const tagKey = String(tag || '').toUpperCase();
     const liveTransferMap = this.ctx?.transfersByTeam?.[tagKey] || {};
     const liveOwnMap = isUserTeam ? (this.ctx?.ownLineup || {}) : {};
-    const manualMap = this.customRosterOverrides?.[side] || {};
+    const overrideKey = resolveRosterOverrideKey(side, tag, this.config.blueTeamTag, this.config.redTeamTag);
+    const manualMap = this.customRosterOverrides?.[overrideKey] || {};
 
     return ROLES.map((role, idx) => {
       const isProtag = isUserTeam && role === this.config.userRole;
@@ -1389,7 +1393,7 @@ export class EsportsMatchApp {
           ${
             p.isProtagonist
               ? `<span>${esc(p.fullName)} ★主角</span>`
-              : `<span style="color:#8d9aab;font-size:11.5px;">${esc(p.teamTag)}</span><input type="text" data-roster-side="${side}" data-roster-role="${p.role}" value="${esc(p.ign)}" title="若剧情发生未录入变量的临时转会/替补，可直接点此改名" style="background:rgba(255,255,255,0.05);border:1px solid rgba(200,170,110,0.28);color:#f3e6c8;border-radius:3px;padding:2px 6px;font-size:12.5px;width:118px;font-weight:700;" />${badge}`
+              : `<span style="color:#8d9aab;font-size:11.5px;">${esc(p.teamTag)}</span><input type="text" data-roster-side="${side}" data-roster-team="${esc(p.teamTag)}" data-roster-role="${p.role}" value="${esc(p.ign)}" title="若剧情发生未录入变量的临时转会/替补，可直接点此改名" style="background:rgba(255,255,255,0.05);border:1px solid rgba(200,170,110,0.28);color:#f3e6c8;border-radius:3px;padding:2px 6px;font-size:12.5px;width:118px;font-weight:700;" />${badge}`
           }
         </div>
         <span style="color:#dfc184;font-weight:800;flex-shrink:0;">OVR ${p.ovr}</span>
@@ -2542,11 +2546,18 @@ export class EsportsMatchApp {
         const key = el.getAttribute('data-cfg');
         let val = e.target.value;
         if (key === 'fearless') val = val === 'true';
+        if (key === 'userSide' && val !== this.config.userSide) {
+          // 切换主角阵营（蓝/红方）时同步互换两队选边，手动改名的角色随战队自动换边，绝不顶掉对手同位置！
+          const prevBlue = this.config.blueTeamTag;
+          this.config.blueTeamTag = this.config.redTeamTag;
+          this.config.redTeamTag = prevBlue;
+          swapSideRosterOverrides(this.customRosterOverrides);
+        }
         this.config[key] = val;
-        if (key === 'blueTeamTag') this.customRosterOverrides.BLUE = {};
-        if (key === 'redTeamTag') this.customRosterOverrides.RED = {};
+        if (key === 'blueTeamTag') delete this.customRosterOverrides['SIDE:BLUE'];
+        if (key === 'redTeamTag') delete this.customRosterOverrides['SIDE:RED'];
         if (key === 'seasonId') {
-          this.customRosterOverrides = { BLUE: {}, RED: {} };
+          this.customRosterOverrides = {};
           const s = this.seasons[val];
           if (s) {
             this.config.date = `${s.year}-03-15`;
@@ -2565,11 +2576,14 @@ export class EsportsMatchApp {
     this.shellEl.querySelectorAll('[data-roster-side]').forEach((el) => {
       el.addEventListener('change', (e) => {
         const side = el.getAttribute('data-roster-side');
+        const teamTag = el.getAttribute('data-roster-team');
         const role = el.getAttribute('data-roster-role');
         const v = String(e.target.value || '').trim();
         if (side && role) {
-          if (v) this.customRosterOverrides[side][role] = v;
-          else delete this.customRosterOverrides[side][role];
+          const overrideKey = resolveRosterOverrideKey(side, teamTag, this.config.blueTeamTag, this.config.redTeamTag);
+          if (!this.customRosterOverrides[overrideKey]) this.customRosterOverrides[overrideKey] = {};
+          if (v) this.customRosterOverrides[overrideKey][role] = v;
+          else delete this.customRosterOverrides[overrideKey][role];
           this.render();
         }
       });
@@ -3099,10 +3113,11 @@ export class EsportsMatchApp {
             this.sideSelectionNote = `上局败方 ${enemyTeamTag} 行使优先选边权，第 ${this.series.gameNum} 局选择了${aiPickBlue ? '蓝色方' : '红色方'}，主角方 ${userTeamTag} 位于${nextUserSide === 'BLUE' ? '蓝色方' : '红色方'}`;
           }
           if (nextUserSide !== this.config.userSide) {
-            // 换边时同步互换 series 蓝红比分，保证大比分永远跟着战队走（修复换边连赢变 1:1 的 Bug）
+            // 换边时同步互换 series 蓝红比分与内战侧边手动名单，保证比分与改名角色永远跟着战队走
             const tmpScore = this.series.scoreBlue;
             this.series.scoreBlue = this.series.scoreRed;
             this.series.scoreRed = tmpScore;
+            swapSideRosterOverrides(this.customRosterOverrides);
           }
           this.config.userSide = nextUserSide;
           this.config.blueTeamTag = nextUserSide === 'BLUE' ? userTeamTag : enemyTeamTag;

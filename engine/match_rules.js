@@ -152,6 +152,28 @@ export function resolveSeasonOpChamps(seasonMeta = {}, seasonId = 'S15', { date 
 }
 
 /**
+ * 手动改名覆盖键：常规对阵按战队名绑定（换边自动随队走，绝不顶掉对手同位置）；同队内战才按红蓝边存储
+ */
+export function resolveRosterOverrideKey(side = 'BLUE', teamTag = '', blueTeamTag = '', redTeamTag = '') {
+  const bTag = String(blueTeamTag || '').trim().toUpperCase();
+  const rTag = String(redTeamTag || '').trim().toUpperCase();
+  const t = String(teamTag || (side === 'BLUE' ? bTag : rTag)).trim().toUpperCase();
+  if (bTag && rTag && bTag !== rTag && t) return `TEAM:${t}`;
+  return `SIDE:${side === 'RED' ? 'RED' : 'BLUE'}`;
+}
+
+/**
+ * 换边时互换同队内战（SIDE:BLUE <-> SIDE:RED）的手动名单覆盖；常规对阵的 TEAM:* 覆盖天然随战队名走无需互换
+ */
+export function swapSideRosterOverrides(overrides = {}) {
+  if (!overrides || typeof overrides !== 'object') return {};
+  const tmp = overrides['SIDE:BLUE'];
+  overrides['SIDE:BLUE'] = overrides['SIDE:RED'] || {};
+  overrides['SIDE:RED'] = tmp || {};
+  return overrides;
+}
+
+/**
  * 计算十维综合评分 (OVR)
  */
 export function calcOvr(abilityObj, role = 'MID') {

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { resolveSeasonMechanics, resolveSeasonOpChamps, buildRosterStats, ROLES } from '../engine/match_rules.js';
+import { resolveSeasonMechanics, resolveSeasonOpChamps, resolveRosterOverrideKey, swapSideRosterOverrides, buildRosterStats, ROLES } from '../engine/match_rules.js';
 import { createBpState, applyBpAction, undoBpAction, swapPickRoles, pickAiBpMove, canSelectChampion, resolveTeamCoach } from '../engine/bp_engine.js';
 import { createSimState, stepSimNode, resolveSpecialChoice, setSimRealismMode, protagonistBuyItem, protagonistSellItem, protagonistAutoBuy, buildMatchNodes, getProficiencyFactor } from '../engine/sim_engine.js';
 import { STAR_PLAYER_TRAITS, detectTournamentContext, resolvePlayerTraitProfile, evaluatePlayerTraitForWave, updatePlayerMoraleAfterWave } from '../engine/player_traits.js';
@@ -1394,4 +1394,21 @@ test('V2.5.2 玩家综合反馈回归：教练防撞车 + 按赛段分版本 OP 
     assert.ok(soloRes.event.soloKills.length >= 1, '1v1 duel must record soloKills entry');
     assert.ok(soloRes.event.kills[0].includes('单杀'), `1v1 kill line must explicitly mark 单杀, got ${soloRes.event.kills[0]}`);
   }
+
+  // 6. 换边时手动改名选手必须随战队换边，绝不顶掉对手同位置角色（常规对阵 + 同队内战双场景）
+  const overrides = {};
+  const g1BlueKey = resolveRosterOverrideKey('BLUE', 'BLG', 'BLG', 'TES');
+  overrides[g1BlueKey] = { TOP: 'TheShy' };
+  // 第 2 局换边：蓝方变为 TES，红方变为 BLG
+  const g2BlueKey = resolveRosterOverrideKey('BLUE', 'TES', 'TES', 'BLG');
+  const g2RedKey = resolveRosterOverrideKey('RED', 'BLG', 'TES', 'BLG');
+  assert.equal(overrides[g2BlueKey]?.TOP, undefined, 'Swapped-in TES must NOT inherit BLG manual TOP override');
+  assert.equal(overrides[g2RedKey]?.TOP, 'TheShy', 'BLG manual TOP override must follow BLG to RED side');
+
+  // 同队内战（BLG vs BLG）换边互换 SIDE:BLUE <-> SIDE:RED
+  const mirrorOv = {};
+  mirrorOv[resolveRosterOverrideKey('BLUE', 'BLG', 'BLG', 'BLG')] = { TOP: 'TheShy' };
+  swapSideRosterOverrides(mirrorOv);
+  assert.equal(mirrorOv[resolveRosterOverrideKey('BLUE', 'BLG', 'BLG', 'BLG')]?.TOP, undefined);
+  assert.equal(mirrorOv[resolveRosterOverrideKey('RED', 'BLG', 'BLG', 'BLG')]?.TOP, 'TheShy');
 });
