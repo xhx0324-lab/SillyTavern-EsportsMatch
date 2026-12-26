@@ -89,6 +89,68 @@ export function resolveSeasonMechanics(seasonId = 'S15', dateStr = '') {
   };
 }
 
+export const SEASON_SPLIT_LABELS = {
+  SPRING: '春季赛 / 第一赛段',
+  MSI: '季中赛 (MSI)',
+  SUMMER: '夏季赛 / 赛中版本',
+  WORLDS: '全球总决赛版本',
+};
+
+/**
+ * 按赛事名称与日期识别当前所属版本赛段（SPRING / MSI / SUMMER / WORLDS）
+ */
+export function resolveSeasonSplit(dateStr = '', tournament = '') {
+  const t = String(tournament || '').trim();
+  if (/全球总决赛|世界赛|Worlds|S\d+\s*总决赛/i.test(t)) return 'WORLDS';
+  if (/MSI|季中|全球先锋赛|First\s*Stand/i.test(t)) return 'MSI';
+  if (/夏季|Summer|第三赛段|石油杯|EWC|亚运|冒泡赛|资格赛/i.test(t)) return 'SUMMER';
+  if (/春季|Spring|第一赛段|德玛西亚杯|KeSPA|LCK\s*Cup|季前赛/i.test(t)) return 'SPRING';
+
+  const dm = String(dateStr || '').match(/^(\d{4})-(\d{2})/);
+  if (dm) {
+    const month = Number(dm[2]);
+    if (month <= 4) return 'SPRING';
+    if (month === 5) return 'MSI';
+    if (month <= 8) return 'SUMMER';
+    return 'WORLDS';
+  }
+  return 'SUMMER';
+}
+
+/**
+ * 按赛季 + 赛段/日期精准读取当期版本 OP 英雄（兼容旧版单数组结构，并过滤未上线英雄）
+ */
+export function resolveSeasonOpChamps(seasonMeta = {}, seasonId = 'S15', { date = '', tournament = '', champions = null } = {}) {
+  const sm = String(seasonId || 'S15').toUpperCase().match(/S(\d{1,2})/);
+  const seasonNum = sm ? Math.min(16, Math.max(1, Number(sm[1]))) : 15;
+  const key = `S${seasonNum}`;
+  const entry = seasonMeta?.[key];
+  const split = resolveSeasonSplit(date, tournament);
+  const splitLabel = SEASON_SPLIT_LABELS[split] || '常规版本';
+
+  let list = [];
+  if (Array.isArray(entry)) {
+    list = entry;
+  } else if (entry && typeof entry === 'object') {
+    list = entry[split] || entry.WORLDS || entry.SUMMER || entry.SPRING || [];
+  }
+
+  if (Array.isArray(champions) && champions.length) {
+    const byId = new Map(champions.map((c) => [c.id, c]));
+    list = list.filter((id) => {
+      const c = byId.get(id);
+      return c && (Number(c.releaseSeason) || 1) <= seasonNum;
+    });
+  }
+
+  return {
+    seasonId: key,
+    split,
+    splitLabel,
+    opChampIds: [...new Set(list)],
+  };
+}
+
 /**
  * 计算十维综合评分 (OVR)
  */

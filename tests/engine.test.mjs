@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { resolveSeasonMechanics, buildRosterStats, ROLES } from '../engine/match_rules.js';
+import { resolveSeasonMechanics, resolveSeasonOpChamps, buildRosterStats, ROLES } from '../engine/match_rules.js';
 import { createBpState, applyBpAction, undoBpAction, swapPickRoles, pickAiBpMove, canSelectChampion, resolveTeamCoach } from '../engine/bp_engine.js';
 import { createSimState, stepSimNode, resolveSpecialChoice, setSimRealismMode, protagonistBuyItem, protagonistSellItem, protagonistAutoBuy, buildMatchNodes, getProficiencyFactor } from '../engine/sim_engine.js';
 import { STAR_PLAYER_TRAITS, detectTournamentContext, resolvePlayerTraitProfile, evaluatePlayerTraitForWave, updatePlayerMoraleAfterWave } from '../engine/player_traits.js';
@@ -12,7 +12,7 @@ import { compileBpDirective, compileStageDirective, compileMatchDirective, build
 import { CHAMPION_SIGNATURE_MECHANICS, rollChampionMechanicsForPhase } from '../engine/champion_mechanics.js';
 import { getSeasonShopItems, calcEffectiveItemCost, buyShopItem, sellShopItem, SHOP_ITEMS_BY_ID, SHOP_CATEGORIES, isItemMythicInSeason, getEffectiveItemTier } from '../engine/shop_data.js';
 import { getDefaultLoadout } from '../engine/loadout_data.js';
-import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
+import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, evaluateTeamPowerCurve, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
 import { parseLiveRosterOverrides, parseHeroProficiencyMap, detectSideFromChatText } from '../ui/st_bridge.js';
 import {
   buildChampionAliasIndex,
@@ -1263,4 +1263,135 @@ test('英雄俗称/别名熟练度匹配回归：沙皇/狐狸/缩写/括号/文
   }
   assert.ok(totalNpcSigs >= 3000, `Expected 3000+ NPC signatures, got ${totalNpcSigs}`);
   assert.deepEqual(unresolvedNpcSigs, [], 'All NPC signatures in esports_db.json must resolve to canonical champions');
+});
+
+test('V2.5.2 玩家综合反馈回归：教练防撞车 + 按赛段分版本 OP + 172 英雄曲线 + 避战换资源不打 5v5 + 0 助攻单杀', () => {
+  const esportsDb = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
+  const seasonMeta = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/season_meta.json'), 'utf8'));
+
+  // 1. 教练防撞车：2024-2025 BLG vs AL 不再双面王柏勤；同场蓝红互排硬锁保证任何两队都不重名
+  const blg25 = resolveTeamCoach(esportsDb, 'BLG', 'S15');
+  const al25 = resolveTeamCoach(esportsDb, 'AL', 'S15', '', [blg25.id, blg25.name]);
+  assert.equal(blg25.id, 'BigWei', 'S15 BLG head coach must be BigWei');
+  assert.equal(al25.id, 'Tabe', 'S15 AL head coach must be Tabe');
+  assert.notEqual(blg25.id, al25.id, 'BLG vs AL must NEVER share the same coach');
+
+  const blg26 = resolveTeamCoach(esportsDb, 'BLG', 'S16');
+  const ig26 = resolveTeamCoach(esportsDb, 'IG', 'S16', '', [blg26.id, blg26.name]);
+  assert.notEqual(blg26.id, ig26.id, 'S16 BLG vs IG must not duplicate Daeny');
+
+  // 哪怕强行内战（同队打同队），excludeCoachIds 硬锁也绝不返回同一人
+  const sameA = resolveTeamCoach(esportsDb, 'BLG', 'S15');
+  const sameB = resolveTeamCoach(esportsDb, 'BLG', 'S15', '', [sameA.id, sameA.name]);
+  assert.notEqual(sameA.id, sameB.id, 'Mutual exclusion lock must prevent duplicate coach even in mirror match');
+
+  // 2. OP 英雄按赛段/日期细分（含玩家实测 S13 春/MSI 杰斯 OP，世界赛杰斯被砍且发条/霞/兰博登顶，且无未上线新英雄穿越）
+  const s13Spring = resolveSeasonOpChamps(seasonMeta, 'S13', { date: '2023-03-10', tournament: 'LPL 春季赛', champions });
+  const s13Msi = resolveSeasonOpChamps(seasonMeta, 'S13', { date: '2023-05-15', tournament: 'MSI 季中冠军赛', champions });
+  const s13Worlds = resolveSeasonOpChamps(seasonMeta, 'S13', { date: '2023-10-20', tournament: 'S13 全球总决赛', champions });
+  assert.equal(s13Spring.split, 'SPRING');
+  assert.equal(s13Msi.split, 'MSI');
+  assert.equal(s13Worlds.split, 'WORLDS');
+  assert.ok(s13Spring.opChampIds.includes('Jayce'), 'S13 Spring OP must include Jayce');
+  assert.ok(s13Msi.opChampIds.includes('Jayce'), 'S13 MSI OP must include Jayce');
+  assert.equal(s13Worlds.opChampIds.includes('Jayce'), false, 'S13 Worlds OP must NOT include nerfed Jayce');
+  assert.ok(s13Worlds.opChampIds.includes('Orianna') && s13Worlds.opChampIds.includes('Rumble'), 'S13 Worlds OP must include Orianna & Rumble');
+  assert.equal(s13Spring.opChampIds.includes('Briar'), false, 'S13 Spring must not leak Sep-release Briar');
+  assert.equal(s13Msi.opChampIds.includes('Naafiri'), false, 'S13 MSI must not leak Jul-release Naafiri');
+
+  // S15 春季赛不得提前出现下半年上线的 Yunara
+  const s15Spring = resolveSeasonOpChamps(seasonMeta, 'S15', { date: '2025-02-20', tournament: 'LPL 第一赛段', champions });
+  assert.equal(s15Spring.opChampIds.includes('Yunara'), false, 'S15 Spring must not leak late-2025 Yunara');
+
+  // 3. 全 172 位英雄补齐 [前期, 中期, 后期] 曲线：前期阵容速龙暴打三核后期阵，拖到 30 分钟后反转
+  for (const c of champions) {
+    assert.ok(Array.isArray(c.powerCurve) && c.powerCurve.length === 3, `${c.id} must have 3-stage powerCurve`);
+  }
+  const earlyComp = [
+    { role: 'TOP', champId: 'Renekton', champArchetype: 'bruiser', gold: 3000 },
+    { role: 'JUG', champId: 'LeeSin', champArchetype: 'engage', gold: 3000 },
+    { role: 'MID', champId: 'Jayce', champArchetype: 'poke', gold: 3000 },
+    { role: 'ADC', champId: 'Lucian', champArchetype: 'balanced', gold: 3000 },
+    { role: 'SUP', champId: 'Nautilus', champArchetype: 'engage', gold: 2200 },
+  ];
+  const lateComp = [
+    { role: 'TOP', champId: 'Kayle', champArchetype: 'hypercarry', gold: 3000 },
+    { role: 'JUG', champId: 'Karthus', champArchetype: 'balanced', gold: 3000 },
+    { role: 'MID', champId: 'Kassadin', champArchetype: 'assassin', gold: 3000 },
+    { role: 'ADC', champId: 'Jinx', champArchetype: 'hypercarry', gold: 3000 },
+    { role: 'SUP', champId: 'Sona', champArchetype: 'balanced', gold: 2200 },
+  ];
+  const earlyAt0 = evaluateTeamPowerCurve(earlyComp, 0);
+  const lateAt0 = evaluateTeamPowerCurve(lateComp, 0);
+  const earlyAt3 = evaluateTeamPowerCurve(earlyComp, 3);
+  const lateAt3 = evaluateTeamPowerCurve(lateComp, 3);
+  assert.ok(earlyAt0.phaseBonus - lateAt0.phaseBonus >= 10, `Early comp must crush scaling comp at stage 0, got ${earlyAt0.phaseBonus} vs ${lateAt0.phaseBonus}`);
+  assert.ok(lateAt3.phaseBonus - earlyAt3.phaseBonus >= 10, `Scaling comp must overtake early comp at stage 3, got ${lateAt3.phaseBonus} vs ${earlyAt3.phaseBonus}`);
+
+  // 4. 避战止损 vs 控资源：走 0 换 0 资源换发育，大前期严禁打成 5v5 一换五！
+  const mech13 = resolveSeasonMechanics('S13', '2023-05-15');
+  const buildCompPlayers = (comp, tag, isUserSide) =>
+    comp.map((c, idx) => ({
+      role: c.role,
+      ign: `${tag}_${c.role}`,
+      fullName: `${tag} ${c.role}`,
+      isProtagonist: isUserSide && c.role === 'MID',
+      champId: c.champId,
+      champName: championsById[c.champId]?.name || c.champId,
+      champArchetype: c.champArchetype,
+      champPowerCurve: championsById[c.champId]?.powerCurve,
+      ability: buildRosterStats('顶级豪门', c.role),
+      ovr: 88,
+      proficiency: 92,
+      condition: 90,
+    }));
+
+  // 连续 15 局验证：我方三核后期阵大前期选 SAFE_FARM，敌方前期阵控资源 -> 100% 不爆发 5v5，且大前期全程 0 次 5v5 团灭！
+  let avoidTradeCount = 0;
+  let early5v5Violations = 0;
+  for (let s = 0; s < 15; s++) {
+    const sim = createSimState({
+      matchMeta: { tournament: 'MSI 季中冠军赛', round: '第 1 局', bo: 'BO5', blueTag: 'BLG', redTag: 'JDG' },
+      mechanics: mech13,
+      bluePlayers: buildCompPlayers(lateComp, 'BLG', true),
+      redPlayers: buildCompPlayers(earlyComp, 'JDG', false),
+      userSide: 'BLUE',
+      userRole: 'MID',
+      opChampIds: s13Msi.opChampIds,
+      seed: 3300 + s * 37,
+    });
+    for (let w = 0; w < 3; w++) {
+      const res = stepSimNode(sim, 'SAFE_FARM');
+      assert.equal(res.ok, true);
+      assert.ok(res.event.processNote && res.event.processNote.length >= 10, 'Every wave must explain processNote causality');
+      if (res.event.battleScaleLabel.includes('5v5')) early5v5Violations++;
+      if (res.event.isMacroExchange) {
+        avoidTradeCount++;
+        assert.equal(res.event.kills.length, 0, 'Avoid-trade / peaceful farm wave must have 0 kills');
+      }
+      assert.ok(res.event.kills.length <= 3, `Early wave with SAFE_FARM must never produce 1-for-5 wipe, got ${res.event.kills.length} kills`);
+    }
+  }
+  assert.equal(early5v5Violations, 0, 'Early stageGroup=0 must NEVER trigger 5v5 teamfight');
+  assert.ok(avoidTradeCount >= 15, `Expected scaling SAFE_FARM vs early objective to trigger clean resource-for-farm trades, got ${avoidTradeCount}`);
+
+  // 5. 真正的 0 助攻 1v1 对位单杀校验
+  const simSolo = createSimState({
+    matchMeta: { tournament: 'MSI 季中冠军赛', round: '第 1 局', bo: 'BO5', blueTag: 'BLG', redTag: 'JDG' },
+    mechanics: mech13,
+    bluePlayers: buildCompPlayers(earlyComp, 'BLG', true),
+    redPlayers: buildCompPlayers(lateComp, 'JDG', false),
+    userSide: 'BLUE',
+    userRole: 'MID',
+    opChampIds: s13Msi.opChampIds,
+    seed: 12345,
+  });
+  const soloRes = stepSimNode(simSolo, 'AGGRESSIVE_LANE');
+  assert.equal(soloRes.ok, true);
+  if (soloRes.skirmish.fighters.length === 2) {
+    const totalAssists = [...simSolo.teams.BLUE.players, ...simSolo.teams.RED.players].reduce((sum, p) => sum + p.a, 0);
+    assert.equal(totalAssists, 0, '1v1 Solo Kill must have strictly 0 assists');
+    assert.ok(soloRes.event.soloKills.length >= 1, '1v1 duel must record soloKills entry');
+    assert.ok(soloRes.event.kills[0].includes('单杀'), `1v1 kill line must explicitly mark 单杀, got ${soloRes.event.kills[0]}`);
+  }
 });

@@ -10,7 +10,7 @@
  */
 
 import { ROLES, ROLE_CN, calcOvr } from './match_rules.js';
-import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus } from './tactics_engine.js';
+import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, evaluateTeamPowerCurve } from './tactics_engine.js';
 import { rollChampionMechanicsForPhase } from './champion_mechanics.js';
 import {
   detectTournamentContext,
@@ -989,16 +989,33 @@ function pickSmartEnemyChoice({ sim, node, enemyTeam, userTeam, enemyCoach, rng 
     if (eLead <= -1.2) enemyLosingLanes += 1;
   }
 
+  const stageGroup = node.stageGroup ?? Math.min(3, Math.floor((sim.nodeIndex || 0) / 3));
+  const enemyCurve = evaluateTeamPowerCurve(enemyTeam.players, stageGroup);
+  const userCurve = evaluateTeamPowerCurve(userTeam.players, stageGroup);
+  const curveEdge = enemyCurve.phaseBonus - userCurve.phaseBonus;
+
   const scored = choices.map((ch) => {
     const tac = evaluateTeamTacticalBonus({
       team: enemyTeam,
       nodeIndex: sim.nodeIndex,
+      stageGroup,
       choiceId: ch.id,
       opChampIds: sim.opChampIds,
       loadouts: sim.loadouts?.[enemySide] || {},
       seasonNum: sim.mechanics?.seasonNum,
     });
     let score = (tac.bonus || 0) * 1.15;
+
+    // 阵容前中后期曲线驱动：后期大核阵前期懂避战换资源，前期爆发阵主动提速抢龙！
+    if (stageGroup <= 1 && curveEdge <= -2.4) {
+      if (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE' || ch.id === 'CROSS_MAP_TRADE') score += 4.8;
+      if (ch.id === 'CONTEST_DRAGON' || ch.id === 'CONTEST_HERALD' || ch.id === 'DIVE_SIDELANE' || ch.id === 'AGGRESSIVE_LANE') score -= 3.6;
+    } else if (stageGroup <= 1 && curveEdge >= 2.4) {
+      if (ch.id === 'JUNGLE_OBJECTIVE' || ch.id === 'CONTEST_DRAGON' || ch.id === 'CONTEST_HERALD' || ch.id === 'AGGRESSIVE_LANE' || ch.id === 'DIVE_SIDELANE') score += 3.8;
+      if (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE') score -= 3.4;
+    } else if (stageGroup >= 2 && curveEdge >= 2.4) {
+      if (ch.id === 'FORCE_BARON' || ch.id === 'ALL_IN_ENGAGE' || ch.id === 'CONTEST_DRAGON' || ch.id === 'SMITE_OBJECTIVE') score += 3.4;
+    }
 
     if (enemyGoldLead >= 2200) {
       if (COMBAT_CHOICES.has(ch.id) || ch.id === 'FORCE_BARON' || ch.id === 'CONTEST_HERALD') score += 5.2;
@@ -1135,11 +1152,9 @@ function pickWeightedPlayer(players, weightFn, rng) {
   return players[players.length - 1];
 }
 
-// 战术克制链（剪刀石头布完全对称博弈：克制 +5.5 战力，被反制 -5.5 战力）
+// 战术博弈克制链（克制 +2.2 / 被反制 -2.2：避免纯剪刀石头布碾压阵容曲线与硬实力！避战 vs 控资源走和平换资源而非克制团灭）
 const TACTIC_COUNTER_MAP = {
-  AGGRESSIVE_LANE: 'SAFE_FARM',
   JUNGLE_OBJECTIVE: 'AGGRESSIVE_LANE',
-  SAFE_FARM: 'JUNGLE_OBJECTIVE',
   CONTEST_DRAGON: 'DIVE_SIDELANE',
   DIVE_SIDELANE: 'CROSS_MAP_TRADE',
   CONTEST_HERALD: 'DIVE_SIDELANE',
@@ -1147,7 +1162,6 @@ const TACTIC_COUNTER_MAP = {
   POKE_SIEGE: 'PICK_OFF',
   PICK_OFF: 'DEFEND_SCALE',
   FORCE_BARON: 'PICK_OFF',
-  DEFEND_SCALE: 'FORCE_BARON',
   ALL_IN_ENGAGE: 'COUNTER_ENGAGE',
   SMITE_OBJECTIVE: 'ALL_IN_ENGAGE',
   COUNTER_ENGAGE: 'SMITE_OBJECTIVE',
@@ -1158,6 +1172,8 @@ const TACTIC_COUNTER_MAP = {
 const COMBAT_CHOICES = new Set(['AGGRESSIVE_LANE', 'DIVE_SIDELANE', 'PICK_OFF', 'ALL_IN_ENGAGE', 'CLUTCH_TEAMFIGHT']);
 const MACRO_CHOICES = new Set(['SAFE_FARM', 'CROSS_MAP_TRADE', 'DEFEND_SCALE', 'BASE_RACE', 'POKE_SIEGE']);
 const VISION_CHOICES = new Set(['JUNGLE_OBJECTIVE', 'CONTEST_HERALD', 'CONTEST_DRAGON', 'FORCE_BARON', 'SMITE_OBJECTIVE', 'COUNTER_ENGAGE']);
+const AVOID_CHOICES = new Set(['SAFE_FARM', 'DEFEND_SCALE']);
+const OBJECTIVE_CONTEST_CHOICES = new Set(['JUNGLE_OBJECTIVE', 'CONTEST_DRAGON', 'CONTEST_HERALD', 'FORCE_BARON', 'SMITE_OBJECTIVE']);
 
 const CHOICE_EFFECT_LABEL = {
   AGGRESSIVE_LANE: '强压换血·单杀爆发↑',
@@ -1184,30 +1200,47 @@ function evaluateTacticDuel(userChoice, enemyChoice) {
   if (!userChoice || !enemyChoice) {
     return { verdict: 'EVEN', bonus: 0, userEffect: uEff, enemyEffect: eEff, summary: '双方战术正面碰撞（均势博弈）' };
   }
-  if (TACTIC_COUNTER_MAP[userChoice.id] === enemyChoice.id) {
+  // 一方避战发育、另一方控资源：属于合理的「资源换发育」博弈，不触发离谱猜拳克制
+  if (
+    (AVOID_CHOICES.has(userChoice.id) && OBJECTIVE_CONTEST_CHOICES.has(enemyChoice.id)) ||
+    (AVOID_CHOICES.has(enemyChoice.id) && OBJECTIVE_CONTEST_CHOICES.has(userChoice.id))
+  ) {
     return {
-      verdict: 'COUNTER',
-      bonus: 5.5,
+      verdict: 'TRADE',
+      bonus: 0,
       userChoiceId: userChoice.id,
       enemyChoiceId: enemyChoice.id,
       userChoiceLabel: userChoice.label,
       enemyChoiceLabel: enemyChoice.label,
       userEffect: uEff,
       enemyEffect: eEff,
-      summary: `🎯 决策对拼完胜！我方【${userChoice.label}】完克敌方【${enemyChoice.label}】（+5.5 战力）`,
+      summary: `🔄 资源与发育置换：我方【${userChoice.label}】 vs 敌方【${enemyChoice.label}】（避开正面硬拼，各取所需）`,
+    };
+  }
+  if (TACTIC_COUNTER_MAP[userChoice.id] === enemyChoice.id) {
+    return {
+      verdict: 'COUNTER',
+      bonus: 2.2,
+      userChoiceId: userChoice.id,
+      enemyChoiceId: enemyChoice.id,
+      userChoiceLabel: userChoice.label,
+      enemyChoiceLabel: enemyChoice.label,
+      userEffect: uEff,
+      enemyEffect: eEff,
+      summary: `🎯 战术先手占优：我方【${userChoice.label}】压制敌方【${enemyChoice.label}】（+2.2 战术红利）`,
     };
   }
   if (TACTIC_COUNTER_MAP[enemyChoice.id] === userChoice.id) {
     return {
       verdict: 'COUNTERED',
-      bonus: -5.5,
+      bonus: -2.2,
       userChoiceId: userChoice.id,
       enemyChoiceId: enemyChoice.id,
       userChoiceLabel: userChoice.label,
       enemyChoiceLabel: enemyChoice.label,
       userEffect: uEff,
       enemyEffect: eEff,
-      summary: `⚠️ 决策对拼落败！敌方【${enemyChoice.label}】反制我方【${userChoice.label}】（-5.5 战力）`,
+      summary: `⚠️ 战术略处下风：敌方【${enemyChoice.label}】针对我方【${userChoice.label}】（-2.2 战术红利）`,
     };
   }
   return {
@@ -1219,7 +1252,7 @@ function evaluateTacticDuel(userChoice, enemyChoice) {
     enemyChoiceLabel: enemyChoice.label,
     userEffect: uEff,
     enemyEffect: eEff,
-    summary: `⚔️ 决策正面碰撞：我方【${userChoice.label}】 vs 敌方【${enemyChoice.label}】（硬实力对决）`,
+    summary: `⚔️ 决策正面碰撞：我方【${userChoice.label}】 vs 敌方【${enemyChoice.label}】（硬实力与阵容发力期对决）`,
   };
 }
 
@@ -1372,6 +1405,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const userTactic = evaluateTeamTacticalBonus({
     team: userTeam,
     nodeIndex: sim.nodeIndex,
+    stageGroup,
     choiceId: choice.id,
     opChampIds: sim.opChampIds,
     loadouts: sim.loadouts?.[sim.userSide] || {},
@@ -1380,6 +1414,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const enemyTactic = evaluateTeamTacticalBonus({
     team: enemyTeam,
     nodeIndex: sim.nodeIndex,
+    stageGroup,
     choiceId: enemyChoice.id,
     opChampIds: sim.opChampIds,
     loadouts: sim.loadouts?.[enemySide] || {},
@@ -1629,7 +1664,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
 
   const fightWinnerSide = fightDiff >= 0 ? sim.userSide : enemySide;
   const fightLoserSide = fightWinnerSide === 'BLUE' ? 'RED' : 'BLUE';
-  const objWinnerSide = objDiff >= 0 ? sim.userSide : enemySide;
+  let objWinnerSide = objDiff >= 0 ? sim.userSide : enemySide;
 
   let dualTrackCode = 'DOMINANT_WIN';
   let dualTrackText = '';
@@ -1676,7 +1711,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
 
   const wTeam = sim.teams[fightWinnerSide];
   const lTeam = sim.teams[fightLoserSide];
-  const objTeam = sim.teams[objWinnerSide];
+  let objTeam = sim.teams[objWinnerSide];
 
   const absDiff = Math.abs(fightDiff);
   const outcomeTier = absDiff >= 9 ? 'CRUSH' : absDiff >= 3.5 ? 'WIN' : 'EVEN';
@@ -1687,18 +1722,39 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const isFirstBloodRound = sim.teams.BLUE.kills === 0 && sim.teams.RED.kills === 0;
   const userWonNode = fightWinnerSide === sim.userSide;
 
-  // 判定是否为「非直接团战 / 跨图资源互换 / 双方和平发育」场景（绝不强行爆发假团战死人！）
+  // 判定是否为「非直接团战 / 避战让资源换发育 / 跨图资源互换 / 双方和平发育」场景（绝不强行把避战止损打成 5v5 1换5！）
   const pairSet = new Set([choice.id, enemyChoice.id]);
+  const userAvoid = AVOID_CHOICES.has(choice.id);
+  const enemyAvoid = AVOID_CHOICES.has(enemyChoice.id);
+  const userObj = OBJECTIVE_CONTEST_CHOICES.has(choice.id) || choice.id === 'POKE_SIEGE';
+  const enemyObj = OBJECTIVE_CONTEST_CHOICES.has(enemyChoice.id) || enemyChoice.id === 'POKE_SIEGE';
+  const isAvoidVsObjPair = (userAvoid && enemyObj) || (enemyAvoid && userObj);
+  // 一方避战止损、一方控资源：默认 100% 走「让资源换发育」（大前期/中期零假团战！仅大后期强守大龙时极小概率被抓死 1 个探视野位）
+  const isAvoidCatch = isAvoidVsObjPair && stageGroup >= 2 && rng() < 0.16;
+  const isAvoidTrade = isAvoidVsObjPair && !isAvoidCatch;
   const isCrossTrade =
     (pairSet.has('CONTEST_HERALD') && pairSet.has('CROSS_MAP_TRADE')) ||
+    (pairSet.has('CONTEST_DRAGON') && pairSet.has('CROSS_MAP_TRADE')) ||
+    (pairSet.has('POKE_SIEGE') && pairSet.has('CROSS_MAP_TRADE')) ||
     (choice.id === 'CROSS_MAP_TRADE' && enemyChoice.id === 'CROSS_MAP_TRADE') ||
     (pairSet.has('FORCE_BARON') && pairSet.has('DEFEND_SCALE'));
   const isPeacefulFarm =
+    (userAvoid && enemyAvoid) ||
     (choice.id === 'SAFE_FARM' && enemyChoice.id === 'SAFE_FARM') ||
     (choice.id === 'DEFEND_SCALE' && enemyChoice.id === 'DEFEND_SCALE');
-  const isMacroExchange = isCrossTrade || isPeacefulFarm;
+  const isMacroExchange = isCrossTrade || isPeacefulFarm || isAvoidTrade;
 
-  // 先确定本波交锋的真实参战人数（1v1 / 3v1 / 2v4 / 4v2 / 5v5 / 全景运营），确保击杀数绝不会超过在场敌方人数！
+  // 确定资源交换双方的归属（避战换资源时，控资源方必拿目标，避战方零阵亡拿发育）
+  const avoidSide = userAvoid ? sim.userSide : enemyAvoid ? enemySide : null;
+  const objSideForAvoid = avoidSide ? (avoidSide === 'BLUE' ? 'RED' : 'BLUE') : null;
+  if (isAvoidTrade && objSideForAvoid) {
+    objWinnerSide = objSideForAvoid;
+    objTeam = sim.teams[objWinnerSide];
+    dualTrackCode = 'AVOID_TRADE';
+    dualTrackText = `🔄 有序让资源换发育：${sim.teams[avoidSide].tag} 主动避战零阵亡，${objTeam.tag} 无伤控下目标`;
+  }
+
+  // 先确定本波交锋的真实参战人数（1v1 / 2v2 / 3v1 / 3v3 / 4v2 / 5v5 / 全景运营），大前期严禁莫名爆发 5v5 团灭！
   let blueCount = 2;
   let redCount = 2;
   let battleScaleLabel = '2v2 河道碰撞';
@@ -1711,21 +1767,36 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   if (isMacroExchange) {
     blueCount = 5;
     redCount = 5;
-    battleScaleLabel = isPeacefulFarm ? '全景沙盘 · 双方稳健发育避战' : '全景沙盘 · 跨图资源无伤互换';
+    battleScaleLabel = isPeacefulFarm
+      ? '全景沙盘 · 双方稳健发育避战'
+      : isAvoidTrade
+        ? '全景沙盘 · 避战让资源换发育（零阵亡）'
+        : '全景沙盘 · 跨图资源无伤互换';
+  } else if (isAvoidCatch && avoidSide) {
+    // 避战方极小概率做视野被抓单，最多 3v1 抓掉 1 人，绝不打成 5v5 团灭！
+    if (avoidSide === sim.userSide) setUserVsEnemyCounts(1, 3, '1v3 避战期探视野惨遭抓单');
+    else setUserVsEnemyCounts(3, 1, '3v1 抓死敌方避战期做视野落单者');
   } else if (choice.id === 'PICK_OFF') {
     if (userWonNode) setUserVsEnemyCounts(3, 1, '3v1 完美抓单包夹');
     else setUserVsEnemyCounts(2, 4, '2v4 抓单惨遭敌方反包');
   } else if (enemyChoice.id === 'PICK_OFF' && !userWonNode) {
     setUserVsEnemyCounts(1, 3, '1v3 落单遭敌方精准抓单');
-  } else if (stageGroup === 0 && choice.id === 'AGGRESSIVE_LANE') {
-    if (enemyChoice.id === 'JUNGLE_OBJECTIVE' && tacticDuel.verdict === 'COUNTERED') {
+  } else if (stageGroup === 0 && (choice.id === 'AGGRESSIVE_LANE' || (enemyChoice.id === 'AGGRESSIVE_LANE' && userAvoid))) {
+    if (choice.id === 'AGGRESSIVE_LANE' && enemyChoice.id === 'JUNGLE_OBJECTIVE' && tacticDuel.verdict === 'COUNTERED') {
       setUserVsEnemyCounts(1, 2, userWonNode ? '1v2 极限反杀敌方中野' : '1v2 压线遭敌方打野抓死');
+    } else if (sim.userRole === 'ADC' || sim.userRole === 'SUP') {
+      setUserVsEnemyCounts(2, 2, '2v2 下路双人组强拼线杀');
     } else {
       setUserVsEnemyCounts(1, 1, '1v1 极限对位单挑');
     }
+  } else if (stageGroup === 0 && (choice.id === 'CONTEST_DRAGON' || enemyChoice.id === 'CONTEST_DRAGON')) {
+    setUserVsEnemyCounts(3, 3, '3v3 前期龙坑小规模遭遇战');
   } else if (stageGroup === 0 && choice.id === 'JUNGLE_OBJECTIVE') {
     if (userWonNode) setUserVsEnemyCounts(3, 2, '3v2 河道多打少强控资源');
     else setUserVsEnemyCounts(2, 3, '2v3 河道少打多遭支援包夹');
+  } else if (stageGroup === 0 && (choice.id === 'DIVE_SIDELANE' || enemyChoice.id === 'DIVE_SIDELANE')) {
+    if (userWonNode) setUserVsEnemyCounts(3, 2, '3v2 前期边路越塔强杀');
+    else setUserVsEnemyCounts(2, 3, '2v3 越塔反遭敌方支援反蹲');
   } else if (stageGroup === 0) {
     setUserVsEnemyCounts(2, 2, '2v2 中野河道联动');
   } else if (choice.id === 'DIVE_SIDELANE') {
@@ -1737,6 +1808,9 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   } else {
     setUserVsEnemyCounts(5, 5, '5v5 史诗级十人正面团战');
   }
+
+  const isSoloDuel = !isMacroExchange && blueCount === 1 && redCount === 1;
+  const isLane2v2 = !isMacroExchange && stageGroup === 0 && (sim.userRole === 'ADC' || sim.userRole === 'SUP') && blueCount === 2 && redCount === 2 && (choice.id === 'AGGRESSIVE_LANE' || enemyChoice.id === 'AGGRESSIVE_LANE');
 
   let protagGoldEarnedThisStage = 0;
   // 真实 LOL 兵线 1:30 才上线，开局第 1 波（0→4m）有效刷钱时间扣除 1.5 分钟空窗
@@ -1780,9 +1854,10 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     });
   }
 
-  // 严格以在场敌方人数为击杀上限；跨图资源互换/和平发育波次零假团战（0 击杀）！
-  const maxWinKills = isMacroExchange ? 0 : (fightWinnerSide === 'BLUE' ? redCount : blueCount);
-  const maxLoseKills = isMacroExchange ? 0 : (fightLoserSide === 'BLUE' ? redCount : blueCount);
+  // 严格以在场敌方人数为击杀上限；大前期严格控杀（绝不出现 1 换 5），避战换资源/和平发育零击杀！
+  const earlyKillCap = stageGroup === 0 ? (sim.nodeIndex === 0 ? 2 : 3) : 5;
+  const maxWinKills = isMacroExchange ? 0 : Math.min(earlyKillCap, fightWinnerSide === 'BLUE' ? redCount : blueCount);
+  const maxLoseKills = isMacroExchange ? 0 : Math.min(stageGroup === 0 ? 1 : 5, fightLoserSide === 'BLUE' ? redCount : blueCount);
   const combatShift = COMBAT_CHOICES.has(choice.id) ? 1 : MACRO_CHOICES.has(choice.id) ? -1 : 0;
   const rawWinKills = isMacroExchange ? 0 : Math.max(1, (outcomeTier === 'CRUSH' ? (isInvincibleProtag && fightWinnerSide === sim.userSide ? 4 : 3) : outcomeTier === 'WIN' ? 2 : 1) + (combatShift > 0 ? 1 : 0));
   let rawLoseKills = isMacroExchange ? 0 : Math.max(0, (outcomeTier === 'CRUSH' ? 0 : outcomeTier === 'WIN' ? 1 : 1) + (combatShift < 0 ? -1 : 0));
@@ -1791,20 +1866,102 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const standoutLoserCarry = lTeam.players
     .filter((p) => p.role !== 'SUP')
     .find((p) => (p.laneLead || 0) >= 1.35 || (traitMap.get(p)?.personalCarryBoost || 0) >= 3.0);
-  if (!isMacroExchange && maxLoseKills >= 1 && standoutLoserCarry && rawLoseKills === 0 && rng() < 0.65) {
+  if (!isMacroExchange && !isSoloDuel && maxLoseKills >= 1 && standoutLoserCarry && rawLoseKills === 0 && rng() < 0.65) {
     rawLoseKills = 1;
   }
 
-  const winnerKills = Math.min(maxWinKills, rawWinKills);
-  const loserKills = maxWinKills <= 1 && !standoutLoserCarry ? 0 : Math.min(maxLoseKills, rawLoseKills);
+  let winnerKills = Math.min(maxWinKills, rawWinKills);
+  let loserKills = isSoloDuel ? 0 : (maxWinKills <= 1 && !standoutLoserCarry ? 0 : Math.min(maxLoseKills, rawLoseKills));
 
   const killLines = [];
+  const soloKills = [];
   const killCountByPlayer = new Map();
   const deathCountByPlayer = new Map();
   let highlightKiller = null;
 
+  const commitKill = (atkTeam, defTeam, killer, victim, { solo = false, assistCandidates = null, tagPrefix = '' } = {}) => {
+    const shutdownBounty = victim.streak >= 3 ? Math.min(500, (victim.streak - 2) * 150) : 0;
+    const fbBonus = isFirstBloodRound && atkTeam.kills === 0 && defTeam.kills === 0 ? 100 : 0;
+    const killGold = 300 + fbBonus + shutdownBounty;
+    killer.k += 1;
+    killer.streak += 1;
+    killer.gold += killGold;
+    if (killer === protag) protagGoldEarnedThisStage += killGold;
+    killer.damage += 1200 + Math.round(rng() * 800);
+    killer.justKilled = true;
+    victim.d += 1;
+    victim.streak = 0;
+    victim.taken += 1500 + Math.round(rng() * 700);
+    victim.alive = false;
+    atkTeam.kills += 1;
+
+    killCountByPlayer.set(killer, (killCountByPlayer.get(killer) || 0) + 1);
+    deathCountByPlayer.set(victim, (deathCountByPlayer.get(victim) || 0) + 1);
+    if (!highlightKiller && atkTeam === wTeam) highlightKiller = killer;
+
+    let assistants = [];
+    if (!solo) {
+      const pool = Array.isArray(assistCandidates)
+        ? assistCandidates.filter((p) => p && p !== killer)
+        : atkTeam.players.filter((p) => p !== killer);
+      const maxAst = Array.isArray(assistCandidates) ? pool.length : Math.min(3, 1 + Math.floor(rng() * 3));
+      assistants = pool.sort(() => rng() - 0.5).slice(0, maxAst);
+      const assistEach = assistants.length ? Math.max(50, Math.round(150 / assistants.length)) : 0;
+      assistants.forEach((ap) => {
+        ap.a += 1;
+        ap.gold += assistEach;
+        if (ap === protag) protagGoldEarnedThisStage += assistEach;
+        ap.damage += 450;
+      });
+    }
+
+    const bountyTag = shutdownBounty > 0 ? `【终结 +${shutdownBounty}G】` : '';
+    if (solo) {
+      const prefix = tagPrefix || '🔥【1v1 对位单杀】';
+      const line = `${prefix}${killer.fullName}(${killer.champName}) 零助攻单杀 ${victim.fullName}(${victim.champName})${bountyTag}`;
+      killLines.push(line);
+      soloKills.push({
+        role: killer.role,
+        killer: killer.fullName,
+        killerChamp: killer.champName,
+        victim: victim.fullName,
+        victimChamp: victim.champName,
+        line,
+      });
+    } else {
+      const prefix = tagPrefix || '';
+      killLines.push(`${prefix}${killer.fullName}(${killer.champName}) 击杀 ${victim.fullName}(${victim.champName})${bountyTag}`);
+    }
+  };
+
   const registerKills = (atkTeam, defTeam, count, recordHighlight) => {
     for (let i = 0; i < count; i++) {
+      // 1v1 极限对位单挑：严格锁死对位两人 + 严格 0 助攻！
+      if (isSoloDuel) {
+        const duelRole = sim.userRole || 'MID';
+        const killer = atkTeam.players.find((p) => p.role === duelRole) || atkTeam.players[0];
+        const victim = defTeam.players.find((p) => p.role === duelRole) || defTeam.players[0];
+        if (recordHighlight && !highlightKiller) highlightKiller = killer;
+        commitKill(atkTeam, defTeam, killer, victim, { solo: true, tagPrefix: `🔥【${ROLE_CN[duelRole] || '对位'} 1v1 单杀】` });
+        continue;
+      }
+
+      // 下路 2v2 对拼线杀：严格锁死下路双人组，最多仅同路搭档 1 助攻
+      if (isLane2v2) {
+        const botAtk = atkTeam.players.filter((p) => p.role === 'ADC' || p.role === 'SUP');
+        const botDefAlive = defTeam.players.filter((p) => (p.role === 'ADC' || p.role === 'SUP') && p.alive);
+        const botDef = botDefAlive.length ? botDefAlive : defTeam.players.filter((p) => p.role === 'ADC' || p.role === 'SUP');
+        const killer = botAtk.find((p) => p.role === 'ADC') || botAtk[0] || atkTeam.players[0];
+        const victim = botDef[Math.floor(rng() * botDef.length)] || defTeam.players[0];
+        if (recordHighlight && !highlightKiller) highlightKiller = killer;
+        commitKill(atkTeam, defTeam, killer, victim, {
+          solo: false,
+          assistCandidates: botAtk,
+          tagPrefix: '⚔️【下路 2v2 线杀】',
+        });
+        continue;
+      }
+
       const killerPool = atkTeam.players.filter((p) => p.role !== 'SUP');
       const useMomentum = i > 0 && highlightKiller && atkTeam === wTeam && (highlightKiller.ovr >= 88 || (realismMode === 'LEGEND' && highlightKiller.isProtagonist)) && rng() < 0.22;
       const killer = useMomentum
@@ -1851,44 +2008,34 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
         rng
       ) || victimPool[0];
 
-      // 真实 LOL 击杀与终结赏金 + 150G 共享助攻池（绝不再按助攻人数发 3x150=450G！）
-      const shutdownBounty = victim.streak >= 3 ? Math.min(500, (victim.streak - 2) * 150) : 0;
-      const fbBonus = isFirstBloodRound && atkTeam.kills === 0 && defTeam.kills === 0 ? 100 : 0;
-      const killGold = 300 + fbBonus + shutdownBounty;
-      killer.k += 1;
-      killer.streak += 1;
-      killer.gold += killGold;
-      if (killer === protag) protagGoldEarnedThisStage += killGold;
-      killer.damage += 1200 + Math.round(rng() * 800);
-      killer.justKilled = true;
-      victim.d += 1;
-      victim.streak = 0;
-      victim.taken += 1500 + Math.round(rng() * 700);
-      victim.alive = false;
-      atkTeam.kills += 1;
-
-      killCountByPlayer.set(killer, (killCountByPlayer.get(killer) || 0) + 1);
-      deathCountByPlayer.set(victim, (deathCountByPlayer.get(victim) || 0) + 1);
       if (recordHighlight && !highlightKiller) highlightKiller = killer;
-
-      const assistants = atkTeam.players
-        .filter((p) => p !== killer)
-        .sort(() => rng() - 0.5)
-        .slice(0, Math.min(3, 1 + Math.floor(rng() * 3)));
-      const assistEach = assistants.length ? Math.max(50, Math.round(150 / assistants.length)) : 0;
-      assistants.forEach((ap) => {
-        ap.a += 1;
-        ap.gold += assistEach;
-        if (ap === protag) protagGoldEarnedThisStage += assistEach;
-        ap.damage += 450;
-      });
-      const bountyTag = shutdownBounty > 0 ? `【终结 +${shutdownBounty}G】` : '';
-      killLines.push(`${killer.fullName}(${killer.champName}) 击杀 ${victim.fullName}(${victim.champName})${bountyTag}`);
+      commitKill(atkTeam, defTeam, killer, victim, { solo: false });
     }
   };
 
   registerKills(wTeam, lTeam, winnerKills, true);
   registerKills(lTeam, wTeam, loserKills, false);
+
+  // 独立对线期单杀环节：前中期非和平发育波中，若上/中单出现显著对位压制，自然触发 1 次真正的 0 助攻边/中路单杀！
+  if (!isMacroExchange && !isSoloDuel && stageGroup <= 1) {
+    const soloRoles = ['TOP', 'MID'];
+    for (const sr of soloRoles) {
+      const bp = sim.teams.BLUE.players.find((p) => p.role === sr);
+      const rp = sim.teams.RED.players.find((p) => p.role === sr);
+      if (!bp || !rp || !bp.alive || !rp.alive) continue;
+      const edge = roleEdgeByPlayer.get(bp) || 0;
+      if (Math.abs(edge) >= 9.5 && rng() < 0.30) {
+        const atkTeam = edge > 0 ? sim.teams.BLUE : sim.teams.RED;
+        const defTeam = edge > 0 ? sim.teams.RED : sim.teams.BLUE;
+        const killer = edge > 0 ? bp : rp;
+        const victim = edge > 0 ? rp : bp;
+        commitKill(atkTeam, defTeam, killer, victim, { solo: true, tagPrefix: `🔥【${ROLE_CN[sr]}对线单杀】` });
+        if (atkTeam === wTeam) winnerKills += 1;
+        else loserKills += 1;
+        break;
+      }
+    }
+  }
 
   // 更新 10 位选手本波动态心态/士气（大心脏选手抵抗红温）
   for (const side of ['BLUE', 'RED']) {
@@ -1985,11 +2132,60 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   };
 
   if (isMacroExchange) {
-    // 跨图资源互换 / 和平发育：双方各自按自己的决策无伤收获资源，绝不凭空打团！
+    // 避战让资源换发育 / 跨图资源互换 / 和平发育：双方各自按决策无伤收获资源，绝不凭空打团！
     if (isPeacefulFarm) {
       addTeamGold(sim.teams.BLUE, 140);
       addTeamGold(sim.teams.RED, 140);
       objLogs.push(`${sim.teams.BLUE.tag} 与 ${sim.teams.RED.tag} 均选择稳健避战发育，双方零阵亡和平补刀运营`);
+    } else if (isAvoidTrade && avoidSide && objSideForAvoid) {
+      const aTeam = sim.teams[avoidSide];
+      const oTeam = sim.teams[objSideForAvoid];
+      let targetLabel = '河道中立资源';
+      if (node.id === 'EARLY_2') {
+        if (sim.mechanics.hasGrubs) {
+          oTeam.grubs += 3;
+          targetLabel = '3 只虚空巢虫';
+        } else {
+          oTeam.dragons += 1;
+          targetLabel = '首条小龙';
+        }
+      } else if (node.id === 'EARLY_1' || node.id === 'EARLY_3') {
+        addTeamGold(oTeam, 110);
+        targetLabel = sim.mechanics.hasPlates ? '河道视野与边路镀层' : '河道蟹与野区视野控制权';
+      } else if (node.id === 'MID_1' || node.id === 'BARON_1' || node.id === 'FINAL_1') {
+        if (node.id === 'BARON_1' && sim.mechanics.hasAtakhan && oTeam.atakhan === 0) {
+          oTeam.atakhan += 1;
+          addTeamGold(oTeam, 180);
+          targetLabel = '厄塔汗全队增益';
+        } else {
+          oTeam.dragons += 1;
+          targetLabel = '元素小龙';
+        }
+      } else if (node.id === 'MID_2') {
+        if (sim.mechanics.hasHerald) {
+          oTeam.heralds += 1;
+          targetLabel = '峡谷先锋';
+        } else {
+          oTeam.dragons += 1;
+          targetLabel = '第二条小龙';
+        }
+      } else if (node.id === 'BARON_2' || node.id === 'FINAL_2') {
+        oTeam.barons += 1;
+        addTeamGold(oTeam, 260);
+        targetLabel = '纳什男爵';
+      } else {
+        oTeam.towers = Math.min(11, oTeam.towers + 1);
+        addTeamGold(oTeam, 140);
+        targetLabel = '1 座防御外塔';
+      }
+      // 避战方零阵亡多吃三路兵线/野区补发育，缩小前期劣势并加快核心装成型
+      aTeam.players.forEach((p) => {
+        if (p.role !== 'SUP') p.cs += 8;
+        p.gold += 185;
+        if (p === protag) protagGoldEarnedThisStage += 185;
+      });
+      objLogs.push(`${oTeam.tag} 借人数与线权无伤控下${targetLabel}`);
+      objLogs.push(`${aTeam.tag} 果断避战止损（0 阵亡），换取中上边线发育与兵线经济（全队 +925G 稳步追曲线）`);
     } else if (pairSet.has('CONTEST_HERALD') && pairSet.has('CROSS_MAP_TRADE')) {
       const heraldSide = choice.id === 'CONTEST_HERALD' ? sim.userSide : enemySide;
       const tradeSide = heraldSide === 'BLUE' ? 'RED' : 'BLUE';
@@ -2171,11 +2367,44 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const itemSummary = itemEventLogs.length ? `【装备与视野事件】${itemEventLogs.join('；')}。` : '';
   const barrelSummary = barrelDragNote ? `${barrelDragNote}` : '';
 
+  // 简明因果战况拆解（交代双方发力曲线对比 + 为何打成此规模/为何换资源，告别“没过程直接甩结论”）
+  const userCurve = userTactic.curve || evaluateTeamPowerCurve(userTeam.players, stageGroup);
+  const enemyCurve = enemyTactic.curve || evaluateTeamPowerCurve(enemyTeam.players, stageGroup);
+  const curveGap = Number((userCurve.phaseBonus - enemyCurve.phaseBonus).toFixed(1));
+  const stageWord = stageGroup === 0 ? '前期' : stageGroup === 1 ? '中前期' : stageGroup === 2 ? '中期' : '大后期';
+  let curveReason = '';
+  if (curveGap >= 2.2) {
+    curveReason = `我方【${userCurve.profileLabel}】正值${stageWord}发力期（曲线领先 +${curveGap.toFixed(1)}），正面压制敌方【${enemyCurve.profileLabel}】；`;
+  } else if (curveGap <= -2.2) {
+    curveReason = `敌方【${enemyCurve.profileLabel}】在${stageWord}发力期占优（领先 +${Math.abs(curveGap).toFixed(1)}），我方【${userCurve.profileLabel}】正面硬拼吃亏；`;
+  }
+
+  let processNote = '';
+  if (isPeacefulFarm) {
+    processNote = `${curveReason}双方均以发育为主、放缓节奏，全程避开正面交火。`;
+  } else if (isAvoidTrade && avoidSide && objSideForAvoid) {
+    processNote = `${curveReason}${sim.teams[objSideForAvoid].tag}率先落位掌控目标区，${sim.teams[avoidSide].tag}审时度势主动放掉中立资源、零阵亡转收兵线完成止损交换。`;
+  } else if (isCrossTrade) {
+    processNote = `${curveReason}双方选择错位运营，避开正面硬碰硬，各自拿下己侧资源完成跨图置换。`;
+  } else if (isSoloDuel) {
+    processNote = `${curveReason}双方${ROLE_CN[sim.userRole] || '对位'}展开纯粹 1v1 换血拉扯，${wTeam.tag}凭细节操作完成零助攻单杀。`;
+  } else if (isLane2v2) {
+    processNote = `${curveReason}下路双人组正面抢线对拼，${wTeam.tag}下路配合更胜一筹打出 2v2 线杀。`;
+  } else if (isAvoidCatch) {
+    processNote = `${curveReason}避战方探查河道视野时不慎露头，被敌方 ${battleScaleLabel} 抓单收掉，其余队友果断后撤止损。`;
+  } else {
+    processNote = `${curveReason}双方在${focusSpot.label}爆发「${battleScaleLabel}」，${wTeam.tag}凭更强的当下战力与先手配合占得上风。`;
+  }
+
+  const soloSummary = soloKills.length && !isSoloDuel
+    ? `【对线单杀】${soloKills.map((sk) => sk.line).join('；')}。`
+    : '';
+
   const summaryText = isMacroExchange
-    ? `[${sim.minute}分钟 · ${node.title}] 我方执行「${choice.label}」，敌方应对「${enemyChoice.label}」。双方避开正面团战（0 换 0），${objLogs.join('；')}。${traitSummary}${mechSummary}${itemSummary}当前经济差：${goldDiff >= 0 ? sim.teams.BLUE.tag : sim.teams.RED.tag} 领先 ${(Math.abs(goldDiff) / 1000).toFixed(1)}k。`
-    : `[${sim.minute}分钟 · ${node.title}] 我方执行「${choice.label}」，敌方应对「${enemyChoice.label}」。` +
+    ? `[${sim.minute}分钟 · ${node.title}] 我方执行「${choice.label}」，敌方应对「${enemyChoice.label}」。${processNote}双方避开正面团战（0 换 0），${objLogs.join('；')}。${traitSummary}${mechSummary}${itemSummary}当前经济差：${goldDiff >= 0 ? sim.teams.BLUE.tag : sim.teams.RED.tag} 领先 ${(Math.abs(goldDiff) / 1000).toFixed(1)}k。`
+    : `[${sim.minute}分钟 · ${node.title}] 我方执行「${choice.label}」，敌方应对「${enemyChoice.label}」。${processNote}` +
       `${wTeam.tag}打出 ${winnerKills} 换 ${loserKills}（${outcomeTier === 'CRUSH' ? '大获全胜' : outcomeTier === 'WIN' ? '占得上风' : '势均力敌'}）。` +
-      `${dualTrackText}。${objLogs.join('；')}。${traitSummary}${mechSummary}${itemSummary}${barrelSummary}` +
+      `${dualTrackText}。${objLogs.join('；')}。${soloSummary}${traitSummary}${mechSummary}${itemSummary}${barrelSummary}` +
       `当前经济差：${goldDiff >= 0 ? sim.teams.BLUE.tag : sim.teams.RED.tag} 领先 ${(Math.abs(goldDiff) / 1000).toFixed(1)}k。`;
 
   const bannerTitles = {
@@ -2431,6 +2660,9 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     outcomeTier,
     userGoldDelta,
     tacticDuel,
+    processNote,
+    soloKills,
+    curveSummary: { user: userCurve, enemy: enemyCurve },
     fighters: allFighters,
     frames,
   };
@@ -2443,6 +2675,11 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     userChoice: choice.label,
     enemyChoice: enemyChoice.label,
     tacticDuel,
+    processNote,
+    soloKills,
+    curveSummary: { user: userCurve, enemy: enemyCurve },
+    battleScaleLabel,
+    isMacroExchange,
     winnerSide: fightWinnerSide,
     objWinnerSide,
     dualTrack: { code: dualTrackCode, text: dualTrackText },

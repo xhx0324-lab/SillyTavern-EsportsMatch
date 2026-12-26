@@ -14,7 +14,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Akali.png",
     "key": "84",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      3,
+      1
+    ]
   },
   {
     "id": "Akshan",
@@ -29,7 +34,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Akshan.png",
     "key": "166",
-    "releaseSeason": 11
+    "releaseSeason": 11,
+    "powerCurve": [
+      2,
+      2,
+      -1
+    ]
   },
   {
     "id": "Ahri",
@@ -45,7 +55,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Ahri.png",
     "key": "103",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Alistar",
@@ -61,7 +76,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Alistar.png",
     "key": "12",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Aurora",
@@ -79,7 +99,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Aurora.png",
     "key": "893",
-    "releaseSeason": 14
+    "releaseSeason": 14,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "Amumu",
@@ -95,7 +120,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Amumu.png",
     "key": "32",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      2,
+      1
+    ]
   },
   {
     "id": "Azir",
@@ -112,7 +142,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Azir.png",
     "key": "268",
-    "releaseSeason": 4
+    "releaseSeason": 4,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Ekko",
@@ -127,7 +162,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Ekko.png",
     "key": "245",
-    "releaseSeason": 5
+    "releaseSeason": 5,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "Anivia",
@@ -143,7 +183,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Anivia.png",
     "key": "34",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      2
+    ]
   },
   {
     "id": "Irelia",
@@ -162,7 +207,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Irelia.png",
     "key": "39",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      2,
+      -1
+    ]
   },
   {
     "id": "Ivern",
@@ -177,7 +227,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Ivern.png",
     "key": "427",
-    "releaseSeason": 6
+    "releaseSeason": 6,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Ashe",
@@ -194,7 +249,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Ashe.png",
     "key": "22",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      2,
+      0
+    ]
   },
   {
     "id": "Ambessa",
@@ -210,7 +270,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Ambessa.png",
     "key": "799",
-    "releaseSeason": 14
+    "releaseSeason": 14,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "Annie",
@@ -225,7 +290,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Annie.png",
     "key": "1",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Ornn",
@@ -242,7 +312,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Ornn.png",
     "key": "516",
-    "releaseSeason": 7
+    "releaseSeason": 7,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Olaf",
@@ -257,7 +332,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Olaf.png",
     "key": "2",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      3,
+      1,
+      -2
+    ]
   },
   {
     "id": "Orianna",
@@ -273,7 +353,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Orianna.png",
     "key": "61",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "AurelionSol",
@@ -289,7 +374,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/AurelionSol.png",
     "key": "136",
-    "releaseSeason": 6
+    "releaseSeason": 6,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Bard",
@@ -303,7 +393,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Bard.png",
     "key": "432",
-    "releaseSeason": 5
+    "releaseSeason": 5,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Belveth",
@@ -320,7 +415,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Belveth.png",
     "key": "200",
-    "releaseSeason": 12
+    "releaseSeason": 12,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Briar",
@@ -335,7 +435,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Briar.png",
     "key": "233",
-    "releaseSeason": 13
+    "releaseSeason": 13,
+    "powerCurve": [
+      1,
+      2,
+      -1
+    ]
   },
   {
     "id": "Poppy",
@@ -352,7 +457,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Poppy.png",
     "key": "78",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      2,
+      0
+    ]
   },
   {
     "id": "Brand",
@@ -369,7 +479,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Brand.png",
     "key": "63",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Blitzcrank",
@@ -384,7 +499,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Blitzcrank.png",
     "key": "53",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      1,
+      -1
+    ]
   },
   {
     "id": "Braum",
@@ -399,7 +519,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Braum.png",
     "key": "201",
-    "releaseSeason": 4
+    "releaseSeason": 4,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Thresh",
@@ -413,7 +538,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Thresh.png",
     "key": "412",
-    "releaseSeason": 3
+    "releaseSeason": 3,
+    "powerCurve": [
+      2,
+      2,
+      0
+    ]
   },
   {
     "id": "Tristana",
@@ -430,7 +560,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Tristana.png",
     "key": "18",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      1,
+      2
+    ]
   },
   {
     "id": "TwistedFate",
@@ -446,7 +581,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/TwistedFate.png",
     "key": "4",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Diana",
@@ -463,7 +603,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Diana.png",
     "key": "131",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      0,
+      2,
+      1
+    ]
   },
   {
     "id": "Darius",
@@ -480,7 +625,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Darius.png",
     "key": "122",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      3,
+      1,
+      -1
+    ]
   },
   {
     "id": "Draven",
@@ -495,7 +645,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Draven.png",
     "key": "119",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      3,
+      1,
+      -2
+    ]
   },
   {
     "id": "Illaoi",
@@ -512,7 +667,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Illaoi.png",
     "key": "420",
-    "releaseSeason": 5
+    "releaseSeason": 5,
+    "powerCurve": [
+      1,
+      2,
+      -1
+    ]
   },
   {
     "id": "Aphelios",
@@ -528,7 +688,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Aphelios.png",
     "key": "523",
-    "releaseSeason": 9
+    "releaseSeason": 9,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Urgot",
@@ -545,7 +710,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Urgot.png",
     "key": "6",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "MissFortune",
@@ -563,7 +733,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/MissFortune.png",
     "key": "21",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      2,
+      0
+    ]
   },
   {
     "id": "Fiora",
@@ -579,7 +754,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Fiora.png",
     "key": "114",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Fizz",
@@ -596,7 +776,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Fizz.png",
     "key": "105",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      2,
+      -1
+    ]
   },
   {
     "id": "Fiddlesticks",
@@ -613,7 +798,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Fiddlesticks.png",
     "key": "9",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      3,
+      1
+    ]
   },
   {
     "id": "Vladimir",
@@ -628,7 +818,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Vladimir.png",
     "key": "8",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Viego",
@@ -644,7 +839,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Viego.png",
     "key": "234",
-    "releaseSeason": 11
+    "releaseSeason": 11,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Garen",
@@ -661,7 +861,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Garen.png",
     "key": "86",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Graves",
@@ -676,7 +881,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Graves.png",
     "key": "104",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Gwen",
@@ -692,7 +902,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Gwen.png",
     "key": "887",
-    "releaseSeason": 11
+    "releaseSeason": 11,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Gragas",
@@ -708,7 +923,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Gragas.png",
     "key": "79",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Hecarim",
@@ -723,7 +943,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Hecarim.png",
     "key": "120",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      1,
+      2,
+      -1
+    ]
   },
   {
     "id": "Heimerdinger",
@@ -740,7 +965,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Heimerdinger.png",
     "key": "74",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      3,
+      1,
+      -2
+    ]
   },
   {
     "id": "Hwei",
@@ -757,7 +987,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Hwei.png",
     "key": "910",
-    "releaseSeason": 13
+    "releaseSeason": 13,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "Zilean",
@@ -774,7 +1009,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Zilean.png",
     "key": "26",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Ziggs",
@@ -790,7 +1030,12 @@
     "archetype": "poke",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Ziggs.png",
     "key": "115",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Galio",
@@ -807,7 +1052,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Galio.png",
     "key": "3",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Janna",
@@ -823,7 +1073,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Janna.png",
     "key": "40",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      1,
+      2
+    ]
   },
   {
     "id": "JarvanIV",
@@ -840,7 +1095,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/JarvanIV.png",
     "key": "59",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      2,
+      -1
+    ]
   },
   {
     "id": "Jax",
@@ -855,7 +1115,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Jax.png",
     "key": "24",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Zed",
@@ -870,7 +1135,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Zed.png",
     "key": "238",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      1,
+      2,
+      -1
+    ]
   },
   {
     "id": "Jayce",
@@ -885,7 +1155,12 @@
     "archetype": "poke",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Jayce.png",
     "key": "126",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      3,
+      2,
+      -1
+    ]
   },
   {
     "id": "Zyra",
@@ -901,7 +1176,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Zyra.png",
     "key": "143",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      2,
+      1,
+      -1
+    ]
   },
   {
     "id": "Jinx",
@@ -917,7 +1197,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Jinx.png",
     "key": "222",
-    "releaseSeason": 3
+    "releaseSeason": 3,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Jhin",
@@ -932,7 +1217,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Jhin.png",
     "key": "202",
-    "releaseSeason": 6
+    "releaseSeason": 6,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Karma",
@@ -948,7 +1238,12 @@
     "archetype": "poke",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Karma.png",
     "key": "43",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      3,
+      1,
+      -2
+    ]
   },
   {
     "id": "Karthus",
@@ -964,7 +1259,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Karthus.png",
     "key": "30",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Kalista",
@@ -980,7 +1280,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Kalista.png",
     "key": "429",
-    "releaseSeason": 4
+    "releaseSeason": 4,
+    "powerCurve": [
+      3,
+      1,
+      -2
+    ]
   },
   {
     "id": "Camille",
@@ -996,7 +1301,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Camille.png",
     "key": "164",
-    "releaseSeason": 6
+    "releaseSeason": 6,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Kassadin",
@@ -1011,7 +1321,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Kassadin.png",
     "key": "38",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -3,
+      1,
+      3
+    ]
   },
   {
     "id": "Kaisa",
@@ -1025,7 +1340,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Kaisa.png",
     "key": "145",
-    "releaseSeason": 8
+    "releaseSeason": 8,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Katarina",
@@ -1041,7 +1361,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Katarina.png",
     "key": "55",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      0
+    ]
   },
   {
     "id": "Cassiopeia",
@@ -1056,7 +1381,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Cassiopeia.png",
     "key": "69",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Khazix",
@@ -1071,7 +1401,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Khazix.png",
     "key": "121",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      1,
+      2,
+      -1
+    ]
   },
   {
     "id": "Kayle",
@@ -1088,7 +1423,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Kayle.png",
     "key": "10",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -3,
+      0,
+      3
+    ]
   },
   {
     "id": "Kennen",
@@ -1104,7 +1444,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Kennen.png",
     "key": "85",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Caitlyn",
@@ -1119,7 +1464,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Caitlyn.png",
     "key": "51",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      3,
+      0,
+      2
+    ]
   },
   {
     "id": "Kayn",
@@ -1136,7 +1486,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Kayn.png",
     "key": "141",
-    "releaseSeason": 7
+    "releaseSeason": 7,
+    "powerCurve": [
+      -1,
+      2,
+      2
+    ]
   },
   {
     "id": "Chogath",
@@ -1152,7 +1507,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Chogath.png",
     "key": "31",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      1,
+      2
+    ]
   },
   {
     "id": "KogMaw",
@@ -1167,7 +1527,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/KogMaw.png",
     "key": "96",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Kled",
@@ -1182,7 +1547,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Kled.png",
     "key": "240",
-    "releaseSeason": 6
+    "releaseSeason": 6,
+    "powerCurve": [
+      3,
+      2,
+      -2
+    ]
   },
   {
     "id": "Corki",
@@ -1198,7 +1568,12 @@
     "archetype": "poke",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Corki.png",
     "key": "42",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      2
+    ]
   },
   {
     "id": "KSante",
@@ -1213,7 +1588,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/KSante.png",
     "key": "897",
-    "releaseSeason": 12
+    "releaseSeason": 12,
+    "powerCurve": [
+      -1,
+      2,
+      2
+    ]
   },
   {
     "id": "Quinn",
@@ -1228,7 +1608,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Quinn.png",
     "key": "133",
-    "releaseSeason": 3
+    "releaseSeason": 3,
+    "powerCurve": [
+      3,
+      1,
+      -2
+    ]
   },
   {
     "id": "Lux",
@@ -1245,7 +1630,12 @@
     "archetype": "poke",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Lux.png",
     "key": "99",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Rammus",
@@ -1260,7 +1650,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Rammus.png",
     "key": "33",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      2,
+      1
+    ]
   },
   {
     "id": "Rumble",
@@ -1276,7 +1671,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Rumble.png",
     "key": "68",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      3,
+      0
+    ]
   },
   {
     "id": "Leblanc",
@@ -1292,7 +1692,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Leblanc.png",
     "key": "7",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      3,
+      2,
+      -2
+    ]
   },
   {
     "id": "Rengar",
@@ -1308,7 +1713,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Rengar.png",
     "key": "107",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      1,
+      2,
+      -1
+    ]
   },
   {
     "id": "Renekton",
@@ -1324,7 +1734,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Renekton.png",
     "key": "58",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      3,
+      1,
+      -2
+    ]
   },
   {
     "id": "RekSai",
@@ -1340,7 +1755,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/RekSai.png",
     "key": "421",
-    "releaseSeason": 4
+    "releaseSeason": 4,
+    "powerCurve": [
+      3,
+      1,
+      -2
+    ]
   },
   {
     "id": "Leona",
@@ -1357,7 +1777,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Leona.png",
     "key": "89",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      2,
+      -1
+    ]
   },
   {
     "id": "LeeSin",
@@ -1372,7 +1797,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/LeeSin.png",
     "key": "64",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      3,
+      2,
+      -2
+    ]
   },
   {
     "id": "Lissandra",
@@ -1388,7 +1818,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Lissandra.png",
     "key": "127",
-    "releaseSeason": 3
+    "releaseSeason": 3,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Lillia",
@@ -1405,7 +1840,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Lillia.png",
     "key": "876",
-    "releaseSeason": 10
+    "releaseSeason": 10,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "Renata",
@@ -1422,7 +1862,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Renata.png",
     "key": "888",
-    "releaseSeason": 12
+    "releaseSeason": 12,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "Lucian",
@@ -1440,7 +1885,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Lucian.png",
     "key": "236",
-    "releaseSeason": 3
+    "releaseSeason": 3,
+    "powerCurve": [
+      3,
+      2,
+      -1
+    ]
   },
   {
     "id": "Lulu",
@@ -1455,7 +1905,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Lulu.png",
     "key": "117",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      0,
+      1,
+      2
+    ]
   },
   {
     "id": "Rakan",
@@ -1469,7 +1924,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Rakan.png",
     "key": "497",
-    "releaseSeason": 7
+    "releaseSeason": 7,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Malzahar",
@@ -1485,7 +1945,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Malzahar.png",
     "key": "90",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      2,
+      1
+    ]
   },
   {
     "id": "Maokai",
@@ -1503,7 +1968,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Maokai.png",
     "key": "57",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Mel",
@@ -1518,7 +1988,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Mel.png",
     "key": "800",
-    "releaseSeason": 15
+    "releaseSeason": 15,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "DrMundo",
@@ -1533,7 +2008,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/DrMundo.png",
     "key": "36",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      1,
+      2
+    ]
   },
   {
     "id": "Milio",
@@ -1550,7 +2030,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Milio.png",
     "key": "902",
-    "releaseSeason": 13
+    "releaseSeason": 13,
+    "powerCurve": [
+      -1,
+      1,
+      3
+    ]
   },
   {
     "id": "Nocturne",
@@ -1566,7 +2051,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Nocturne.png",
     "key": "56",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      3,
+      -1
+    ]
   },
   {
     "id": "Mordekaiser",
@@ -1583,7 +2073,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Mordekaiser.png",
     "key": "82",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Morgana",
@@ -1599,7 +2094,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Morgana.png",
     "key": "25",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      1,
+      0
+    ]
   },
   {
     "id": "Malphite",
@@ -1615,7 +2115,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Malphite.png",
     "key": "54",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "Gnar",
@@ -1629,7 +2134,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Gnar.png",
     "key": "150",
-    "releaseSeason": 4
+    "releaseSeason": 4,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Naafiri",
@@ -1645,7 +2155,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Naafiri.png",
     "key": "950",
-    "releaseSeason": 13
+    "releaseSeason": 13,
+    "powerCurve": [
+      1,
+      2,
+      -1
+    ]
   },
   {
     "id": "Nami",
@@ -1660,7 +2175,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Nami.png",
     "key": "267",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      2,
+      1,
+      0
+    ]
   },
   {
     "id": "Nidalee",
@@ -1676,7 +2196,12 @@
     "archetype": "poke",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Nidalee.png",
     "key": "76",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      3,
+      2,
+      -2
+    ]
   },
   {
     "id": "Nasus",
@@ -1691,7 +2216,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Nasus.png",
     "key": "75",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -3,
+      2,
+      2
+    ]
   },
   {
     "id": "Neeko",
@@ -1708,7 +2238,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Neeko.png",
     "key": "518",
-    "releaseSeason": 8
+    "releaseSeason": 8,
+    "powerCurve": [
+      2,
+      2,
+      -1
+    ]
   },
   {
     "id": "Nilah",
@@ -1724,7 +2259,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Nilah.png",
     "key": "895",
-    "releaseSeason": 12
+    "releaseSeason": 12,
+    "powerCurve": [
+      -1,
+      2,
+      2
+    ]
   },
   {
     "id": "Nunu",
@@ -1742,7 +2282,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Nunu.png",
     "key": "20",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      1,
+      -2
+    ]
   },
   {
     "id": "Nautilus",
@@ -1757,7 +2302,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Nautilus.png",
     "key": "111",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      2,
+      2,
+      -1
+    ]
   },
   {
     "id": "Pyke",
@@ -1772,7 +2322,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Pyke.png",
     "key": "555",
-    "releaseSeason": 8
+    "releaseSeason": 8,
+    "powerCurve": [
+      3,
+      1,
+      -3
+    ]
   },
   {
     "id": "Pantheon",
@@ -1791,7 +2346,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Pantheon.png",
     "key": "80",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      3,
+      1,
+      -2
+    ]
   },
   {
     "id": "Gangplank",
@@ -1807,7 +2367,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Gangplank.png",
     "key": "41",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Qiyana",
@@ -1822,7 +2387,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Qiyana.png",
     "key": "246",
-    "releaseSeason": 9
+    "releaseSeason": 9,
+    "powerCurve": [
+      1,
+      3,
+      -1
+    ]
   },
   {
     "id": "Kindred",
@@ -1837,7 +2407,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Kindred.png",
     "key": "203",
-    "releaseSeason": 5
+    "releaseSeason": 5,
+    "powerCurve": [
+      1,
+      2,
+      3
+    ]
   },
   {
     "id": "Rell",
@@ -1853,7 +2428,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Rell.png",
     "key": "526",
-    "releaseSeason": 10
+    "releaseSeason": 10,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Riven",
@@ -1870,7 +2450,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Riven.png",
     "key": "92",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Ryze",
@@ -1888,7 +2473,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Ryze.png",
     "key": "13",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      2
+    ]
   },
   {
     "id": "Shaco",
@@ -1903,7 +2493,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Shaco.png",
     "key": "35",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      3,
+      1,
+      -2
+    ]
   },
   {
     "id": "Seraphine",
@@ -1922,7 +2517,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Seraphine.png",
     "key": "147",
-    "releaseSeason": 10
+    "releaseSeason": 10,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Sylas",
@@ -1940,7 +2540,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Sylas.png",
     "key": "517",
-    "releaseSeason": 9
+    "releaseSeason": 9,
+    "powerCurve": [
+      0,
+      3,
+      1
+    ]
   },
   {
     "id": "Sion",
@@ -1956,7 +2561,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Sion.png",
     "key": "14",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      1,
+      2
+    ]
   },
   {
     "id": "Senna",
@@ -1972,7 +2582,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Senna.png",
     "key": "235",
-    "releaseSeason": 9
+    "releaseSeason": 9,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Sett",
@@ -1987,7 +2602,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Sett.png",
     "key": "875",
-    "releaseSeason": 10
+    "releaseSeason": 10,
+    "powerCurve": [
+      2,
+      2,
+      -1
+    ]
   },
   {
     "id": "Sejuani",
@@ -2004,7 +2624,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Sejuani.png",
     "key": "113",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Samira",
@@ -2019,7 +2644,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Samira.png",
     "key": "360",
-    "releaseSeason": 10
+    "releaseSeason": 10,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Shen",
@@ -2035,7 +2665,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Shen.png",
     "key": "98",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Skarner",
@@ -2051,7 +2686,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Skarner.png",
     "key": "72",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Smolder",
@@ -2068,7 +2708,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Smolder.png",
     "key": "901",
-    "releaseSeason": 14
+    "releaseSeason": 14,
+    "powerCurve": [
+      -3,
+      0,
+      3
+    ]
   },
   {
     "id": "Swain",
@@ -2086,7 +2731,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Swain.png",
     "key": "50",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      2,
+      1
+    ]
   },
   {
     "id": "MonkeyKing",
@@ -2103,7 +2753,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/MonkeyKing.png",
     "key": "62",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      3,
+      0
+    ]
   },
   {
     "id": "Sona",
@@ -2119,7 +2774,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Sona.png",
     "key": "37",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Soraka",
@@ -2135,7 +2795,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Soraka.png",
     "key": "16",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      1,
+      2
+    ]
   },
   {
     "id": "Taric",
@@ -2151,7 +2816,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Taric.png",
     "key": "44",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      2
+    ]
   },
   {
     "id": "Taliyah",
@@ -2168,7 +2838,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Taliyah.png",
     "key": "163",
-    "releaseSeason": 6
+    "releaseSeason": 6,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "TahmKench",
@@ -2185,7 +2860,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/TahmKench.png",
     "key": "223",
-    "releaseSeason": 5
+    "releaseSeason": 5,
+    "powerCurve": [
+      2,
+      1,
+      0
+    ]
   },
   {
     "id": "Tryndamere",
@@ -2201,7 +2881,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Tryndamere.png",
     "key": "23",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "Talon",
@@ -2218,7 +2903,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Talon.png",
     "key": "91",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      2,
+      -2
+    ]
   },
   {
     "id": "Trundle",
@@ -2234,7 +2924,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Trundle.png",
     "key": "48",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      2,
+      -1
+    ]
   },
   {
     "id": "Teemo",
@@ -2249,7 +2944,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Teemo.png",
     "key": "17",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      1,
+      -1
+    ]
   },
   {
     "id": "Twitch",
@@ -2264,7 +2964,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Twitch.png",
     "key": "29",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Vayne",
@@ -2281,7 +2986,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Vayne.png",
     "key": "67",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Vex",
@@ -2297,7 +3007,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Vex.png",
     "key": "711",
-    "releaseSeason": 11
+    "releaseSeason": 11,
+    "powerCurve": [
+      1,
+      2,
+      0
+    ]
   },
   {
     "id": "Varus",
@@ -2312,7 +3027,12 @@
     "archetype": "poke",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Varus.png",
     "key": "110",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      2,
+      2,
+      0
+    ]
   },
   {
     "id": "Veigar",
@@ -2329,7 +3049,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Veigar.png",
     "key": "45",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Viktor",
@@ -2346,7 +3071,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Viktor.png",
     "key": "112",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      3
+    ]
   },
   {
     "id": "Velkoz",
@@ -2363,7 +3093,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Velkoz.png",
     "key": "161",
-    "releaseSeason": 4
+    "releaseSeason": 4,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Vi",
@@ -2378,7 +3113,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Vi.png",
     "key": "254",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      1,
+      3,
+      0
+    ]
   },
   {
     "id": "Warwick",
@@ -2395,7 +3135,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Warwick.png",
     "key": "19",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      3,
+      1,
+      -2
+    ]
   },
   {
     "id": "Volibear",
@@ -2413,7 +3158,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Volibear.png",
     "key": "106",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      2,
+      -1
+    ]
   },
   {
     "id": "Udyr",
@@ -2429,7 +3179,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Udyr.png",
     "key": "77",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      2,
+      2,
+      -1
+    ]
   },
   {
     "id": "Shyvana",
@@ -2444,7 +3199,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Shyvana.png",
     "key": "102",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      2,
+      1
+    ]
   },
   {
     "id": "Sivir",
@@ -2459,7 +3219,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Sivir.png",
     "key": "15",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Xayah",
@@ -2473,7 +3238,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Xayah.png",
     "key": "498",
-    "releaseSeason": 7
+    "releaseSeason": 7,
+    "powerCurve": [
+      -1,
+      2,
+      2
+    ]
   },
   {
     "id": "Syndra",
@@ -2488,7 +3258,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Syndra.png",
     "key": "134",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      1,
+      2,
+      2
+    ]
   },
   {
     "id": "Singed",
@@ -2504,7 +3279,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Singed.png",
     "key": "27",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      1
+    ]
   },
   {
     "id": "Zaahen",
@@ -2518,7 +3298,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Zaahen.png",
     "key": "904",
-    "releaseSeason": 15
+    "releaseSeason": 15,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "Yasuo",
@@ -2536,7 +3321,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Yasuo.png",
     "key": "157",
-    "releaseSeason": 3
+    "releaseSeason": 3,
+    "powerCurve": [
+      -1,
+      2,
+      2
+    ]
   },
   {
     "id": "Aatrox",
@@ -2551,7 +3341,12 @@
     "archetype": "bruiser",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Aatrox.png",
     "key": "266",
-    "releaseSeason": 3
+    "releaseSeason": 3,
+    "powerCurve": [
+      1,
+      3,
+      0
+    ]
   },
   {
     "id": "Evelynn",
@@ -2567,7 +3362,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Evelynn.png",
     "key": "28",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -1,
+      2,
+      1
+    ]
   },
   {
     "id": "Elise",
@@ -2583,7 +3383,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Elise.png",
     "key": "60",
-    "releaseSeason": 2
+    "releaseSeason": 2,
+    "powerCurve": [
+      3,
+      1,
+      -3
+    ]
   },
   {
     "id": "Ezreal",
@@ -2600,7 +3405,12 @@
     "archetype": "poke",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Ezreal.png",
     "key": "81",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      3,
+      1
+    ]
   },
   {
     "id": "MasterYi",
@@ -2616,7 +3426,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/MasterYi.png",
     "key": "11",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Yone",
@@ -2631,7 +3446,12 @@
     "archetype": "assassin",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Yone.png",
     "key": "777",
-    "releaseSeason": 10
+    "releaseSeason": 10,
+    "powerCurve": [
+      -2,
+      2,
+      3
+    ]
   },
   {
     "id": "Yuumi",
@@ -2647,7 +3467,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Yuumi.png",
     "key": "350",
-    "releaseSeason": 9
+    "releaseSeason": 9,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Yorick",
@@ -2663,7 +3488,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Yorick.png",
     "key": "83",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      0,
+      2,
+      1
+    ]
   },
   {
     "id": "Yunara",
@@ -2677,7 +3507,12 @@
     "archetype": "balanced",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Yunara.png",
     "key": "804",
-    "releaseSeason": 15
+    "releaseSeason": 15,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "Xerath",
@@ -2694,7 +3529,12 @@
     "archetype": "poke",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Xerath.png",
     "key": "101",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      1,
+      2,
+      1
+    ]
   },
   {
     "id": "Zeri",
@@ -2710,7 +3550,12 @@
     "archetype": "hypercarry",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Zeri.png",
     "key": "221",
-    "releaseSeason": 12
+    "releaseSeason": 12,
+    "powerCurve": [
+      -2,
+      1,
+      3
+    ]
   },
   {
     "id": "Zac",
@@ -2725,7 +3570,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Zac.png",
     "key": "154",
-    "releaseSeason": 3
+    "releaseSeason": 3,
+    "powerCurve": [
+      0,
+      2,
+      2
+    ]
   },
   {
     "id": "XinZhao",
@@ -2742,7 +3592,12 @@
     "archetype": "engage",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/XinZhao.png",
     "key": "5",
-    "releaseSeason": 1
+    "releaseSeason": 1,
+    "powerCurve": [
+      3,
+      1,
+      -2
+    ]
   },
   {
     "id": "Zoe",
@@ -2756,6 +3611,11 @@
     "archetype": "poke",
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/Zoe.png",
     "key": "142",
-    "releaseSeason": 7
+    "releaseSeason": 7,
+    "powerCurve": [
+      2,
+      2,
+      -1
+    ]
   }
 ]

@@ -783,12 +783,127 @@ export function detectTeamCombos(players = []) {
   return CLASSIC_COMBOS.filter((c) => c.match(ids));
 }
 
+// 全 172 英雄真实 [前期(0-10m), 中期(12-25m), 后期(28m+)] 三段发力曲线（-3 ~ +3）
+export const CHAMPION_POWER_CURVES = {
+  Renekton: [3, 1, -2], Elise: [3, 1, -3], LeeSin: [3, 2, -2], Draven: [3, 1, -2],
+  Kalista: [3, 1, -2], Pantheon: [3, 1, -2], RekSai: [3, 1, -2], Nidalee: [3, 2, -2],
+  Jayce: [3, 2, -1], Lucian: [3, 2, -1], Leblanc: [3, 2, -2], XinZhao: [3, 1, -2],
+  Olaf: [3, 1, -2], Darius: [3, 1, -1], Pyke: [3, 1, -3], Karma: [3, 1, -2],
+  Heimerdinger: [3, 1, -2], Warwick: [3, 1, -2], Talon: [2, 2, -2], Shaco: [3, 1, -2],
+  Quinn: [3, 1, -2], Kled: [3, 2, -2], Trundle: [2, 2, -1], Volibear: [2, 2, -1],
+  Udyr: [2, 2, -1], Sett: [2, 2, -1], Blitzcrank: [2, 1, -1], Leona: [2, 2, -1],
+  Nautilus: [2, 2, -1], Thresh: [2, 2, 0], Alistar: [1, 2, 1], Rell: [1, 2, 1],
+  Braum: [1, 2, 1], Rakan: [1, 2, 1], Renata: [0, 2, 2], TahmKench: [2, 1, 0],
+  JarvanIV: [2, 2, -1], Vi: [1, 3, 0], Sejuani: [1, 2, 0], Maokai: [1, 2, 1],
+  Gragas: [1, 2, 0], Rumble: [2, 3, 0], Aatrox: [1, 3, 0], Poppy: [2, 2, 0],
+  Skarner: [1, 2, 1], MonkeyKing: [1, 3, 0], Hecarim: [1, 2, -1], Nocturne: [1, 3, -1],
+  Khazix: [1, 2, -1], Rengar: [1, 2, -1], Graves: [1, 2, 1], Viego: [1, 2, 1],
+  Kindred: [1, 2, 3], Lillia: [0, 2, 2], Ivern: [1, 2, 1], Zac: [0, 2, 2],
+  Amumu: [0, 2, 1], Nunu: [2, 1, -2], Rammus: [0, 2, 1], Shyvana: [0, 2, 1],
+  Briar: [1, 2, -1], Naafiri: [1, 2, -1], Kayn: [-1, 2, 2], Ekko: [0, 2, 2],
+  Evelynn: [-1, 2, 1], Fiddlesticks: [0, 3, 1], Diana: [0, 2, 1],
+  Gnar: [1, 2, 1], Kennen: [1, 2, 1], Mordekaiser: [1, 2, 0], Illaoi: [1, 2, -1],
+  Urgot: [1, 2, 0], Shen: [1, 2, 0], Garen: [1, 2, 0], DrMundo: [-1, 1, 2],
+  Malphite: [0, 2, 2], Chogath: [0, 1, 2], Ornn: [-1, 2, 3], Sion: [-1, 1, 2],
+  KSante: [-1, 2, 2], Ambessa: [0, 2, 2], Zaahen: [0, 2, 2], Yorick: [0, 2, 1],
+  Singed: [-1, 2, 1], Tryndamere: [0, 2, 2], Riven: [1, 2, 0], Irelia: [2, 2, -1],
+  Fiora: [-1, 2, 3], Jax: [-1, 2, 3], Camille: [-1, 2, 3], Gwen: [-2, 1, 3],
+  Gangplank: [-1, 2, 3], Kayle: [-3, 0, 3], Nasus: [-3, 2, 2],
+  Zed: [1, 2, -1], Qiyana: [1, 3, -1], Fizz: [0, 2, -1], Katarina: [-1, 2, 0],
+  Akali: [0, 3, 1], Akshan: [2, 2, -1], Ahri: [1, 2, 0], Lissandra: [1, 2, 0],
+  Galio: [1, 2, 0], TwistedFate: [1, 2, 0], Taliyah: [1, 2, 1], Neeko: [2, 2, -1],
+  Annie: [1, 2, 0], Zoe: [2, 2, -1], Vex: [1, 2, 0], Sylas: [0, 3, 1],
+  Yone: [-2, 2, 3], Yasuo: [-1, 2, 2], Orianna: [0, 2, 2], Syndra: [1, 2, 2],
+  Viktor: [-1, 2, 3], Azir: [-1, 2, 3], Ryze: [-1, 2, 2], Cassiopeia: [-1, 2, 3],
+  Anivia: [-1, 2, 2], Kassadin: [-3, 1, 3], Vladimir: [-2, 1, 3], Veigar: [-2, 1, 3],
+  AurelionSol: [-2, 1, 3], Karthus: [-1, 2, 3], Malzahar: [0, 2, 1], Brand: [1, 2, 1],
+  Lux: [1, 2, 0], Xerath: [1, 2, 1], Velkoz: [1, 2, 1], Ziggs: [1, 2, 1],
+  Swain: [0, 2, 1], Hwei: [0, 2, 2], Aurora: [0, 2, 2], Mel: [0, 2, 2],
+  Corki: [-1, 2, 2],
+  Caitlyn: [3, 0, 2], Varus: [2, 2, 0], Ashe: [2, 2, 0], MissFortune: [2, 2, 0],
+  Jhin: [1, 2, 1], Ezreal: [1, 3, 1], Samira: [1, 2, 0], Nilah: [-1, 2, 2],
+  Tristana: [2, 1, 2], Xayah: [-1, 2, 2], Kaisa: [-1, 2, 3], Yunara: [0, 2, 2],
+  Jinx: [-2, 1, 3], KogMaw: [-2, 1, 3], Twitch: [-2, 1, 3], Aphelios: [-2, 1, 3],
+  Zeri: [-2, 1, 3], Sivir: [-2, 1, 3], Vayne: [-2, 1, 3], Senna: [-2, 1, 3],
+  Smolder: [-3, 0, 3],
+  Nami: [2, 1, 0], Zyra: [2, 1, -1], Morgana: [1, 1, 0], Janna: [0, 1, 2],
+  Lulu: [0, 1, 2], Soraka: [1, 1, 2], Sona: [-2, 1, 3], Yuumi: [-2, 1, 3],
+  Milio: [-1, 1, 3], Seraphine: [-1, 2, 3], Bard: [1, 2, 1], Taric: [-1, 2, 2],
+  Zilean: [-1, 2, 3], Teemo: [2, 1, -1], MasterYi: [-2, 1, 3], Belveth: [-1, 2, 3],
+};
+
+export function getChampionPowerCurve(champOrId) {
+  if (champOrId && typeof champOrId === 'object') {
+    if (Array.isArray(champOrId.champPowerCurve) && champOrId.champPowerCurve.length === 3) return champOrId.champPowerCurve;
+    if (Array.isArray(champOrId.powerCurve) && champOrId.powerCurve.length === 3) return champOrId.powerCurve;
+    const id = champOrId.champId || champOrId.id;
+    if (id && CHAMPION_POWER_CURVES[id]) return CHAMPION_POWER_CURVES[id];
+  } else if (typeof champOrId === 'string' && CHAMPION_POWER_CURVES[champOrId]) {
+    return CHAMPION_POWER_CURVES[champOrId];
+  }
+  return [0, 1, 0];
+}
+
 /**
- * 计算全要素战力明细（版本 OP + 数值怪 + 羁绊 + 阵容发力期 + 符文 + 召唤师技能 + 装备成型）
+ * 评估五人阵容在指定阶段（stageGroup 0=大前期, 1=中前期, 2=大龙中期, 3=决胜大后期）的真实发力期曲线
+ */
+export function evaluateTeamPowerCurve(players = [], stageGroup = 0) {
+  const list = Array.isArray(players) ? players : [];
+  if (!list.length) {
+    return { phaseBonus: 0, earlySum: 0, midSum: 0, lateSum: 0, earlyStrongCount: 0, lateCarryCount: 0, profileLabel: '均衡曲线阵' };
+  }
+  let earlySum = 0;
+  let midSum = 0;
+  let lateSum = 0;
+  let earlyStrongCount = 0;
+  let lateCarryCount = 0;
+  for (const p of list) {
+    const [e, m, l] = getChampionPowerCurve(p);
+    earlySum += e;
+    midSum += m;
+    lateSum += l;
+    if (e >= 2) earlyStrongCount++;
+    if (l >= 3 || (e <= -2 && l >= 2)) lateCarryCount++;
+  }
+
+  let rawStageScore = 0;
+  if (stageGroup <= 0) {
+    rawStageScore = earlySum;
+  } else if (stageGroup === 1) {
+    rawStageScore = earlySum * 0.4 + midSum * 0.6;
+  } else if (stageGroup === 2) {
+    rawStageScore = midSum * 0.55 + lateSum * 0.45;
+  } else {
+    rawStageScore = lateSum;
+  }
+
+  // 相对基准居中，使大前期三核后期阵真有前期弱势期(-6~-8)，真前期怪阵大后期会掉队(-4~-6)
+  const baseline = stageGroup === 1 ? 6.5 : stageGroup === 2 ? 6.0 : 1.0;
+  const phaseBonus = Number(Math.max(-8.0, Math.min(8.0, (rawStageScore - baseline) * 0.68)).toFixed(2));
+
+  let profileLabel = '均衡发力阵';
+  if (earlySum - lateSum >= 7) profileLabel = '前中期提速爆发阵';
+  else if (lateSum - earlySum >= 8) profileLabel = '中后期大核发育阵';
+  else if (midSum >= 10) profileLabel = '中期团战强势阵';
+
+  return {
+    phaseBonus,
+    earlySum,
+    midSum,
+    lateSum,
+    earlyStrongCount,
+    lateCarryCount,
+    profileLabel,
+  };
+}
+
+/**
+ * 计算全要素战力明细（版本 OP + 数值怪 + 羁绊 + 英雄三段发力曲线 + 符文 + 召唤师技能 + 装备成型）
  */
 export function evaluateTeamTacticalBonus({
   team,
-  nodeIndex,
+  nodeIndex = 0,
+  stageGroup = null,
   choiceId,
   opChampIds = [],
   loadouts = {},
@@ -796,6 +911,7 @@ export function evaluateTeamTacticalBonus({
 }) {
   const opSet = new Set(opChampIds);
   const players = team.players || [];
+  const sg = Number.isInteger(stageGroup) ? stageGroup : Math.min(3, Math.floor((Number(nodeIndex) || 0) / 3));
   let bonus = 0;
   const tags = [];
 
@@ -805,7 +921,6 @@ export function evaluateTeamTacticalBonus({
   let engageCount = 0;
   let hyperCount = 0;
   let pokeCount = 0;
-  let earlyCount = 0;
   let completedItems = 0;
 
   for (const p of players) {
@@ -814,7 +929,6 @@ export function evaluateTeamTacticalBonus({
     if (p.champArchetype === 'engage') engageCount++;
     if (p.champArchetype === 'hypercarry') hyperCount++;
     if (p.champArchetype === 'poke') pokeCount++;
-    if (p.champArchetype === 'assassin' || p.champArchetype === 'bruiser') earlyCount++;
     const items = p.isProtagonist && Array.isArray(p.items) ? p.items : computePlayerItems(p, seasonNum);
     // 仅统计已合成的核心大件/二级鞋数量（散件、药水、真眼不虚增成装战力）
     completedItems += items.filter((it) => it.isCompleted).length;
@@ -829,30 +943,40 @@ export function evaluateTeamTacticalBonus({
     bonus += Math.min(3, monsterCount * 0.8);
   }
 
-  // 2. 经典 Combo 羁绊
+  // 2. 经典 Combo 羁绊（严格按 4 大阶段 stageGroup 激活，彻底修复 12 分钟误激活后期羁绊的旧 Bug！）
   const combos = detectTeamCombos(players);
   for (const cb of combos) {
     const activeNow =
       cb.phase === 'ALL' ||
-      (cb.phase === 'EARLY' && nodeIndex <= 1) ||
-      (cb.phase === 'MID' && nodeIndex >= 1 && nodeIndex <= 3) ||
-      (cb.phase === 'LATE' && nodeIndex >= 3) ||
-      (cb.phase === 'TEAMFIGHT' && nodeIndex >= 2);
+      (cb.phase === 'EARLY' && sg === 0) ||
+      (cb.phase === 'MID' && sg >= 1 && sg <= 2) ||
+      (cb.phase === 'LATE' && sg >= 2) ||
+      (cb.phase === 'TEAMFIGHT' && sg >= 1);
     if (activeNow) {
       bonus += cb.bonus;
       tags.push(`羁绊·${cb.name} (+${cb.bonus})`);
     }
   }
 
-  // 3. 阵容前中后期曲线 & 缺前排惩罚（适配 12 节点 4 阶段节奏）
-  if (nodeIndex <= 2 && earlyCount >= 2) {
-    bonus += 2.4;
-    tags.push('前期强势阵容 (+2.4)');
+  // 3. 英雄前/中/后期三段真实发力曲线（核心胜负手，前期阵速龙压制后期核，后期大核熬过弱势期接管团战）
+  const curve = evaluateTeamPowerCurve(players, sg);
+  if (Math.abs(curve.phaseBonus) >= 0.8) {
+    bonus += curve.phaseBonus;
+    const sign = curve.phaseBonus > 0 ? '+' : '';
+    const stageWord = sg === 0 ? '前期曲线' : sg === 1 ? '中前期曲线' : sg === 2 ? '中期曲线' : '大后期曲线';
+    tags.push(`${curve.profileLabel}·${stageWord} (${sign}${curve.phaseBonus.toFixed(1)})`);
   }
-  if (nodeIndex >= 6 && hyperCount >= 2) {
-    bonus += 3.6;
-    tags.push('后期双大核接管 (+3.6)');
+
+  // 战术与阵容发力期契合度（前期阵提速压制 / 后期阵避战发育额外收益）
+  if (sg <= 1 && curve.earlyStrongCount >= 2 && ['AGGRESSIVE_LANE', 'JUNGLE_OBJECTIVE', 'CONTEST_DRAGON', 'DIVE_SIDELANE', 'CONTEST_HERALD'].includes(choiceId)) {
+    bonus += 1.6;
+    tags.push('前期强势提速契合 (+1.6)');
   }
+  if (['SAFE_FARM', 'DEFEND_SCALE', 'CROSS_MAP_TRADE'].includes(choiceId) && (curve.lateCarryCount >= 2 || hyperCount >= 1)) {
+    bonus += 2.0;
+    tags.push('后期大核发育契合 (+2.0)');
+  }
+
   const isHardEngageChoice = ['CONTEST_HERALD', 'CONTEST_DRAGON', 'FRONT_TO_BACK', 'FORCE_BARON', 'ALL_IN_ENGAGE', 'CLUTCH_TEAMFIGHT'].includes(choiceId);
   if (isHardEngageChoice) {
     if (engageCount >= 2) {
@@ -871,10 +995,6 @@ export function evaluateTeamTacticalBonus({
       bonus += 1.8;
       tags.push('远程推塔拉扯 (+1.8)');
     }
-  }
-  if (['SAFE_FARM', 'DEFEND_SCALE'].includes(choiceId) && hyperCount >= 1) {
-    bonus += 2.0;
-    tags.push('后期大核发育契合 (+2.0)');
   }
 
   // 4. 召唤师技能真实加成
@@ -930,5 +1050,5 @@ export function evaluateTeamTacticalBonus({
     tags.push(`成装×${completedItems} (+${itemPower})`);
   }
 
-  return { bonus: Number(bonus.toFixed(2)), tags, combos, completedItems };
+  return { bonus: Number(bonus.toFixed(2)), tags, combos, completedItems, curve };
 }

@@ -259,115 +259,147 @@ function getSidePlayerSignatures(bp, side, onlyRoles = null, aliasIndex = null) 
 
 /**
  * 按战队与赛季解析主教练及其 4 维属性（供 BP 画面与 6 维 AI BP 脑联动）
+ * @param {object} esportsDb
+ * @param {string} teamTag
+ * @param {string} seasonId
+ * @param {string} regionHint
+ * @param {string[]} excludeCoachIds 同场对手已占用的教练 id/name 列表（硬锁防蓝红双面教练！）
  */
-export function resolveTeamCoach(esportsDb, teamTag = '', seasonId = 'S15', regionHint = '') {
-  const tag = String(teamTag || '').toUpperCase();
+export function resolveTeamCoach(esportsDb, teamTag = '', seasonId = 'S15', regionHint = '', excludeCoachIds = []) {
+  const rawTag = String(teamTag || '').trim().toUpperCase();
+  const TAG_ALIAS = {
+    'GEN.G': 'GEN',
+    'GENG': 'GEN',
+    'ROGUE': 'RGE',
+    'ORIGEN': 'OG',
+    'SUNING': 'SN',
+    'DAMWON': 'DWG',
+    'DWG KIA': 'DK',
+    'DPLUS KIA': 'DK',
+    'TOP ESPORTS': 'TES',
+    'JD GAMING': 'JDG',
+    'BILIBILI GAMING': 'BLG',
+    'ANYONE\'S LEGEND': 'AL',
+    'EDWARD GAMING': 'EDG',
+    'INVICTUS GAMING': 'IG',
+    'WEIBO GAMING': 'WBG',
+    'HANWHA LIFE': 'HLE',
+  };
+  const tag = TAG_ALIAS[rawTag] || rawTag;
   const sNum = Number(String(seasonId || 'S15').replace(/\D/g, '')) || 15;
   const yr = 2010 + sNum;
   const people = esportsDb?.people || {};
+  const excludedSet = new Set(
+    (Array.isArray(excludeCoachIds) ? excludeCoachIds : [excludeCoachIds])
+      .filter(Boolean)
+      .map((x) => String(x).trim().toLowerCase())
+  );
+  const isExcluded = (c) => {
+    if (!c || !excludedSet.size) return false;
+    return excludedSet.has(String(c.id || '').toLowerCase()) || excludedSet.has(String(c.name || '').toLowerCase());
+  };
 
-  // 全赛区主流豪门与常驻战队真实主教练直连（按时代精准匹配，彻底告别欧美/外卡跨赛区随机抽教练）
+  // 全赛区主流豪门与常驻战队真实主教练直连（按真实历史年份严格切分，杜绝同赛季双队共用同一主帅）
   const FAMOUS_TEAM_COACH = {
     // LCK
-    T1: yr >= 2026 ? 'tom' : (yr >= 2024 ? 'kkoma' : (yr >= 2022 ? 'bengi' : (yr >= 2020 ? 'kim' : 'kkoma'))),
+    T1: yr >= 2026 ? 'tom' : (yr >= 2024 ? 'kkoma' : (yr === 2023 ? 'tom' : (yr === 2022 ? 'bengi' : (yr === 2021 ? 'daeny' : (yr === 2020 ? 'kim' : 'kkoma'))))),
     SKT: 'kkoma',
-    GEN: yr >= 2026 ? 'ryu' : (yr >= 2024 ? 'kim' : (yr >= 2022 ? 'score' : 'edgar')),
+    GEN: yr >= 2026 ? 'ryu' : (yr >= 2024 ? 'kim' : (yr >= 2022 ? 'score' : (yr === 2021 ? 'helper' : 'edgar'))),
     SSG: 'edgar',
     SSW: 'homme',
     SSB: 'heart',
     HLE: yr >= 2026 ? 'homme' : (yr >= 2023 ? 'dandy' : (yr >= 2020 ? 'kezman' : 'nofe')),
     ROX: 'nofe',
-    KT: yr >= 2025 ? 'score' : 'hirai',
-    DK: yr >= 2026 ? 'cvmax' : (yr >= 2021 ? 'daeny' : 'kim'),
-    DWG: yr >= 2021 ? 'daeny' : 'kim',
-    NS: yr >= 2026 ? 'dandy' : 'hirai',
-    DRX: yr >= 2026 ? 'joker_kr' : (yr >= 2022 ? 'kim' : 'cvmax'),
+    KT: yr >= 2025 ? 'score' : (yr >= 2020 ? 'hirai' : 'mafa'),
+    DK: yr >= 2026 ? 'cvmax' : (yr === 2025 ? 'bengi' : (yr === 2024 ? 'zefa' : (yr === 2023 ? 'gorilla' : (yr === 2022 ? 'daeny' : (yr === 2021 ? 'kkoma' : 'zefa'))))),
+    DWG: yr >= 2021 ? 'kkoma' : (yr === 2020 ? 'zefa' : 'kim'),
+    NS: yr >= 2026 ? 'dandy' : (yr >= 2022 ? 'comet' : 'ssong'),
+    DRX: yr >= 2026 ? 'joker_kr' : (yr === 2025 ? 'ssong' : (yr === 2024 ? 'joker_kr' : (yr === 2023 ? 'shine' : (yr === 2022 ? 'ssong' : 'cvmax')))),
     LZ: 'hirai',
     KZ: 'hirai',
     BRO: 'edgar',
-    BFX: 'ryu',
+    BFX: yr >= 2026 ? 'vinylcat' : 'ryu',
     FOX: 'ryu',
-    LSB: 'ryu',
+    LSB: yr >= 2023 ? 'ryu' : 'joker_kr',
     SB: 'yamatocannon',
-    KDF: 'cvmax',
+    KDF: yr >= 2023 ? 'cvmax' : 'cain',
     DNF: 'ggoong',
     AF: 'vinylcat',
     AFS: 'vinylcat',
     GRF: 'cvmax',
     // LPL
-    BLG: yr >= 2026 ? 'daeny' : (yr >= 2023 ? 'tabe' : 'chashao'),
-    JDG: yr >= 2026 ? 'tabe' : (yr >= 2025 ? 'clearlove' : 'homme'),
-    TES: yr >= 2026 ? 'poppy' : (yr >= 2025 ? 'homme' : '白色月牙'),
+    BLG: yr >= 2026 ? 'daeny' : (yr >= 2024 ? 'bigwei' : (yr === 2023 ? 'tabe' : (yr === 2022 ? 'chashao' : (yr === 2021 ? 'kim' : 'sim')))),
+    JDG: yr >= 2026 ? 'tabe' : (yr === 2025 ? 'clearlove' : (yr === 2024 ? 'mafa' : (yr >= 2018 ? 'homme' : 'dgc'))),
+    TES: yr >= 2026 ? 'poppy' : (yr === 2025 ? 'homme' : (yr === 2024 ? 'despa1r' : '白色月牙')),
     TOP: '白色月牙',
-    EDG: yr >= 2026 ? 'maokai' : (yr >= 2024 ? 'clearlove' : (yr >= 2021 ? 'maokai' : '阿布')),
-    WBG: yr >= 2026 ? 'clearlove' : (yr >= 2023 ? 'daeny' : 'easyhoon'),
-    SN: 'chashao',
+    EDG: yr >= 2025 ? 'maokai' : (yr === 2024 ? 'clearlove' : (yr >= 2021 ? 'maokai' : (yr === 2020 ? 'clearlove' : (yr === 2019 ? 'heart' : (yr >= 2017 ? 'nofe' : '阿布'))))),
+    WBG: yr >= 2026 ? 'clearlove' : (yr === 2025 ? 'nofe' : (yr >= 2023 ? 'daeny' : 'easyhoon')),
+    SN: yr >= 2020 ? 'chashao' : 'sim',
     SNG: 'sim',
-    AL: yr >= 2026 ? 'bigwei' : 'tabe',
-    RW: 'steak',
-    LNG: yr >= 2025 ? 'lvmao' : (yr >= 2023 ? 'maokai' : 'poppy'),
-    IG: yr >= 2025 ? 'daeny' : (yr >= 2018 ? 'kim' : 'mafa'),
-    RNG: yr >= 2024 ? 'xiaopeng' : (yr >= 2021 ? 'tabe' : (yr >= 2017 ? 'firefox' : 'heart')),
-    FPX: yr >= 2021 ? 'steak' : 'warhorse',
-    WE: yr >= 2025 ? 'teacherma' : (yr >= 2018 && yr <= 2019 ? 'weixiao' : 'homme'),
+    AL: yr >= 2026 ? 'bigwei' : (yr >= 2024 ? 'tabe' : (yr >= 2022 ? 'bobo' : 'steak')),
+    RW: yr >= 2020 ? 'hoon' : 'steak',
+    LNG: yr >= 2025 ? 'lvmao' : (yr === 2024 ? 'maokai' : (yr >= 2022 ? 'poppy' : 'corgi')),
+    IG: yr >= 2026 ? 'mafa' : (yr === 2025 ? 'daeny' : (yr === 2024 ? 'noname' : (yr === 2023 ? 'despa1r' : (yr >= 2020 ? 'fly' : (yr === 2019 ? 'mafa' : (yr === 2018 ? 'kim' : 'mafa')))))),
+    RNG: yr >= 2024 ? 'xiaopeng' : (yr === 2023 ? '朱开' : (yr >= 2021 ? 'tabe' : (yr === 2020 ? 'mata' : (yr === 2019 ? 'greentea' : (yr === 2018 ? 'heart' : (yr === 2017 ? 'firefox' : 'fly')))))),
+    FPX: yr >= 2023 ? 'bobo' : (yr >= 2021 ? 'steak' : 'warhorse'),
+    WE: yr >= 2025 ? 'teacherma' : (yr >= 2023 ? 'warhorse' : (yr >= 2020 ? 'domo' : (yr >= 2018 ? 'weixiao' : (yr === 2017 ? 'homme' : 'hiro')))),
     OMG: '明哲',
     LGD: yr >= 2022 ? '1874' : 'maizijian',
     NIP: 'maizijian',
-    V5: 'nofe',
+    V5: yr >= 2022 ? 'nofe' : 'assassin',
     TT: 'chengz',
     UP: 'xiaobai',
     RA: 'loong',
-    VG: 'kkoma',
+    VG: yr === 2020 ? 'kkoma' : 'poohmandu',
     // LEC / EU LCS
     G2: yr >= 2026 ? 'perkz' : (yr >= 2022 ? 'dylanfalco' : 'grabbz'),
-    FNC: yr >= 2025 ? 'grabbz' : (yr >= 2021 ? 'yamatocannon' : (yr >= 2020 ? 'mithy' : 'dylanfalco')),
+    FNC: yr >= 2025 ? 'grabbz' : (yr >= 2023 ? 'jesiz' : (yr >= 2021 ? 'yamatocannon' : (yr === 2020 ? 'mithy' : 'dylanfalco'))),
     MAD: yr >= 2024 ? 'melzhet' : 'mac',
     MDK: 'melzhet',
     MKOI: 'melzhet',
     KC: yr >= 2026 ? 'reapered' : 'yamatocannon',
     VIT: yr >= 2024 ? 'mac' : 'yamatocannon',
-    RGE: 'grabbz',
+    RGE: 'trashy',
     BDS: 'grabbz',
-    TH: yr >= 2026 ? 'nukeduck' : 'grabbz',
+    TH: yr >= 2026 ? 'nukeduck' : 'mac',
     OG: 'amazing',
-    ORIGEN: 'amazing',
     // LCS / LTA
     TL: yr >= 2024 ? 'spawn' : (yr >= 2021 ? 'reignover' : 'cain'),
-    C9: yr >= 2024 ? 'reapered' : (yr >= 2022 ? 'mithy' : 'reapered'),
-    FLY: yr >= 2024 ? 'nukeduck' : 'mithy',
+    C9: yr >= 2026 ? 'mithy' : (yr >= 2024 ? 'reapered' : (yr >= 2022 ? 'mithy' : 'reapered')),
+    FLY: yr >= 2024 ? 'nukeduck' : (yr >= 2021 ? 'ssong' : 'cain'),
     TSM: yr >= 2022 ? 'chawy' : 'parth',
-    '100T': yr >= 2024 ? 'goldenglue' : 'reapered',
-    EG: 'reapered',
+    '100T': yr >= 2024 ? 'goldenglue' : (yr >= 2021 ? 'reapered' : 'amazing'),
+    EG: yr >= 2022 ? 'damonte' : 'reapered',
     CLG: 'cain',
-    IMT: 'dylanfalco',
+    IMT: yr >= 2018 ? 'ssong' : 'ssong',
     // LMS / PCS / LCP / VCS
-    CFO: 'chawy',
+    CFO: yr >= 2025 ? 'chawy' : 'corgi',
     PSG: 'corgi',
-    FW: 'warhorse',
-    AHQ: 'chawy',
+    FW: yr >= 2019 ? 'corgi' : 'warhorse',
+    AHQ: 'greentea',
     JT: 'firefox',
     GAM: 'archie',
     MVK: 'sofm',
-    TSW: 'archie',
+    TSW: 'noname',
   };
 
   const presetKey = FAMOUS_TEAM_COACH[tag];
-  if (presetKey && people[presetKey]) {
+  if (presetKey && people[presetKey] && !isExcluded(people[presetKey])) {
     const c = people[presetKey];
     const st = c.coachStats || { draft: 86, macro: 86, adapt: 85, morale: 85, style: '职业赛训教练' };
     return { id: c.id, name: c.name || c.id, stats: st, coachStats: st };
   }
 
-  // 分赛区兜底：避免欧美/外卡战队随机抽到 LPL/LCK 教练
+  // 分赛区兜底：避免欧美/外卡战队随机抽到 LPL/LCK 教练，同时强制跳过 excludeCoachIds
   const inferredRegion = String(regionHint || esportsDb?.clubs?.[tag]?.region || '').toUpperCase();
-  const WESTERN_KEYS = ['dylanfalco', 'grabbz', 'yamatocannon', 'mac', 'melzhet', 'reapered', 'spawn', 'nukeduck', 'parth', 'mithy', 'amazing'];
-  const APAC_KEYS = ['chawy', 'corgi', 'archie', 'sofm', 'warhorse', 'firefox', 'chashao'];
-  let coachPool = Object.values(people).filter((p) => p?.coachStats);
+  const WESTERN_KEYS = ['dylanfalco', 'grabbz', 'yamatocannon', 'mac', 'melzhet', 'reapered', 'spawn', 'nukeduck', 'parth', 'mithy', 'amazing', 'jesiz', 'trashy', 'damonte'];
+  const APAC_KEYS = ['chawy', 'corgi', 'archie', 'sofm', 'warhorse', 'firefox', 'chashao', 'greentea', 'dog8', 'domo'];
+  let coachPool = Object.values(people).filter((p) => p?.coachStats && !isExcluded(p));
   if (/LEC|EU|LCS|NA|LTA|LLA|CBLOL/.test(inferredRegion)) {
-    const wPool = WESTERN_KEYS.map((k) => people[k]).filter((p) => p?.coachStats);
+    const wPool = WESTERN_KEYS.map((k) => people[k]).filter((p) => p?.coachStats && !isExcluded(p));
     if (wPool.length) coachPool = wPool;
   } else if (/LMS|PCS|LCP|VCS|LJL|SEA/.test(inferredRegion)) {
-    const aPool = APAC_KEYS.map((k) => people[k]).filter((p) => p?.coachStats);
+    const aPool = APAC_KEYS.map((k) => people[k]).filter((p) => p?.coachStats && !isExcluded(p));
     if (aPool.length) coachPool = aPool;
   }
 

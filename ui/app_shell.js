@@ -6,6 +6,7 @@ import {
   ROLES,
   ROLE_CN,
   resolveSeasonMechanics,
+  resolveSeasonOpChamps,
   buildRosterStats,
   calcOvr,
 } from '../engine/match_rules.js';
@@ -227,6 +228,14 @@ export class EsportsMatchApp {
     this.lastInjectionInfo = info;
     applyLiveDbExtensionPrompt(info.text);
     return info;
+  }
+
+  getActiveOpInfo() {
+    return resolveSeasonOpChamps(this.seasonMeta, this.config.seasonId, {
+      date: this.config.date,
+      tournament: this.config.tournament,
+      champions: this.champions,
+    });
   }
 
   getCombinedTargetSignatures() {
@@ -669,9 +678,17 @@ export class EsportsMatchApp {
     const mech = resolveSeasonMechanics(this.config.seasonId, this.config.date);
     const bluePlayers = this.getTeamPlayers(this.config.blueTeamTag, 'BLUE');
     const redPlayers = this.getTeamPlayers(this.config.redTeamTag, 'RED');
+    const blueCoach = resolveTeamCoach(this.esportsDb, this.config.blueTeamTag, this.config.seasonId);
+    const redCoach = resolveTeamCoach(
+      this.esportsDb,
+      this.config.redTeamTag,
+      this.config.seasonId,
+      '',
+      [blueCoach.id, blueCoach.name]
+    );
     this.bpCoaches = {
-      BLUE: resolveTeamCoach(this.esportsDb, this.config.blueTeamTag, this.config.seasonId),
-      RED: resolveTeamCoach(this.esportsDb, this.config.redTeamTag, this.config.seasonId),
+      BLUE: blueCoach,
+      RED: redCoach,
     };
 
     this.bp = createBpState({
@@ -721,7 +738,7 @@ export class EsportsMatchApp {
     const teamTag = step.side === 'BLUE' ? this.config.blueTeamTag : this.config.redTeamTag;
     const enemyTag = step.side === 'BLUE' ? this.config.redTeamTag : this.config.blueTeamTag;
     const isProtagSig = isChampionInSignatureList(champ || champId, this.ctx.signatures, this.championAliasIndex);
-    const opSet = new Set(this.seasonMeta[this.config.seasonId] || []);
+    const opSet = new Set(this.getActiveOpInfo().opChampIds);
     if (step.side === this.bp.userSide) {
       if (step.type === 'PICK' && detectTeamCombos(this.bp.picks[step.side]).length > 0) {
         this.showBpRatingStamp('perfect');
@@ -746,7 +763,7 @@ export class EsportsMatchApp {
         if (cur && cur.side !== this.bp.userSide) {
           const move = pickAiBpMove(this.bp, this.champions, {
             protagonistSignatures: this.getCombinedTargetSignatures(),
-            opChampIds: this.seasonMeta[this.config.seasonId] || [],
+            opChampIds: this.getActiveOpInfo().opChampIds,
             coachDraftRating: this.bpCoaches?.[cur.side]?.coachStats?.draft || 82,
           });
           if (move) {
@@ -818,6 +835,7 @@ export class EsportsMatchApp {
           champName: cName,
           champIcon: c?.icon || '',
           champArchetype: c?.archetype || 'balanced',
+          champPowerCurve: Array.isArray(c?.powerCurve) ? c.powerCurve : null,
           proficiency: pickedProf,
           clutchBonus: Number(s.player.mechanicsBonus?.clutch) || 0,
         };
@@ -836,7 +854,7 @@ export class EsportsMatchApp {
       redPlayers: mapPickPlayers(this.bp.picks.RED),
       userSide: this.config.userSide,
       userRole: this.config.userRole,
-      opChampIds: this.seasonMeta[this.config.seasonId] || [],
+      opChampIds: this.getActiveOpInfo().opChampIds,
       loadouts: this.loadouts,
       coaches: this.bpCoaches,
       realismMode: this.realismMode,
@@ -1500,7 +1518,8 @@ export class EsportsMatchApp {
     const bp = this.bp;
     const used = getUnavailableChampIds(bp);
     const fearlessSet = new Set(bp.fearless ? bp.fearlessLocked : []);
-    const opSet = new Set(this.seasonMeta[this.config.seasonId] || []);
+    const opInfo = this.getActiveOpInfo();
+    const opSet = new Set(opInfo.opChampIds);
     const myCombos = detectTeamCombos(bp.picks[bp.userSide]);
     const q = this.searchQuery.trim().toLowerCase();
     const maxSeason = bp.seasonNum || 16;
@@ -1515,7 +1534,7 @@ export class EsportsMatchApp {
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
         <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
           ${['ALL', ...ROLES].map((r) => `<button class="em-btn ${this.roleFilter === r ? 'em-btn-blue' : ''}" data-act="bp-role" data-role="${r}">${r === 'ALL' ? '全部' : ROLE_CN[r]}</button>`).join('')}
-          <span style="font-size:11px;color:#8d9aab;margin-left:4px;">S${maxSeason} 可选池 ${eraPool.length}/${this.champions.length}</span>
+          <span style="font-size:11px;color:#8d9aab;margin-left:4px;">S${maxSeason} · ${esc(opInfo.splitLabel)} · 可选池 ${eraPool.length}/${this.champions.length}</span>
         </div>
         <div style="display:flex;gap:6px;">
           <button class="em-btn" data-act="bp-undo" ${bp.history.length ? '' : 'disabled'}>↩ 撤销</button>
@@ -2075,6 +2094,7 @@ export class EsportsMatchApp {
                        const prev = evaluateTeamTacticalBonus({
                          team: myTeam,
                          nodeIndex: sim.nodeIndex,
+                         stageGroup: curNode.stageGroup,
                          choiceId: ch.id,
                          opChampIds: sim.opChampIds,
                          loadouts: sim.loadouts?.[sim.userSide] || {},
@@ -2358,11 +2378,13 @@ export class EsportsMatchApp {
           </div>
           <div style="margin-top:12px;padding:9px 12px;border-radius:6px;text-align:center;font-weight:900;font-size:14px;border:1.5px solid ${isWin ? '#34d399' : isLose ? '#f87171' : '#ffd875'};background:${isWin ? 'rgba(16,185,129,0.2)' : isLose ? 'rgba(239,68,68,0.2)' : 'rgba(200,170,110,0.18)'};color:${isWin ? '#6ee7b7' : isLose ? '#fca5a5' : '#ffd875'};">
             ${esc(duel.summary || '')}
-            ${cp.areaLabel ? `<div style="font-size:12.5px;color:#fff5dc;margin-top:4px;">🎬 即将切入实战特写：【${esc(cp.areaLabel)}】</div>` : ''}
+            ${cp.processNote ? `<div style="font-size:12px;font-weight:600;color:#e6eef8;margin-top:5px;line-height:1.5;">📖 ${esc(cp.processNote)}</div>` : ''}
+            ${cp.areaLabel ? `<div style="font-size:12px;color:#fff5dc;margin-top:4px;">🎬 即将切入实战画面：【${esc(cp.areaLabel)}】</div>` : ''}
           </div>
           ${
-            (cp.playerTraits?.length || cp.voiceCallOutcome?.text)
+            (cp.soloKills?.length || cp.playerTraits?.length || cp.voiceCallOutcome?.text)
               ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;font-size:11.5px;">
+                   ${(cp.soloKills || []).map((sk) => `<div style="padding:5px 9px;border-radius:5px;background:rgba(217,119,6,0.22);border:1px solid #f59e0b;color:#fde68a;font-weight:700;">${esc(sk.line)}</div>`).join('')}
                    ${cp.voiceCallOutcome?.text ? `<div style="padding:5px 9px;border-radius:5px;background:rgba(14,165,233,0.12);border:1px solid rgba(56,189,248,0.45);color:#bae6fd;">${esc(cp.voiceCallOutcome.text)}</div>` : ''}
                    ${(cp.playerTraits || []).map((pt) => `<div style="padding:5px 9px;border-radius:5px;background:${pt.isNegative ? 'rgba(127,29,29,0.25)' : 'rgba(88,28,135,0.25)'};border:1px solid ${pt.isNegative ? 'rgba(248,113,113,0.5)' : 'rgba(192,132,252,0.5)'};color:${pt.isNegative ? '#fecaca' : '#f3e8ff'};"><strong>${esc(pt.icon || '✨')} ${esc(pt.fullName)} · ${esc(pt.badge)}</strong> — ${esc(pt.callout)}</div>`).join('')}
                  </div>`
@@ -2728,7 +2750,7 @@ export class EsportsMatchApp {
           const curStep = getCurrentBpStep(this.bp);
           const move = pickAiBpMove(this.bp, this.champions, {
             protagonistSignatures: this.getCombinedTargetSignatures(),
-            opChampIds: this.seasonMeta[this.config.seasonId] || [],
+            opChampIds: this.getActiveOpInfo().opChampIds,
             coachDraftRating: this.bpCoaches?.[curStep?.side]?.coachStats?.draft || 82,
           });
           if (move) {
@@ -2751,7 +2773,7 @@ export class EsportsMatchApp {
             const curStep = getCurrentBpStep(this.bp);
             const move = pickAiBpMove(this.bp, this.champions, {
               protagonistSignatures: this.getCombinedTargetSignatures(),
-              opChampIds: this.seasonMeta[this.config.seasonId] || [],
+              opChampIds: this.getActiveOpInfo().opChampIds,
               coachDraftRating: this.bpCoaches?.[curStep?.side]?.coachStats?.draft || 82,
             });
             if (!move) break;
@@ -2893,6 +2915,8 @@ export class EsportsMatchApp {
             this.pushLiveReaction(reactToSimEvent({ event: res.event, sim: this.sim, casters }));
             this.activeClashPopup = {
               tacticDuel: res.event.tacticDuel,
+              processNote: res.event.processNote || '',
+              soloKills: res.event.soloKills || [],
               areaLabel: res.skirmish?.areaLabel || '',
               playerTraits: res.event.playerTraits || [],
               voiceCallOutcome: res.event.voiceCallOutcome || null,
