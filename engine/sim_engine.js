@@ -10,7 +10,7 @@
  */
 
 import { ROLES, ROLE_CN, calcOvr } from './match_rules.js';
-import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, evaluateTeamPowerCurve } from './tactics_engine.js';
+import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, evaluateTeamPowerCurve, getChampionCombatRoleProfile } from './tactics_engine.js';
 import { rollChampionMechanicsForPhase } from './champion_mechanics.js';
 import {
   detectTournamentContext,
@@ -615,6 +615,8 @@ export function createSimState({
   userSide = 'BLUE',
   userRole = 'MID',
   opChampIds = [],
+  t1ChampIds = [],
+  t3ChampIds = [],
   loadouts = { BLUE: {}, RED: {} },
   coaches = { BLUE: null, RED: null },
   realismMode = 'REALISTIC',
@@ -647,6 +649,7 @@ export function createSimState({
         champName: p.champName || p.champId || '阿狸',
         champIcon: p.champIcon || `https://ddragon.leagueoflegends.com/cdn/16.11.1/img/champion/${p.champId || 'Ahri'}.png`,
         champArchetype: p.champArchetype || 'balanced',
+        champPowerCurve: Array.isArray(p.champPowerCurve) ? p.champPowerCurve : null,
         proficiency: Number(p.proficiency) || 80,
         clutchBonus: Number(p.clutchBonus) || 0,
         condition: Number(p.condition) || 90,
@@ -743,6 +746,8 @@ export function createSimState({
     seriesContext,
     seriesEffects,
     opChampIds,
+    t1ChampIds,
+    t3ChampIds,
     loadouts,
     coaches,
     mapAsset: resolveRiftMapAsset(mechanics.seasonNum),
@@ -784,7 +789,11 @@ export function createSimState({
         heralds: 0,
         grubs: 0,
         barons: 0,
+        elders: 0,
         atakhan: 0,
+        baronBuffWaves: 0,
+        elderBuffWaves: 0,
+        heraldPendingPush: false,
         gold: 2500,
         players: blueRoster,
       },
@@ -796,7 +805,11 @@ export function createSimState({
         heralds: 0,
         grubs: 0,
         barons: 0,
+        elders: 0,
         atakhan: 0,
+        baronBuffWaves: 0,
+        elderBuffWaves: 0,
+        heraldPendingPush: false,
         gold: 2500,
         players: redRoster,
       },
@@ -1001,6 +1014,8 @@ function pickSmartEnemyChoice({ sim, node, enemyTeam, userTeam, enemyCoach, rng 
       stageGroup,
       choiceId: ch.id,
       opChampIds: sim.opChampIds,
+      t1ChampIds: sim.t1ChampIds,
+      t3ChampIds: sim.t3ChampIds,
       loadouts: sim.loadouts?.[enemySide] || {},
       seasonNum: sim.mechanics?.seasonNum,
     });
@@ -1408,6 +1423,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     stageGroup,
     choiceId: choice.id,
     opChampIds: sim.opChampIds,
+    t1ChampIds: sim.t1ChampIds,
+    t3ChampIds: sim.t3ChampIds,
     loadouts: sim.loadouts?.[sim.userSide] || {},
     seasonNum: sim.mechanics?.seasonNum,
   });
@@ -1417,6 +1434,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     stageGroup,
     choiceId: enemyChoice.id,
     opChampIds: sim.opChampIds,
+    t1ChampIds: sim.t1ChampIds,
+    t3ChampIds: sim.t3ChampIds,
     loadouts: sim.loadouts?.[enemySide] || {},
     seasonNum: sim.mechanics?.seasonNum,
   });
@@ -1624,12 +1643,48 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     side: enemySide,
   });
 
+  // 2.8 中立资源真实局内增益（小龙层数 + 四龙龙魂 + 纳什男爵1波Buff + 远古巨龙1波Buff + 厄塔汗 + 巢虫推塔）
+  const evalObjectiveBuffs = (t) => {
+    let power = 0;
+    const notes = [];
+    const drakes = Number(t?.dragons) || 0;
+    if (drakes > 0) {
+      const stackPower = Math.min(3, drakes) * 0.85;
+      power += stackPower;
+      if (sim.mechanics?.hasDragonSoul && drakes >= 4) {
+        power += 3.6;
+        notes.push(`🐉${t.tag}龙魂激活(+${(stackPower + 3.6).toFixed(1)})`);
+      } else if (drakes >= 2) {
+        notes.push(`🐉${t.tag}${drakes}条小龙(+${stackPower.toFixed(1)})`);
+      }
+    }
+    const hasBaronBuff = (Number(t?.baronBuffWaves) || 0) > 0;
+    if (hasBaronBuff) {
+      power += 4.6;
+      notes.push(`🟣${t.tag}大龙Buff推进(+4.6)`);
+    }
+    const hasElderBuff = (Number(t?.elderBuffWaves) || 0) > 0;
+    if (hasElderBuff) {
+      power += 6.2;
+      notes.push(`🔥${t.tag}远古巨龙斩杀Buff(+6.2)`);
+    }
+    if (sim.mechanics?.hasAtakhan && (Number(t?.atakhan) || 0) > 0) {
+      power += 2.6;
+      notes.push(`🩸${t.tag}厄塔汗增益(+2.6)`);
+    }
+    return { power, hasBaronBuff, hasElderBuff, notes };
+  };
+  const userObjBuff = evalObjectiveBuffs(userTeam);
+  const enemyObjBuff = evalObjectiveBuffs(enemyTeam);
+  const activeObjBuffNotes = [...userObjBuff.notes, ...enemyObjBuff.notes];
+
   const userItemWeight = realismMode === 'LEGEND' ? 1.0 : 0.72;
   const enemyItemWeight = realismMode === 'LEGEND' ? 1.0 : 0.72;
 
   const userPower =
     userEval.power +
     userTactic.bonus +
+    userObjBuff.power +
     tacticDuel.bonus +
     userMechFightBonus +
     voiceCallBonus +
@@ -1637,6 +1692,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const enemyPower =
     enemyEval.power +
     enemyTactic.bonus +
+    enemyObjBuff.power +
     enemyMechFightBonus +
     enemyItemBonus * enemyItemWeight;
 
@@ -1812,6 +1868,18 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const isSoloDuel = !isMacroExchange && blueCount === 1 && redCount === 1;
   const isLane2v2 = !isMacroExchange && stageGroup === 0 && (sim.userRole === 'ADC' || sim.userRole === 'SUP') && blueCount === 2 && redCount === 2 && (choice.id === 'AGGRESSIVE_LANE' || enemyChoice.id === 'AGGRESSIVE_LANE');
 
+  // 坦克/低爆发对位防假单杀（如加里奥 vs 奎桑提、奥恩 vs 塞恩：前期 1v1 只换血逼回城吃镀层，不强行单杀！）
+  const duelRole = sim.userRole || 'MID';
+  const blueDuelist = sim.teams.BLUE.players.find((p) => p.role === duelRole);
+  const redDuelist = sim.teams.RED.players.find((p) => p.role === duelRole);
+  const bDuelProf = getChampionCombatRoleProfile(blueDuelist);
+  const rDuelProf = getChampionCombatRoleProfile(redDuelist);
+  const duelGoldGap = Math.abs((blueDuelist?.gold || 0) - (redDuelist?.gold || 0));
+  const isTankLaneTrade = isSoloDuel && bDuelProf.soloKillThreat <= 0.30 && rDuelProf.soloKillThreat <= 0.30 && duelGoldGap < 2400;
+  if (isTankLaneTrade) {
+    battleScaleLabel = '1v1 坦克对线换血逼回城（0 阵亡）';
+  }
+
   let protagGoldEarnedThisStage = 0;
   // 真实 LOL 兵线 1:30 才上线，开局第 1 波（0→4m）有效刷钱时间扣除 1.5 分钟空窗
   const effectiveFarmMin = sim.nodeIndex === 0 ? Math.max(2.0, deltaMin - 1.5) : deltaMin;
@@ -1839,35 +1907,75 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       // 落后方兵线回推高地集中收线补经济（真实 LOL 守高地回血机制，防同级强队莫名滚出 17k+ 畸形差）
       const sideGoldDiffNow = side === 'BLUE' ? curBlueGoldDiff : -curBlueGoldDiff;
       const catchupBonus = sideGoldDiffNow <= -4500 ? Math.min(180, Math.round((-sideGoldDiffNow - 3500) * 0.025)) : 0;
+      const cProf = getChampionCombatRoleProfile(p);
       const gainGold = Math.round(effectiveFarmMin * passivePerMin + Math.max(1, gainCs) * csUnitGold + plateTrickle + catchupBonus);
       p.cs += Math.max(1, gainCs);
       p.gold += gainGold;
       if (p === protag) protagGoldEarnedThisStage += gainGold;
-      p.damage += Math.round(effectiveFarmMin * (p.role === 'SUP' ? 300 : 600) * combatMult * Math.max(0.7, laneDmgMult) * (isWin ? 1.10 : 0.95));
-      p.taken += Math.round(effectiveFarmMin * (p.champArchetype === 'engage' || p.role === 'TOP' ? 840 : 500) * combatMult);
-      const baseVisRate = p.role === 'SUP' ? 2.4 : p.role === 'JUG' ? 1.4 : 0.85;
-      const awFactor = 0.8 + ((Number(p.ability?.意识) || p.ovr) / 100) * 0.4;
-      const visMult = isVision ? 1.35 : 1.0;
-      p.vision = (p.vision || 0) + Math.max(1, Math.round(deltaMin * baseVisRate * awFactor * visMult * (isWin ? 1.06 : 0.96)));
+      // 真实定位差异化伤害/承伤：纯肉(0.48×输出 / 1.56×承伤) 绝不再反推出 5 万伤害盖过 ADC！
+      const baseDpm = 610 * cProf.dmgMult;
+      const baseTpm = 560 * cProf.takenMult;
+      p.damage += Math.round(effectiveFarmMin * baseDpm * combatMult * Math.max(0.7, laneDmgMult) * (isWin ? 1.10 : 0.94));
+      p.taken += Math.round(effectiveFarmMin * baseTpm * combatMult * (isWin ? 0.96 : 1.08));
+      // 视野分全面差异化：五路不同基准 + 英雄视野机制(艾希E/大树树苗/稻草人/派克等) + 个人意识差 + 控图优势 + 真眼
+      const roleVisBase = { SUP: 2.65, JUG: 1.58, MID: 1.08, TOP: 0.86, ADC: 0.72 }[p.role] || 0.9;
+      const baseVisRate = roleVisBase + (cProf.visionBonus || 0);
+      const awVal = Number(p.ability?.意识) || p.ovr || 80;
+      const awFactor = 0.65 + (awVal / 100) * 0.70;
+      const mapCtrlFactor = sideGoldDiffNow >= 2500 ? 1.14 : sideGoldDiffNow <= -2500 ? 0.88 : 1.0;
+      const visMult = isVision ? 1.32 : 1.0;
+      const protagWardBonus = p === protag && invState.hasControlWard ? 3 : 0;
+      const personalJitter = (rng() - 0.5) * 2.2 + (laneEdge * 0.08);
+      p.vision = (p.vision || 0) + Math.max(1, Math.round(deltaMin * baseVisRate * awFactor * mapCtrlFactor * visMult * (isWin ? 1.05 : 0.95) + protagWardBonus + personalJitter));
       p.alive = true;
       p.justKilled = false;
     });
   }
 
-  // 严格以在场敌方人数为击杀上限；大前期严格控杀（绝不出现 1 换 5），避战换资源/和平发育零击杀！
+  // 严格以在场敌方人数为击杀上限；大前期严格控杀（绝不出现 1 换 5），避战换资源/和平发育/坦克对线零击杀！
+  const noKillWave = isMacroExchange || isTankLaneTrade;
   const earlyKillCap = stageGroup === 0 ? (sim.nodeIndex === 0 ? 2 : 3) : 5;
-  const maxWinKills = isMacroExchange ? 0 : Math.min(earlyKillCap, fightWinnerSide === 'BLUE' ? redCount : blueCount);
-  const maxLoseKills = isMacroExchange ? 0 : Math.min(stageGroup === 0 ? 1 : 5, fightLoserSide === 'BLUE' ? redCount : blueCount);
+  const maxWinKills = noKillWave ? 0 : Math.min(earlyKillCap, fightWinnerSide === 'BLUE' ? redCount : blueCount);
+  const maxLoseKills = noKillWave ? 0 : Math.min(stageGroup === 0 ? 1 : 5, fightLoserSide === 'BLUE' ? redCount : blueCount);
   const combatShift = COMBAT_CHOICES.has(choice.id) ? 1 : MACRO_CHOICES.has(choice.id) ? -1 : 0;
-  const rawWinKills = isMacroExchange ? 0 : Math.max(1, (outcomeTier === 'CRUSH' ? (isInvincibleProtag && fightWinnerSide === sim.userSide ? 4 : 3) : outcomeTier === 'WIN' ? 2 : 1) + (combatShift > 0 ? 1 : 0));
-  let rawLoseKills = isMacroExchange ? 0 : Math.max(0, (outcomeTier === 'CRUSH' ? 0 : outcomeTier === 'WIN' ? 1 : 1) + (combatShift < 0 ? -1 : 0));
+  const baseWinKills =
+    outcomeTier === 'CRUSH'
+      ? (isInvincibleProtag && fightWinnerSide === sim.userSide ? 4 : (stageGroup >= 1 && maxWinKills >= 4 ? (rng() < 0.58 ? 4 : 3) : 3))
+      : outcomeTier === 'WIN'
+        ? (stageGroup >= 1 && maxWinKills >= 3 ? (rng() < 0.48 ? 3 : 2) : 2)
+        : (stageGroup >= 1 && maxWinKills >= 2 ? 2 : 1);
+  const rawWinKills = noKillWave ? 0 : Math.max(1, baseWinKills + (combatShift > 0 ? 1 : 0));
+
+  // 即使面对弱队大优碾压（CRUSH），中后期强开/越塔/推高地时败方也有真实概率集火换掉 1 名先手前排，告别 90% 零阵亡假局！
+  let baseLoseKills = 0;
+  if (!noKillWave) {
+    if (outcomeTier === 'CRUSH') {
+      const canTradeBack = stageGroup >= 1 && maxLoseKills >= 2 && !(isInvincibleProtag && fightWinnerSide === sim.userSide);
+      baseLoseKills = canTradeBack && rng() < 0.62 ? 1 : 0;
+    } else if (outcomeTier === 'WIN') {
+      baseLoseKills = stageGroup >= 2 && maxLoseKills >= 3 && rng() < 0.42 ? 2 : 1;
+    } else {
+      baseLoseKills = stageGroup >= 2 && maxLoseKills >= 2 && rng() < 0.55 ? 2 : 1;
+    }
+  }
+  let rawLoseKills = noKillWave ? 0 : Math.max(0, baseLoseKills + (combatShift < 0 && baseLoseKills > 1 ? -1 : 0));
 
   // 败方若存在明显血 C 大核（如 Ruler 或大优对线的主角），即便团队输团也有机会极限强换 1 人头（还原绝境血 C SVP！）
   const standoutLoserCarry = lTeam.players
     .filter((p) => p.role !== 'SUP')
     .find((p) => (p.laneLead || 0) >= 1.35 || (traitMap.get(p)?.personalCarryBoost || 0) >= 3.0);
-  if (!isMacroExchange && !isSoloDuel && maxLoseKills >= 1 && standoutLoserCarry && rawLoseKills === 0 && rng() < 0.65) {
+  if (!noKillWave && !isSoloDuel && maxLoseKills >= 1 && standoutLoserCarry && rawLoseKills === 0 && rng() < 0.65) {
     rawLoseKills = 1;
+  }
+
+  // 坦克 1v1 对线换血逼回城：胜方稳吃兵线与镀层建立经济差（0 阵亡）
+  if (isTankLaneTrade) {
+    const winLaner = wTeam.players.find((p) => p.role === duelRole);
+    if (winLaner) {
+      winLaner.cs += 10;
+      winLaner.gold += 180;
+      if (winLaner === protag) protagGoldEarnedThisStage += 180;
+    }
   }
 
   let winnerKills = Math.min(maxWinKills, rawWinKills);
@@ -1880,6 +1988,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   let highlightKiller = null;
 
   const commitKill = (atkTeam, defTeam, killer, victim, { solo = false, assistCandidates = null, tagPrefix = '' } = {}) => {
+    const kProf = getChampionCombatRoleProfile(killer);
+    const vProf = getChampionCombatRoleProfile(victim);
     const shutdownBounty = victim.streak >= 3 ? Math.min(500, (victim.streak - 2) * 150) : 0;
     const fbBonus = isFirstBloodRound && atkTeam.kills === 0 && defTeam.kills === 0 ? 100 : 0;
     const killGold = 300 + fbBonus + shutdownBounty;
@@ -1887,11 +1997,11 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     killer.streak += 1;
     killer.gold += killGold;
     if (killer === protag) protagGoldEarnedThisStage += killGold;
-    killer.damage += 1200 + Math.round(rng() * 800);
+    killer.damage += Math.round((950 + rng() * 650) * Math.max(0.45, kProf.dmgMult));
     killer.justKilled = true;
     victim.d += 1;
     victim.streak = 0;
-    victim.taken += 1500 + Math.round(rng() * 700);
+    victim.taken += Math.round((1350 + rng() * 650) * Math.max(0.7, vProf.takenMult));
     victim.alive = false;
     atkTeam.kills += 1;
 
@@ -1904,14 +2014,40 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       const pool = Array.isArray(assistCandidates)
         ? assistCandidates.filter((p) => p && p !== killer)
         : atkTeam.players.filter((p) => p !== killer);
-      const maxAst = Array.isArray(assistCandidates) ? pool.length : Math.min(3, 1 + Math.floor(rng() * 3));
-      assistants = pool.sort(() => rng() - 0.5).slice(0, maxAst);
-      const assistEach = assistants.length ? Math.max(50, Math.round(150 / assistants.length)) : 0;
+      const atkOnField = atkTeam === sim.teams.BLUE ? blueCount : redCount;
+      let targetAst = pool.length;
+      if (!Array.isArray(assistCandidates)) {
+        if (atkOnField <= 2) targetAst = 1;
+        else if (atkOnField === 3) targetAst = rng() < 0.72 ? 2 : 1;
+        else {
+          const rAst = rng();
+          targetAst = rAst < 0.28 ? 4 : rAst < 0.88 ? 3 : 2;
+        }
+      }
+      targetAst = Math.min(pool.length, targetAst);
+      // 按助攻参与度加权挑选助攻队友（辅助 1.9x、开团纯肉 1.48x 优先高参团率！）
+      const remain = [...pool];
+      for (let ai = 0; ai < targetAst && remain.length; ai++) {
+        const picked = pickWeightedPlayer(
+          remain,
+          (ap) => {
+            const aProf = getChampionCombatRoleProfile(ap);
+            return Math.max(0.2, aProf.assistWeight * (0.85 + rng() * 0.35));
+          },
+          rng
+        );
+        if (!picked) break;
+        assistants.push(picked);
+        const rIdx = remain.indexOf(picked);
+        if (rIdx >= 0) remain.splice(rIdx, 1);
+      }
+      const assistEach = assistants.length ? Math.max(38, Math.round(150 / assistants.length)) : 0;
       assistants.forEach((ap) => {
+        const aProf = getChampionCombatRoleProfile(ap);
         ap.a += 1;
         ap.gold += assistEach;
         if (ap === protag) protagGoldEarnedThisStage += assistEach;
-        ap.damage += 450;
+        ap.damage += Math.round(420 * Math.max(0.42, aProf.dmgMult));
       });
     }
 
@@ -1962,18 +2098,27 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
         continue;
       }
 
-      const killerPool = atkTeam.players.filter((p) => p.role !== 'SUP');
-      const useMomentum = i > 0 && highlightKiller && atkTeam === wTeam && (highlightKiller.ovr >= 88 || (realismMode === 'LEGEND' && highlightKiller.isProtagonist)) && rng() < 0.22;
+      const killerPool = atkTeam.players.filter((p) => p.role !== 'SUP' || p.champId === 'Pyke');
+      const hlProf = highlightKiller ? getChampionCombatRoleProfile(highlightKiller) : null;
+      const useMomentum =
+        i > 0 &&
+        highlightKiller &&
+        atkTeam === wTeam &&
+        (hlProf?.killWeight || 1) >= 0.85 &&
+        (highlightKiller.ovr >= 88 || (realismMode === 'LEGEND' && highlightKiller.isProtagonist)) &&
+        rng() < 0.22;
       const killer = useMomentum
         ? highlightKiller
         : pickWeightedPlayer(
             killerPool.length ? killerPool : atkTeam.players,
             (p) => {
               const pTr = traitMap.get(p) || {};
+              const cProf = getChampionCombatRoleProfile(p);
               const laneEdge = Math.max(-6, Math.min(8, roleEdgeByPlayer.get(p) || 0));
               const carryStat = ((Number(p.ability?.进攻) || p.ovr) + (Number(p.ability?.操作) || p.ovr)) / 2;
-              let w = Math.pow(Math.max(1, (p.ovr - 68) / 8), 2.4) * (0.55 + carryStat / 120);
-              if (p.role === 'MID' || p.role === 'ADC') w *= 1.15;
+              // 核心修复：引入英雄定位击杀系数（纯肉 0.36x、工具人 0.72x、刺客/射手 1.36~1.42x），告别高属性大肉抢10个人头！
+              let w = Math.pow(Math.max(1, (p.ovr - 68) / 8), 2.1) * (0.55 + carryStat / 120) * cProf.killWeight;
+              if (p.role === 'MID' || p.role === 'ADC') w *= 1.12;
               w *= Math.max(0.55, 1 + laneEdge * 0.08 + (pTr.personalCarryBoost || 0) * 0.14);
               w *= pTr.killWeightMult || 1;
               if ((p.morale || 0) > 0) w *= 1 + p.morale * 0.12;
@@ -2016,19 +2161,22 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   registerKills(wTeam, lTeam, winnerKills, true);
   registerKills(lTeam, wTeam, loserKills, false);
 
-  // 独立对线期单杀环节：前中期非和平发育波中，若上/中单出现显著对位压制，自然触发 1 次真正的 0 助攻边/中路单杀！
-  if (!isMacroExchange && !isSoloDuel && stageGroup <= 1) {
+  // 独立对线期单杀环节：前中期非和平发育波中，仅当强势方为具备单杀爆发的英雄（绝不让纯肉坦克乱单杀大肉！）才自然触发 0 助攻单杀
+  if (!noKillWave && !isSoloDuel && stageGroup <= 1) {
     const soloRoles = ['TOP', 'MID'];
     for (const sr of soloRoles) {
       const bp = sim.teams.BLUE.players.find((p) => p.role === sr);
       const rp = sim.teams.RED.players.find((p) => p.role === sr);
       if (!bp || !rp || !bp.alive || !rp.alive) continue;
       const edge = roleEdgeByPlayer.get(bp) || 0;
-      if (Math.abs(edge) >= 9.5 && rng() < 0.30) {
+      const killer = edge > 0 ? bp : rp;
+      const victim = edge > 0 ? rp : bp;
+      const kProf = getChampionCombatRoleProfile(killer);
+      const vProf = getChampionCombatRoleProfile(victim);
+      if (kProf.soloKillThreat < 0.55 && vProf.soloKillThreat < 0.45) continue;
+      if (Math.abs(edge) >= 9.5 && rng() < 0.30 * Math.max(0.4, kProf.soloKillThreat)) {
         const atkTeam = edge > 0 ? sim.teams.BLUE : sim.teams.RED;
         const defTeam = edge > 0 ? sim.teams.RED : sim.teams.BLUE;
-        const killer = edge > 0 ? bp : rp;
-        const victim = edge > 0 ? rp : bp;
         commitKill(atkTeam, defTeam, killer, victim, { solo: true, tagPrefix: `🔥【${ROLE_CN[sr]}对线单杀】` });
         if (atkTeam === wTeam) winnerKills += 1;
         else loserKills += 1;
@@ -2131,6 +2279,22 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     });
   };
 
+  // 消费上一波带入的 1 波限期大龙/远古龙 Buff（保证纳什男爵与远古巨龙 Buff 严格只持续 1 波！）
+  const wHadBaronBuff = (Number(wTeam.baronBuffWaves) || 0) > 0;
+  for (const side of ['BLUE', 'RED']) {
+    const t = sim.teams[side];
+    if ((Number(t.baronBuffWaves) || 0) > 0) {
+      t.baronBuffWaves = Math.max(0, t.baronBuffWaves - 1);
+      addTeamGold(t, 120);
+      objLogs.push(`🟣 ${t.tag} 借纳什男爵 Buff 强化兵线推进（本波生效后大龙 Buff 到期）`);
+    }
+    if ((Number(t.elderBuffWaves) || 0) > 0) {
+      t.elderBuffWaves = Math.max(0, t.elderBuffWaves - 1);
+      objLogs.push(`🔥 ${t.tag} 远古巨龙斩杀 Buff 在本波团战中完全释放（本波后到期）`);
+    }
+  }
+  const grubExtraTower = (t) => (sim.mechanics?.hasGrubs && (Number(t.grubs) || 0) >= 3 && rng() < ((Number(t.grubs) || 0) >= 5 ? 0.65 : 0.35) ? 1 : 0);
+
   if (isMacroExchange) {
     // 避战让资源换发育 / 跨图资源互换 / 和平发育：双方各自按决策无伤收获资源，绝不凭空打团！
     if (isPeacefulFarm) {
@@ -2164,15 +2328,30 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       } else if (node.id === 'MID_2') {
         if (sim.mechanics.hasHerald) {
           oTeam.heralds += 1;
-          targetLabel = '峡谷先锋';
+          oTeam.towers = Math.min(11, oTeam.towers + 1);
+          addTeamGold(oTeam, 130);
+          targetLabel = '峡谷先锋（顺势撞掉 1 座外塔）';
         } else {
           oTeam.dragons += 1;
           targetLabel = '第二条小龙';
         }
-      } else if (node.id === 'BARON_2' || node.id === 'FINAL_2') {
+      } else if (node.id === 'BARON_2') {
         oTeam.barons += 1;
+        oTeam.baronBuffWaves = 1;
         addTeamGold(oTeam, 260);
-        targetLabel = '纳什男爵';
+        targetLabel = '纳什男爵（下 1 波获得大龙推进 Buff）';
+      } else if (node.id === 'FINAL_2') {
+        if (sim.mechanics.hasElderDragon) {
+          oTeam.elders = (oTeam.elders || 0) + 1;
+          oTeam.elderBuffWaves = 1;
+          addTeamGold(oTeam, 220);
+          targetLabel = '远古巨龙（下 1 波获得终极斩杀 Buff）';
+        } else {
+          oTeam.barons += 1;
+          oTeam.baronBuffWaves = 1;
+          addTeamGold(oTeam, 260);
+          targetLabel = '纳什男爵（下 1 波获得大龙推进 Buff）';
+        }
       } else {
         oTeam.towers = Math.min(11, oTeam.towers + 1);
         addTeamGold(oTeam, 140);
@@ -2210,9 +2389,10 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       const bTeam = sim.teams[baronSide];
       const dTeam = sim.teams[defSide];
       bTeam.barons += 1;
+      bTeam.baronBuffWaves = 1;
       addTeamGold(bTeam, 300);
       addTeamGold(dTeam, 180);
-      objLogs.push(`${bTeam.tag} 趁敌方守线无伤 Rush 拿下纳什男爵`);
+      objLogs.push(`${bTeam.tag} 趁敌方守线无伤 Rush 拿下纳什男爵（下 1 波获得大龙强推 Buff）`);
       objLogs.push(`${dTeam.tag} 稳守高地兵线未丢人头，继续拖后期核心装`);
     } else {
       sim.teams.BLUE.towers = Math.min(11, sim.teams.BLUE.towers + 1);
@@ -2238,19 +2418,20 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       objLogs.push(`${wTeam.tag} 稳住对线节奏`);
     }
   } else if (node.id === 'MID_1' || node.id === 'MID_3') {
-    const tGain = outcomeTier === 'CRUSH' ? 2 : 1;
+    const tGain = (outcomeTier === 'CRUSH' ? 2 : 1) + grubExtraTower(wTeam);
     wTeam.towers = Math.min(11, wTeam.towers + tGain);
     addTeamGold(wTeam, tGain * 110);
-    objLogs.push(`${wTeam.tag} 推掉 ${tGain} 座防御塔`);
+    objLogs.push(`${wTeam.tag} 推掉 ${tGain} 座防御塔${(wTeam.grubs || 0) >= 3 ? '（巢虫推塔加速）' : ''}`);
   } else if (node.id === 'MID_2') {
     if (sim.mechanics.hasHerald) {
       objTeam.heralds += 1;
-      objLogs.push(`${objTeam.tag} 控下峡谷先锋`);
+      objLogs.push(`${objTeam.tag} 控下峡谷先锋并直接撞击外塔`);
     } else {
       objTeam.dragons += 1;
       objLogs.push(`${objTeam.tag} 控下第二条小龙`);
     }
-    const tGain = outcomeTier === 'CRUSH' ? 2 : 1;
+    const heraldBonusT = sim.mechanics.hasHerald && objTeam === wTeam ? 1 : 0;
+    const tGain = Math.min(3, (outcomeTier === 'CRUSH' ? 2 : 1) + heraldBonusT);
     wTeam.towers = Math.min(11, wTeam.towers + tGain);
     addTeamGold(wTeam, tGain * 110);
     objLogs.push(`${wTeam.tag} 借资源推掉 ${tGain} 座外塔`);
@@ -2258,29 +2439,38 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     if (sim.mechanics.hasAtakhan && objTeam.atakhan === 0) {
       objTeam.atakhan += 1;
       addTeamGold(objTeam, 200);
-      objLogs.push(`${objTeam.tag} 抢下厄塔汗全队增益`);
+      objLogs.push(`${objTeam.tag} 抢下厄塔汗全队增益（后续团战 +2.6 战力）`);
     } else {
       objTeam.dragons += 1;
       objLogs.push(`${objTeam.tag} 控下关键元素小龙`);
     }
   } else if (node.id === 'BARON_2') {
     objTeam.barons += 1;
+    objTeam.baronBuffWaves = 1;
     addTeamGold(objTeam, 300);
-    objLogs.push(`${objTeam.tag} 拿下纳什男爵`);
+    objLogs.push(`${objTeam.tag} 拿下纳什男爵（下 1 波获得大龙推进 Buff +4.6 战力！）`);
   } else if (node.id === 'BARON_3') {
-    const tGain = outcomeTier === 'CRUSH' ? 2 : 1;
+    const tGain = (outcomeTier === 'CRUSH' ? 2 : 1) + (wHadBaronBuff ? 1 : 0) + grubExtraTower(wTeam);
     wTeam.towers = Math.min(11, wTeam.towers + tGain);
     addTeamGold(wTeam, tGain * 110);
-    objLogs.push(`${wTeam.tag} 借推进节奏拔掉 ${tGain} 座防御塔`);
+    objLogs.push(`${wTeam.tag} ${wHadBaronBuff ? '借大龙 Buff 推进' : '借推进节奏'}拔掉 ${tGain} 座防御塔`);
   } else if (node.id === 'FINAL_1') {
     objTeam.dragons += 1;
-    const soulTag = sim.mechanics.hasDragonSoul && objTeam.dragons >= 4 ? '（锁定龙魂！）' : '';
-    wTeam.towers = Math.min(11, wTeam.towers + 1);
+    const soulTag = sim.mechanics.hasDragonSoul && objTeam.dragons >= 4 ? '（🐉 锁定四龙龙魂！后续团战 +6.2 永久战力！）' : '';
+    wTeam.towers = Math.min(11, wTeam.towers + 1 + (wHadBaronBuff ? 1 : 0));
     objLogs.push(`${objTeam.tag} 控下小龙${soulTag}，${wTeam.tag} 持续施压高地`);
   } else if (node.id === 'FINAL_2') {
-    objTeam.barons += 1;
-    wTeam.towers = Math.min(11, wTeam.towers + (outcomeTier === 'CRUSH' ? 2 : 1));
-    objLogs.push(sim.mechanics.hasElderDragon ? `${objTeam.tag} 掌控远古巨龙/大龙区，${wTeam.tag} 攻破高地塔` : `${objTeam.tag} 拿下大龙，${wTeam.tag} 攻破高地塔`);
+    if (sim.mechanics.hasElderDragon) {
+      objTeam.elders = (objTeam.elders || 0) + 1;
+      objTeam.elderBuffWaves = 1;
+      wTeam.towers = Math.min(11, wTeam.towers + (outcomeTier === 'CRUSH' ? 2 : 1));
+      objLogs.push(`${objTeam.tag} 斩获远古巨龙（下 1 波获得终极斩杀 Buff +6.2 战力！），${wTeam.tag} 攻破高地塔`);
+    } else {
+      objTeam.barons += 1;
+      objTeam.baronBuffWaves = 1;
+      wTeam.towers = Math.min(11, wTeam.towers + (outcomeTier === 'CRUSH' ? 2 : 1));
+      objLogs.push(`${objTeam.tag} 拿下纳什男爵（下 1 波获得大龙 Buff +4.6 战力！），${wTeam.tag} 攻破高地塔`);
+    }
   } else {
     wTeam.towers = Math.min(11, Math.max(wTeam.towers + 2, 9));
     objLogs.push(sim.mechanics.hasElderDragon ? `${objTeam.tag} 掌控终极龙区，${wTeam.tag} 赢下决战直扑主水晶` : `${wTeam.tag} 赢下终极团战一波推平水晶`);
@@ -2379,21 +2569,24 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     curveReason = `敌方【${enemyCurve.profileLabel}】在${stageWord}发力期占优（领先 +${Math.abs(curveGap).toFixed(1)}），我方【${userCurve.profileLabel}】正面硬拼吃亏；`;
   }
 
+  const objBuffReason = activeObjBuffNotes.length ? `【资源增益生效】${activeObjBuffNotes.join(' / ')}；` : '';
   let processNote = '';
   if (isPeacefulFarm) {
-    processNote = `${curveReason}双方均以发育为主、放缓节奏，全程避开正面交火。`;
+    processNote = `${objBuffReason}${curveReason}双方均以发育为主、放缓节奏，全程避开正面交火。`;
   } else if (isAvoidTrade && avoidSide && objSideForAvoid) {
-    processNote = `${curveReason}${sim.teams[objSideForAvoid].tag}率先落位掌控目标区，${sim.teams[avoidSide].tag}审时度势主动放掉中立资源、零阵亡转收兵线完成止损交换。`;
+    processNote = `${objBuffReason}${curveReason}${sim.teams[objSideForAvoid].tag}率先落位掌控目标区，${sim.teams[avoidSide].tag}审时度势主动放掉中立资源、零阵亡转收兵线完成止损交换。`;
   } else if (isCrossTrade) {
-    processNote = `${curveReason}双方选择错位运营，避开正面硬碰硬，各自拿下己侧资源完成跨图置换。`;
+    processNote = `${objBuffReason}${curveReason}双方选择错位运营，避开正面硬碰硬，各自拿下己侧资源完成跨图置换。`;
+  } else if (isTankLaneTrade) {
+    processNote = `${objBuffReason}${curveReason}双方${ROLE_CN[duelRole] || '对位'}均为坦克/功能型英雄（${blueDuelist?.champName || ''} vs ${redDuelist?.champName || ''}），缺乏单杀爆发；${wTeam.tag}凭换血细节逼退对手回城，稳吃兵线与塔皮建立对线领先（0 阵亡）。`;
   } else if (isSoloDuel) {
-    processNote = `${curveReason}双方${ROLE_CN[sim.userRole] || '对位'}展开纯粹 1v1 换血拉扯，${wTeam.tag}凭细节操作完成零助攻单杀。`;
+    processNote = `${objBuffReason}${curveReason}双方${ROLE_CN[sim.userRole] || '对位'}展开纯粹 1v1 换血拉扯，${wTeam.tag}凭细节操作完成零助攻单杀。`;
   } else if (isLane2v2) {
-    processNote = `${curveReason}下路双人组正面抢线对拼，${wTeam.tag}下路配合更胜一筹打出 2v2 线杀。`;
+    processNote = `${objBuffReason}${curveReason}下路双人组正面抢线对拼，${wTeam.tag}下路配合更胜一筹打出 2v2 线杀。`;
   } else if (isAvoidCatch) {
-    processNote = `${curveReason}避战方探查河道视野时不慎露头，被敌方 ${battleScaleLabel} 抓单收掉，其余队友果断后撤止损。`;
+    processNote = `${objBuffReason}${curveReason}避战方探查河道视野时不慎露头，被敌方 ${battleScaleLabel} 抓单收掉，其余队友果断后撤止损。`;
   } else {
-    processNote = `${curveReason}双方在${focusSpot.label}爆发「${battleScaleLabel}」，${wTeam.tag}凭更强的当下战力与先手配合占得上风。`;
+    processNote = `${objBuffReason}${curveReason}双方在${focusSpot.label}爆发「${battleScaleLabel}」，${wTeam.tag}凭更强的当下战力与先手配合占得上风。`;
   }
 
   const soloSummary = soloKills.length && !isSoloDuel

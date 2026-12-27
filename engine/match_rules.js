@@ -117,8 +117,48 @@ export function resolveSeasonSplit(dateStr = '', tournament = '') {
   return 'SUMMER';
 }
 
+// 赛场常青 T1 候选基准池（按上线赛季自动过滤，排除当期 T0 后构成各赛段 T1 强势英雄池）
+const PRO_STAPLE_T1_POOL = [
+  'LeeSin', 'Orianna', 'Azir', 'Thresh', 'Nautilus', 'Alistar', 'Braum', 'Rakan', 'Leona', 'Rell',
+  'Gnar', 'Renekton', 'Aatrox', 'Jax', 'Camille', 'Ornn', 'Rumble', 'Gragas', 'Poppy', 'Shen',
+  'Sejuani', 'JarvanIV', 'Vi', 'XinZhao', 'Maokai', 'Viego', 'Elise', 'Graves', 'Nidalee', 'Trundle',
+  'Syndra', 'Ahri', 'Taliyah', 'Sylas', 'Viktor', 'Corki', 'Ryze', 'Leblanc', 'Lissandra', 'Galio', 'Akali',
+  'Ezreal', 'Lucian', 'Varus', 'Ashe', 'Xayah', 'Kaisa', 'Jhin', 'Caitlyn', 'Aphelios', 'Jinx', 'Kalista', 'Zeri',
+  'Lulu', 'Karma', 'Renata', 'TahmKench', 'KSante', 'Ambessa', 'Aurora', 'Skarner',
+];
+
+// 非版本常规路人/偏门冷门池（若当期不在 T0/T1，则归为 T3 冷门英雄）
+export const OFFMETA_T3_BASE_IDS = [
+  'Karthus', 'Shaco', 'Teemo', 'MasterYi', 'Singed', 'Tryndamere', 'Yorick', 'Nasus',
+  'Warwick', 'Amumu', 'Rammus', 'Nunu', 'Evelynn', 'Fiddlesticks', 'Kayn', 'Briar',
+  'Fizz', 'Katarina', 'Lux', 'Brand', 'Velkoz', 'Xerath', 'Heimerdinger', 'Malzahar',
+  'Quinn', 'Illaoi', 'Garen', 'Darius', 'Mordekaiser', 'DrMundo', 'Twitch', 'Vayne',
+  'Naafiri', 'Swain', 'Zyra', 'Belveth',
+];
+
+// 明确在某赛段被大砍跌出 T1 的典型版本案例（如 S13 MSI 后杰斯惨遭大砍，世界赛归回 T2）
+const SPLIT_NERFED_OUT_OF_T1 = {
+  'S13:SUMMER': ['Jayce'],
+  'S13:WORLDS': ['Jayce', 'Zeri', 'Annie', 'Lulu'],
+  'S14:WORLDS': ['TwistedFate', 'Corki', 'Tristana'],
+};
+
 /**
- * 按赛季 + 赛段/日期精准读取当期版本 OP 英雄（兼容旧版单数组结构，并过滤未上线英雄）
+ * 判定英雄在当期版本的梯度等级：T0 (OP) / T1 (强势) / T2 (常规) / T3 (冷门)
+ */
+export function getChampionMetaTier(champId, opChampIds = [], t1ChampIds = [], t3ChampIds = []) {
+  if (!champId) return 'T2';
+  const opSet = opChampIds instanceof Set ? opChampIds : new Set(opChampIds);
+  if (opSet.has(champId)) return 'T0';
+  const t1Set = t1ChampIds instanceof Set ? t1ChampIds : new Set(t1ChampIds);
+  if (t1Set.has(champId)) return 'T1';
+  const t3Set = t3ChampIds instanceof Set ? t3ChampIds : new Set(t3ChampIds);
+  if (t3Set.has(champId)) return 'T3';
+  return 'T2';
+}
+
+/**
+ * 按赛季 + 赛段/日期精准读取当期版本四级梯度（T0/OP、T1、T2、T3），兼容旧版单数组并过滤未上线英雄
  */
 export function resolveSeasonOpChamps(seasonMeta = {}, seasonId = 'S15', { date = '', tournament = '', champions = null } = {}) {
   const sm = String(seasonId || 'S15').toUpperCase().match(/S(\d{1,2})/);
@@ -127,27 +167,54 @@ export function resolveSeasonOpChamps(seasonMeta = {}, seasonId = 'S15', { date 
   const entry = seasonMeta?.[key];
   const split = resolveSeasonSplit(date, tournament);
   const splitLabel = SEASON_SPLIT_LABELS[split] || '常规版本';
+  const byId = Array.isArray(champions) && champions.length ? new Map(champions.map((c) => [c.id, c])) : null;
+  const isReleased = (id) => {
+    if (!byId) return true;
+    const c = byId.get(id);
+    return Boolean(c && (Number(c.releaseSeason) || 1) <= seasonNum);
+  };
 
-  let list = [];
+  let t0List = [];
+  const otherSplitOp = [];
   if (Array.isArray(entry)) {
-    list = entry;
+    t0List = entry;
   } else if (entry && typeof entry === 'object') {
-    list = entry[split] || entry.WORLDS || entry.SUMMER || entry.SPRING || [];
+    t0List = entry[split] || entry.WORLDS || entry.SUMMER || entry.SPRING || [];
+    for (const [spKey, arr] of Object.entries(entry)) {
+      if (spKey !== split && Array.isArray(arr)) otherSplitOp.push(...arr);
+    }
   }
 
-  if (Array.isArray(champions) && champions.length) {
-    const byId = new Map(champions.map((c) => [c.id, c]));
-    list = list.filter((id) => {
-      const c = byId.get(id);
-      return c && (Number(c.releaseSeason) || 1) <= seasonNum;
-    });
+  const t0Set = new Set(t0List.filter(isReleased));
+  const nerfedOut = new Set(SPLIT_NERFED_OUT_OF_T1[`${key}:${split}`] || []);
+
+  // T1：同赛季其余赛段的强势英雄 + 该时代赛场常青强势英雄（排除已入 T0 与明确大砍跌出梯度的英雄）
+  const t1Candidates = [...otherSplitOp, ...PRO_STAPLE_T1_POOL];
+  const t1Set = new Set();
+  for (const id of t1Candidates) {
+    if (t0Set.has(id) || nerfedOut.has(id) || !isReleased(id)) continue;
+    t1Set.add(id);
   }
+
+  // T3：偏门冷门英雄（排除当期处于 T0 或 T1 的版本特例，例如 S5 诺手/铁男、S14 夏火男）
+  const t3Set = new Set();
+  for (const id of OFFMETA_T3_BASE_IDS) {
+    if (t0Set.has(id) || t1Set.has(id) || !isReleased(id)) continue;
+    t3Set.add(id);
+  }
+
+  const opChampIds = [...t0Set];
+  const t1ChampIds = [...t1Set];
+  const t3ChampIds = [...t3Set];
 
   return {
     seasonId: key,
     split,
     splitLabel,
-    opChampIds: [...new Set(list)],
+    opChampIds,
+    t0ChampIds: opChampIds,
+    t1ChampIds,
+    t3ChampIds,
   };
 }
 

@@ -897,8 +897,142 @@ export function evaluateTeamPowerCurve(players = [], stageGroup = 0) {
   };
 }
 
+// 纯坦克 / 护阵大肉名单（低击杀抢头率、低输出倍率、高承伤倍率、极低 1v1 对线单杀威胁——彻底告别「奥恩10头5万伤」「加里奥单杀奎桑提」）
+const PURE_TANK_IDS = new Set([
+  'Ornn', 'Sion', 'Maokai', 'Sejuani', 'Skarner', 'Malphite', 'Chogath', 'Shen', 'Poppy',
+  'Zac', 'Amumu', 'Rammus', 'DrMundo', 'TahmKench', 'KSante', 'Galio', 'Nunu',
+]);
+
+// 工具人中单/功能位（偏支援控制、低抢头/中低输出）
+const UTILITY_MAGE_IDS = new Set([
+  'Lissandra', 'TwistedFate', 'Karma', 'Zilean', 'Seraphine', 'Malzahar', 'Morgana', 'Ivern',
+]);
+
+// 高爆发单挑手 / 线霸（更容易在 1v1 对位中打出零助攻单杀）
+const HIGH_DUEL_THREAT_IDS = new Set([
+  'Fiora', 'Jax', 'Irelia', 'Renekton', 'Darius', 'Camille', 'Riven', 'Aatrox', 'Gwen', 'Sylas',
+  'Zed', 'Talon', 'Qiyana', 'Jayce', 'Akali', 'Leblanc', 'Fizz', 'Katarina', 'Yone', 'Yasuo',
+  'Pantheon', 'Olaf', 'Kled', 'Sett', 'Tryndamere', 'Lucian', 'Draven', 'Kalista', 'Tristana',
+  'Vayne', 'Akshan', 'LeeSin', 'Khazix', 'Rengar', 'Elise', 'Nidalee', 'Pyke', 'Naafiri', 'Ambessa',
+]);
+
+// 英雄专属视野机制加成（艾希E、稻草人被动、大树树苗、派克/赛娜排眼刀、巴德游走、提莫蘑菇、盲僧摸眼等）
+const CHAMPION_VISION_BONUS = {
+  Fiddlesticks: 0.48,
+  Ashe: 0.42,
+  Pyke: 0.38,
+  Bard: 0.34,
+  Maokai: 0.30,
+  Teemo: 0.28,
+  Senna: 0.26,
+  Zyra: 0.24,
+  LeeSin: 0.22,
+  Kalista: 0.22,
+  TwistedFate: 0.20,
+  Nidalee: 0.18,
+  Jhin: 0.16,
+  RekSai: 0.16,
+  Shaco: 0.16,
+  Caitlyn: 0.12,
+};
+
 /**
- * 计算全要素战力明细（版本 OP + 数值怪 + 羁绊 + 英雄三段发力曲线 + 符文 + 召唤师技能 + 装备成型）
+ * 获取英雄真实局内战斗画像（击杀权重 / 助攻权重 / 伤害倍率 / 承伤倍率 / 单杀威胁度 / 视野加成）
+ */
+export function getChampionCombatRoleProfile(playerOrChampId, roleHint = '') {
+  const champId = typeof playerOrChampId === 'string' ? playerOrChampId : (playerOrChampId?.champId || playerOrChampId?.id || '');
+  const role = roleHint || (typeof playerOrChampId === 'object' ? playerOrChampId?.role : '') || 'MID';
+  const build = resolveBuildProfile({ champId, role, champArchetype: playerOrChampId?.champArchetype });
+  const visionBonus = CHAMPION_VISION_BONUS[champId] || 0;
+
+  if (role === 'SUP' || build === 'support_tank' || build === 'support_enchanter') {
+    const isTankSup = build === 'support_tank' || PURE_TANK_IDS.has(champId);
+    return {
+      combatClass: isTankSup ? 'support_tank' : 'support_enchanter',
+      killWeight: champId === 'Pyke' ? 0.65 : isTankSup ? 0.14 : 0.16,
+      assistWeight: isTankSup ? 1.85 : 1.92,
+      dmgMult: champId === 'Pyke' || champId === 'Zyra' || champId === 'Brand' || champId === 'Senna' ? 0.68 : isTankSup ? 0.34 : 0.38,
+      takenMult: isTankSup ? 1.28 : 0.65,
+      soloKillThreat: champId === 'Pyke' ? 0.55 : 0.08,
+      visionBonus,
+    };
+  }
+
+  if (PURE_TANK_IDS.has(champId) || build === 'tank') {
+    return {
+      combatClass: 'pure_tank',
+      killWeight: 0.36,
+      assistWeight: 1.48,
+      dmgMult: 0.48,
+      takenMult: 1.56,
+      soloKillThreat: 0.16,
+      visionBonus,
+    };
+  }
+
+  if (UTILITY_MAGE_IDS.has(champId)) {
+    return {
+      combatClass: 'utility_mage',
+      killWeight: 0.72,
+      assistWeight: 1.38,
+      dmgMult: 0.78,
+      takenMult: 0.88,
+      soloKillThreat: 0.42,
+      visionBonus,
+    };
+  }
+
+  if (build === 'adc_crit' || build === 'adc_onhit') {
+    return {
+      combatClass: 'marksman',
+      killWeight: 1.42,
+      assistWeight: 0.92,
+      dmgMult: 1.34,
+      takenMult: 0.62,
+      soloKillThreat: HIGH_DUEL_THREAT_IDS.has(champId) ? 0.84 : 0.62,
+      visionBonus,
+    };
+  }
+
+  if (build === 'ad_assassin' || build === 'ap_assassin') {
+    return {
+      combatClass: 'assassin',
+      killWeight: 1.36,
+      assistWeight: 0.86,
+      dmgMult: 1.14,
+      takenMult: 0.78,
+      soloKillThreat: 0.98,
+      visionBonus,
+    };
+  }
+
+  if (build === 'ad_bruiser' || build === 'ap_bruiser') {
+    const isDuelist = HIGH_DUEL_THREAT_IDS.has(champId);
+    return {
+      combatClass: 'bruiser',
+      killWeight: isDuelist ? 1.02 : 0.88,
+      assistWeight: 1.08,
+      dmgMult: isDuelist ? 1.02 : 0.90,
+      takenMult: 1.20,
+      soloKillThreat: isDuelist ? 0.96 : 0.72,
+      visionBonus,
+    };
+  }
+
+  // carry_mage (ap_mage)
+  return {
+    combatClass: 'carry_mage',
+    killWeight: 1.20,
+    assistWeight: 1.02,
+    dmgMult: 1.24,
+    takenMult: 0.72,
+    soloKillThreat: HIGH_DUEL_THREAT_IDS.has(champId) ? 0.88 : 0.70,
+    visionBonus,
+  };
+}
+
+/**
+ * 计算全要素战力明细（版本 T0/T1/T2/T3 梯度 + 数值怪 + 羁绊 + 英雄三段发力曲线 + 符文 + 召唤师技能 + 装备成型）
  */
 export function evaluateTeamTacticalBonus({
   team,
@@ -906,17 +1040,23 @@ export function evaluateTeamTacticalBonus({
   stageGroup = null,
   choiceId,
   opChampIds = [],
+  t1ChampIds = [],
+  t3ChampIds = [],
   loadouts = {},
   seasonNum = 15,
 }) {
   const opSet = new Set(opChampIds);
+  const t1Set = new Set(t1ChampIds);
+  const t3Set = new Set(t3ChampIds);
   const players = team.players || [];
   const sg = Number.isInteger(stageGroup) ? stageGroup : Math.min(3, Math.floor((Number(nodeIndex) || 0) / 3));
   let bonus = 0;
   const tags = [];
 
-  // 1. 版本 OP 与数值怪红利
-  let opCount = 0;
+  // 1. 版本四级梯度（T0/OP +1.9、T1 +0.85、T2 0、T3冷门 -0.7 除非绝活）与数值怪红利
+  let t0Count = 0;
+  let t1Count = 0;
+  let t3Count = 0;
   let monsterCount = 0;
   let engageCount = 0;
   let hyperCount = 0;
@@ -924,7 +1064,13 @@ export function evaluateTeamTacticalBonus({
   let completedItems = 0;
 
   for (const p of players) {
-    if (opSet.has(p.champId)) opCount++;
+    if (opSet.has(p.champId)) {
+      t0Count++;
+    } else if (t1Set.has(p.champId)) {
+      t1Count++;
+    } else if (t3Set.has(p.champId) && (Number(p.proficiency) || 80) < 92) {
+      t3Count++;
+    }
     if (STAT_MONSTER_IDS.has(p.champId)) monsterCount++;
     if (p.champArchetype === 'engage') engageCount++;
     if (p.champArchetype === 'hypercarry') hyperCount++;
@@ -934,10 +1080,20 @@ export function evaluateTeamTacticalBonus({
     completedItems += items.filter((it) => it.isCompleted).length;
   }
 
-  if (opCount > 0) {
-    const b = Math.min(5, opCount * 1.8);
+  if (t0Count > 0) {
+    const b = Math.min(5.2, t0Count * 1.9);
     bonus += b;
-    tags.push(`版本OP×${opCount} (+${b.toFixed(1)})`);
+    tags.push(`版本T0×${t0Count} (+${b.toFixed(1)})`);
+  }
+  if (t1Count > 0) {
+    const b = Math.min(2.6, t1Count * 0.85);
+    bonus += b;
+    tags.push(`版本T1×${t1Count} (+${b.toFixed(1)})`);
+  }
+  if (t3Count > 0) {
+    const pPen = Math.min(2.1, t3Count * 0.7);
+    bonus -= pPen;
+    tags.push(`⚠️冷门T3×${t3Count} (-${pPen.toFixed(1)})`);
   }
   if (monsterCount > 0) {
     bonus += Math.min(3, monsterCount * 0.8);

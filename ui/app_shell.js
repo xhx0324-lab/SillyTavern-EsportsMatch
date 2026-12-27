@@ -778,9 +778,12 @@ export class EsportsMatchApp {
         if (this.stage !== 'BP' || !this.bp || this.bp.finished) return;
         const cur = getCurrentBpStep(this.bp);
         if (cur && cur.side !== this.bp.userSide) {
+          const opInfo = this.getActiveOpInfo();
           const move = pickAiBpMove(this.bp, this.champions, {
             protagonistSignatures: this.getCombinedTargetSignatures(),
-            opChampIds: this.getActiveOpInfo().opChampIds,
+            opChampIds: opInfo.opChampIds,
+            t1ChampIds: opInfo.t1ChampIds,
+            t3ChampIds: opInfo.t3ChampIds,
             coachDraftRating: this.bpCoaches?.[cur.side]?.coachStats?.draft || 82,
           });
           if (move) {
@@ -872,6 +875,8 @@ export class EsportsMatchApp {
       userSide: this.config.userSide,
       userRole: this.config.userRole,
       opChampIds: this.getActiveOpInfo().opChampIds,
+      t1ChampIds: this.getActiveOpInfo().t1ChampIds,
+      t3ChampIds: this.getActiveOpInfo().t3ChampIds,
       loadouts: this.loadouts,
       coaches: this.bpCoaches,
       realismMode: this.realismMode,
@@ -1537,6 +1542,8 @@ export class EsportsMatchApp {
     const fearlessSet = new Set(bp.fearless ? bp.fearlessLocked : []);
     const opInfo = this.getActiveOpInfo();
     const opSet = new Set(opInfo.opChampIds);
+    const t1Set = new Set(opInfo.t1ChampIds || []);
+    const t3Set = new Set(opInfo.t3ChampIds || []);
     const myCombos = detectTeamCombos(bp.picks[bp.userSide]);
     const q = this.searchQuery.trim().toLowerCase();
     const maxSeason = bp.seasonNum || 16;
@@ -1567,6 +1574,9 @@ export class EsportsMatchApp {
             const isUsed = used.has(c.id);
             const isFearless = fearlessSet.has(c.id);
             const isOp = opSet.has(c.id);
+            const isT1 = !isOp && t1Set.has(c.id);
+            const isT3 = !isOp && !isT1 && t3Set.has(c.id);
+            const tierLabel = isOp ? 'T0 版本OP' : isT1 ? 'T1 版本强势' : isT3 ? 'T3 冷门' : 'T2 常规';
             const protagProf = resolveProtagonistProficiency(
               c,
               this.ctx.signatureProfMap,
@@ -1577,9 +1587,16 @@ export class EsportsMatchApp {
             const profBadge = !isFearless && hasProtagProf
               ? `<span class="em-fearless-tag" style="right:auto;left:2px;background:${protagProf >= 95 ? '#d9a441' : '#1b7a4c'};color:${protagProf >= 95 ? '#060d18' : '#eafff3'};font-weight:900;">${protagProf >= 95 ? '绝' : '熟'}${protagProf}</span>`
               : '';
+            const tierBadge = isFearless
+              ? `<span class="em-fearless-tag">全局锁</span>`
+              : isOp
+                ? `<span class="em-fearless-tag" style="background:#c8aa6e;color:#060d18;font-weight:900;">T0</span>`
+                : isT1
+                  ? `<span class="em-fearless-tag" style="background:#2563eb;color:#e0f2fe;font-weight:800;">T1</span>`
+                  : '';
             return `
-              <div class="em-champ-tile ${isUsed ? 'disabled' : ''}" data-act="bp-pick" data-champ="${esc(c.id)}" title="${esc(c.name)}${isOp ? '（当季版本 OP）' : ''}${hasProtagProf ? ` · 主角熟练度 ${protagProf}` : ''}">
-                ${profBadge}${isFearless ? `<span class="em-fearless-tag">全局锁</span>` : isOp ? `<span class="em-fearless-tag" style="background:#c8aa6e;color:#060d18;font-weight:900;">OP</span>` : ''}
+              <div class="em-champ-tile ${isUsed ? 'disabled' : ''}" data-act="bp-pick" data-champ="${esc(c.id)}" title="${esc(c.name)}（${tierLabel}）${hasProtagProf ? ` · 主角熟练度 ${protagProf}` : ''}">
+                ${profBadge}${tierBadge}
                 <img src="${esc(c.icon)}" loading="lazy" />
                 <div class="em-champ-name">${esc(c.name)}</div>
               </div>`;
@@ -2114,6 +2131,8 @@ export class EsportsMatchApp {
                          stageGroup: curNode.stageGroup,
                          choiceId: ch.id,
                          opChampIds: sim.opChampIds,
+                         t1ChampIds: sim.t1ChampIds,
+                         t3ChampIds: sim.t3ChampIds,
                          loadouts: sim.loadouts?.[sim.userSide] || {},
                          seasonNum: sim.mechanics?.seasonNum,
                        });
@@ -2816,9 +2835,12 @@ export class EsportsMatchApp {
         if (act === 'bp-undo') { undoBpAction(this.bp); return this.render(); }
         if (act === 'bp-ai-step') {
           const curStep = getCurrentBpStep(this.bp);
+          const opInfo = this.getActiveOpInfo();
           const move = pickAiBpMove(this.bp, this.champions, {
             protagonistSignatures: this.getCombinedTargetSignatures(),
-            opChampIds: this.getActiveOpInfo().opChampIds,
+            opChampIds: opInfo.opChampIds,
+            t1ChampIds: opInfo.t1ChampIds,
+            t3ChampIds: opInfo.t3ChampIds,
             coachDraftRating: this.bpCoaches?.[curStep?.side]?.coachStats?.draft || 82,
           });
           if (move) {
@@ -2839,9 +2861,12 @@ export class EsportsMatchApp {
           let lastStep = null, lastMove = null;
           while (!this.bp.finished) {
             const curStep = getCurrentBpStep(this.bp);
+            const opInfo = this.getActiveOpInfo();
             const move = pickAiBpMove(this.bp, this.champions, {
               protagonistSignatures: this.getCombinedTargetSignatures(),
-              opChampIds: this.getActiveOpInfo().opChampIds,
+              opChampIds: opInfo.opChampIds,
+              t1ChampIds: opInfo.t1ChampIds,
+              t3ChampIds: opInfo.t3ChampIds,
               coachDraftRating: this.bpCoaches?.[curStep?.side]?.coachStats?.draft || 82,
             });
             if (!move) break;

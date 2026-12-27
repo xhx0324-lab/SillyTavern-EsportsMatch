@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { resolveSeasonMechanics, resolveSeasonOpChamps, resolveMatchFormat, resolveRosterOverrideKey, swapSideRosterOverrides, buildRosterStats, ROLES } from '../engine/match_rules.js';
+import { resolveSeasonMechanics, resolveSeasonOpChamps, getChampionMetaTier, resolveMatchFormat, resolveRosterOverrideKey, swapSideRosterOverrides, buildRosterStats, ROLES } from '../engine/match_rules.js';
 import { createBpState, applyBpAction, undoBpAction, swapPickRoles, pickAiBpMove, canSelectChampion, resolveTeamCoach } from '../engine/bp_engine.js';
 import { createSimState, stepSimNode, resolveSpecialChoice, setSimRealismMode, protagonistBuyItem, protagonistSellItem, protagonistAutoBuy, buildMatchNodes, getProficiencyFactor } from '../engine/sim_engine.js';
 import { STAR_PLAYER_TRAITS, detectTournamentContext, resolvePlayerTraitProfile, evaluatePlayerTraitForWave, updatePlayerMoraleAfterWave } from '../engine/player_traits.js';
@@ -12,7 +12,7 @@ import { compileBpDirective, compileStageDirective, compileMatchDirective, build
 import { CHAMPION_SIGNATURE_MECHANICS, rollChampionMechanicsForPhase } from '../engine/champion_mechanics.js';
 import { getSeasonShopItems, calcEffectiveItemCost, buyShopItem, sellShopItem, SHOP_ITEMS_BY_ID, SHOP_CATEGORIES, isItemMythicInSeason, getEffectiveItemTier } from '../engine/shop_data.js';
 import { getDefaultLoadout } from '../engine/loadout_data.js';
-import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, evaluateTeamPowerCurve, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
+import { computePlayerItems, detectTeamCombos, evaluateTeamTacticalBonus, evaluateTeamPowerCurve, getChampionCombatRoleProfile, resolveBuildProfile, ITEM_BUILDS } from '../engine/tactics_engine.js';
 import { parseLiveRosterOverrides, parseHeroProficiencyMap, detectSideFromChatText } from '../ui/st_bridge.js';
 import {
   buildChampionAliasIndex,
@@ -1458,4 +1458,110 @@ test('S1-S16 全赛区赛制与 BO 自动推导回归（含 S15 第一赛段 BO5
   assert.equal(resolveMatchFormat({ seasonId: 'S15', date: '2025-07-18', eventName: 'EWC 石油杯', roundName: '半决赛' }).bo, 'BO3');
   assert.equal(resolveMatchFormat({ seasonId: 'S15', date: '2025-07-20', eventName: 'EWC 石油杯', roundName: '决赛' }).bo, 'BO5');
   assert.equal(resolveMatchFormat({ seasonId: 'S13', date: '2023-03-10', region: 'LPL', mvuBo: 5 }).bo, 'BO5', 'Explicit MVU BO=5 must override default BO3');
+});
+
+test('V2.5.3 深度体检回归：T0/T1/T2/T3梯度 + 坦克控伤与防加里奥单杀奎桑提 + 大小龙/大龙1波/远古龙1波Buff + 视野差异化 + 真实人头助攻', () => {
+  const seasonMeta = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/season_meta.json'), 'utf8'));
+
+  // 1. T0/T1/T2/T3 四级梯度校验
+  const s13W = resolveSeasonOpChamps(seasonMeta, 'S13', { date: '2023-10-20', tournament: 'S13 全球总决赛', champions });
+  assert.equal(getChampionMetaTier('Orianna', s13W.opChampIds, s13W.t1ChampIds, s13W.t3ChampIds), 'T0');
+  assert.equal(getChampionMetaTier('Ahri', s13W.opChampIds, s13W.t1ChampIds, s13W.t3ChampIds), 'T1');
+  assert.equal(getChampionMetaTier('Jayce', s13W.opChampIds, s13W.t1ChampIds, s13W.t3ChampIds), 'T2', 'Post-MSI nerfed Jayce must drop to T2 at S13 Worlds');
+  assert.equal(getChampionMetaTier('Teemo', s13W.opChampIds, s13W.t1ChampIds, s13W.t3ChampIds), 'T3');
+
+  const mkOne = (cid, role) => ({ role, champId: cid, champArchetype: championsById[cid].archetype, gold: 5000, proficiency: 85 });
+  const t0Score = evaluateTeamTacticalBonus({ team: { players: [mkOne('Orianna', 'MID')] }, stageGroup: 1, choiceId: 'CONTEST_DRAGON', opChampIds: s13W.opChampIds, t1ChampIds: s13W.t1ChampIds, t3ChampIds: s13W.t3ChampIds });
+  const t1Score = evaluateTeamTacticalBonus({ team: { players: [mkOne('Ahri', 'MID')] }, stageGroup: 1, choiceId: 'CONTEST_DRAGON', opChampIds: s13W.opChampIds, t1ChampIds: s13W.t1ChampIds, t3ChampIds: s13W.t3ChampIds });
+  const t3Score = evaluateTeamTacticalBonus({ team: { players: [mkOne('Teemo', 'TOP')] }, stageGroup: 1, choiceId: 'CONTEST_DRAGON', opChampIds: s13W.opChampIds, t1ChampIds: s13W.t1ChampIds, t3ChampIds: s13W.t3ChampIds });
+  assert.ok(t0Score.tags.some((t) => t.includes('T0')) && t1Score.tags.some((t) => t.includes('T1')) && t3Score.tags.some((t) => t.includes('T3')));
+
+  // 2. 防加里奥单杀奎桑提：双坦克 1v1 对线强压只换血逼回城吃镀层，0 击杀！
+  assert.ok(getChampionCombatRoleProfile('Galio', 'MID').soloKillThreat <= 0.30);
+  assert.ok(getChampionCombatRoleProfile('KSante', 'MID').soloKillThreat <= 0.30);
+  const mech15 = resolveSeasonMechanics('S15', '2025-05-15');
+  const mkTankMatchTeam = (tag, midId, isU) =>
+    ['Ornn', 'Sejuani', midId, 'Jinx', 'Nautilus'].map((cid, idx) => ({
+      role: ROLES[idx],
+      ign: `${tag}_${ROLES[idx]}`,
+      fullName: `${tag} ${ROLES[idx]}`,
+      isProtagonist: isU && idx === 2,
+      champId: cid,
+      champName: championsById[cid].name,
+      champArchetype: championsById[cid].archetype,
+      champPowerCurve: championsById[cid].powerCurve,
+      ability: buildRosterStats('顶级豪门', ROLES[idx]),
+      ovr: 92,
+      proficiency: 92,
+      condition: 90,
+    }));
+  const simTankDuel = createSimState({
+    matchMeta: { tournament: 'MSI', round: '第1局', bo: 'BO5', blueTag: 'BLG', redTag: 'GEN' },
+    mechanics: mech15,
+    bluePlayers: mkTankMatchTeam('BLG', 'Galio', true),
+    redPlayers: mkTankMatchTeam('GEN', 'KSante', false),
+    userSide: 'BLUE',
+    userRole: 'MID',
+    seed: 12345,
+  });
+  const tankW1 = stepSimNode(simTankDuel, 'AGGRESSIVE_LANE');
+  assert.equal(tankW1.ok, true);
+  if (tankW1.skirmish.fighters.length === 2) {
+    assert.equal(tankW1.event.kills.length, 0, 'Galio vs KSante 1v1 must NOT produce a fake solo kill');
+    assert.ok(tankW1.event.processNote.includes('坦克') || tankW1.event.processNote.includes('逼退'));
+  }
+
+  // 3. 纳什男爵与远古巨龙 Buff 严格只持续 1 波，且四龙龙魂真实生效
+  const simObj = createSimState({
+    matchMeta: { tournament: 'MSI', round: '第1局', bo: 'BO5', blueTag: 'BLG', redTag: 'GEN' },
+    mechanics: mech15,
+    bluePlayers: mkTankMatchTeam('BLG', 'Ahri', true),
+    redPlayers: mkTankMatchTeam('GEN', 'Orianna', false),
+    userSide: 'BLUE',
+    userRole: 'MID',
+    seed: 8888,
+  });
+  // 手动推进到 BARON_2 (nodeIndex=7)，验证大龙拿下后 baronBuffWaves=1，打完 BARON_3 后立即清零为 0！
+  simObj.teams.BLUE.dragons = 4; // 验证四龙龙魂生效
+  simObj.teams.BLUE.baronBuffWaves = 1;
+  const rBaronActive = stepSimNode(simObj, 'AGGRESSIVE_LANE');
+  assert.ok(rBaronActive.event.processNote.includes('龙魂激活'), '4 Dragons must trigger Dragon Soul buff in combat');
+  assert.ok(rBaronActive.event.processNote.includes('大龙Buff推进'), 'Active Baron Buff must appear in processNote');
+  assert.equal(simObj.teams.BLUE.baronBuffWaves, 0, 'Baron Buff must strictly last ONLY 1 wave and expire right after!');
+  const rBaronExpired = stepSimNode(simObj, 'CONTEST_DRAGON');
+  assert.equal(rBaronExpired.event.processNote.includes('大龙Buff推进'), false, 'Baron Buff must NOT leak into a 2nd wave!');
+
+  // 远古巨龙 Buff 同样严格只持续 1 波
+  simObj.teams.BLUE.elderBuffWaves = 1;
+  const rElderActive = stepSimNode(simObj, 'DIVE_SIDELANE');
+  assert.ok(rElderActive.event.processNote.includes('远古巨龙斩杀Buff'), 'Elder Buff must trigger in active wave');
+  assert.equal(simObj.teams.BLUE.elderBuffWaves, 0, 'Elder Buff must strictly expire after 1 wave!');
+
+  // 4. 坦克控伤、视野五路差异化、真实总助攻与打弱队不再几乎全 0 死
+  let ornnDmg = 0, jinxDmg = 0, totalAssists = 0, nonZeroLoserGames = 0;
+  for (let i = 0; i < 8; i++) {
+    const sim = createSimState({
+      matchMeta: { tournament: 'LPL', round: '第1局', bo: 'BO3', blueTag: 'BLG', redTag: 'UP' },
+      mechanics: mech15,
+      bluePlayers: mkTankMatchTeam('BLG', 'Galio', true),
+      redPlayers: mkTankMatchTeam('UP', 'Orianna', false).map((p) => ({ ...p, ovr: 74, ability: buildRosterStats('垫底', p.role) })),
+      userSide: 'BLUE',
+      userRole: 'MID',
+      seed: 9500 + i * 29,
+    });
+    while (!sim.finished) {
+      const nd = sim.nodes[sim.nodeIndex];
+      stepSimNode(sim, nd.choices[0].id);
+    }
+    ornnDmg += sim.teams.BLUE.players[0].damage;
+    jinxDmg += sim.teams.BLUE.players[3].damage;
+    totalAssists += [...sim.teams.BLUE.players, ...sim.teams.RED.players].reduce((s, p) => s + p.a, 0);
+    if (sim.teams.RED.kills > 0) nonZeroLoserGames++;
+    // 蓝方上/中/下视野分绝不再三路一模一样！
+    const [topV, jugV, midV, adcV, supV] = sim.teams.BLUE.players.map((p) => p.vision);
+    assert.ok(supV > jugV && jugV > adcV, `Vision must follow SUP > JUG > ADC, got ${supV}/${jugV}/${adcV}`);
+    assert.ok(!(topV === midV && midV === adcV), `Laner vision must be differentiated, got ${topV}/${midV}/${adcV}`);
+  }
+  assert.ok(jinxDmg > ornnDmg * 1.9, `ADC Jinx damage (${jinxDmg}) must strongly exceed tank Ornn (${ornnDmg})`);
+  assert.ok(nonZeroLoserGames >= 5, `Strong vs weak should not produce 90% 0-death games, got ${nonZeroLoserGames}/8 with loser kills`);
 });

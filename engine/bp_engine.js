@@ -428,6 +428,8 @@ export function pickAiBpMove(
   {
     protagonistSignatures = [],
     opChampIds = [],
+    t1ChampIds = [],
+    t3ChampIds = [],
     coachDraftRating = 86,
     rng = Math.random,
   } = {}
@@ -447,6 +449,8 @@ export function pickAiBpMove(
     if (typeof rawSig === 'string' && rawSig.trim()) protagSigIdSet.add(rawSig.trim());
   }
   const opSet = new Set(opChampIds);
+  const t1Set = new Set(t1ChampIds);
+  const t3Set = new Set(t3ChampIds);
   const mySide = step.side;
   const enemySide = mySide === 'BLUE' ? 'RED' : 'BLUE';
   const myEmptyRoles = bp.picks[mySide].filter((s) => !s.champId).map((s) => s.role);
@@ -485,15 +489,16 @@ export function pickAiBpMove(
         score += 30;
       }
 
-      // 版本 OP 优先级
+      // 版本 T0 (OP) / T1 优先级
       if (opSet.has(c.id)) score += draftSkill >= 82 ? 32 : 16;
+      else if (t1Set.has(c.id)) score += draftSkill >= 82 ? 12 : 6;
 
       // 维度4：拆散对面已亮出的强组合（比如对面已经一抢了霞，立刻 Ban 洛！）
       for (const eid of enemyPickedIds) {
         if ((PRO_COMBO_PAIRS[eid] || []).includes(c.id)) score += 36;
       }
 
-      if (NICHE_OFFMETA_IDS.has(c.id) && !sigProf && !opSet.has(c.id)) score -= 40;
+      if ((NICHE_OFFMETA_IDS.has(c.id) || t3Set.has(c.id)) && !sigProf && !opSet.has(c.id) && !t1Set.has(c.id)) score -= 40;
       if (primaryRole === 'MID' || primaryRole === 'JUG' || primaryRole === 'ADC') score += 4;
       return { champ: c, score };
     });
@@ -518,10 +523,10 @@ export function pickAiBpMove(
     const pRole = c.roles?.[0];
     const isAp = AP_CHAMP_IDS.has(c.id);
 
-    // 偏门过滤（除非绝活或版本 OP）
+    // 偏门/T3 过滤（除非绝活或版本 T0/T1）
     const sigProf = mySigs.get(c.id) || mySigs.get(c.name) || 0;
     const isProtSig = mySide === bp.userSide && (protagSigIdSet.has(c.id) || protagSigIdSet.has(c.name));
-    if (NICHE_OFFMETA_IDS.has(c.id) && !sigProf && !isProtSig && !opSet.has(c.id)) {
+    if ((NICHE_OFFMETA_IDS.has(c.id) || t3Set.has(c.id)) && !sigProf && !isProtSig && !opSet.has(c.id) && !t1Set.has(c.id)) {
       score -= 65;
     }
 
@@ -529,8 +534,9 @@ export function pickAiBpMove(
     if (sigProf > 0) score += 28 + (sigProf - 85) * 1.5;
     if (isProtSig) score += 34;
 
-    // 版本 OP
+    // 版本梯度：T0(OP) > T1(强势) > T2(常规)
     if (opSet.has(c.id)) score += 30;
+    else if (t1Set.has(c.id)) score += 14;
 
     // 维度3：AP / AD 伤害结构硬平衡
     if (myPickCount >= 2 && pRole !== 'SUP') {
