@@ -943,16 +943,23 @@ const PARTNER_LINKS = {
   gumayusi: ['mongi'],
   misaya: ['戚蓝尹'],
   若风: ['戚蓝尹'],
-  letme: ['墨子'],
-  mlxg: ['紫琪'],
+  letme: [{ key: '墨子', to: 2021 }],
+  tian: [{ key: '墨子', from: 2022 }],
   imp: ['井田烧肉'],
   san: ['树奈奈'],
   小伞: ['树奈奈'],
-  zztai: ['蜜蜂仔'],
-  姿态: ['蜜蜂仔'],
-  langx: ['天气姐'],
+  zz1tai: ['紫琪'],
+  zztai: ['紫琪'],
+  姿态: ['紫琪'],
+  godv: ['蜜蜂仔'],
+  韦神: ['蜜蜂仔'],
+  kid: ['天气姐'],
+  小孩游神: ['天气姐'],
+  xiaoxiao: ['潘慧'],
+  笑笑: ['潘慧'],
   westdoor: ['薇薇'],
   toyz: ['篠崎泫'],
+  caps: ['paula'],
   sneaky: ['esther_lynn'],
   dyrus: ['emiru'],
   diamondprox: ['darina'],
@@ -961,7 +968,7 @@ const PARTNER_LINKS = {
   chovy: ['chovy妈妈'],
   ruler: ['ruler妈妈'],
   viper: ['viper妈妈'],
-  lwx: ['lwx姐姐'],
+  lwx: ['lwx姐姐', { key: '墨子', from: 2022 }],
   theshy: ['theshy妈妈'],
   deft: ['deft妈妈'],
   keria: ['keria妈妈'],
@@ -1096,13 +1103,26 @@ export function pickActiveCelebrities(db, seasonId = 'S15', recentText = '', dat
 }
 
 /**
- * 查找某位选手/解说在活数据库中的关联伴侣 key 列表
+ * 查找某位选手/解说在活数据库中的关联伴侣 key 列表（支持可选 currentYear 按年份防时空剧透）
  */
-export function findPartnerKeysForPerson(db, personKey) {
+export function findPartnerKeysForPerson(db, personKey, currentYear = null) {
   if (!db?.people || !personKey) return [];
   const k = String(personKey).toLowerCase();
   const list = PARTNER_LINKS[k] || PARTNER_LINKS[personKey] || [];
-  return list.filter((pk) => Boolean(db.people[pk]));
+  const yr = currentYear != null ? Number(currentYear) : null;
+  const out = [];
+  for (const item of list) {
+    if (typeof item === 'string') {
+      if (db.people[item]) out.push(item);
+    } else if (item && item.key && db.people[item.key]) {
+      if (yr != null) {
+        if (item.from != null && yr < Number(item.from)) continue;
+        if (item.to != null && yr > Number(item.to)) continue;
+      }
+      out.push(item.key);
+    }
+  }
+  return out;
 }
 
 // 俱乐部曾用名 / 简称 / 复合键归一映射表
@@ -1405,7 +1425,7 @@ export function buildAiContextInjection({
     const seenLinkKeys = new Set();
     for (const key of pickedPeopleKeys) {
       const ownerGenderBent = isAllPlayersGb || isCustomGb(key);
-      for (const pk of findPartnerKeysForPerson(db, key)) {
+      for (const pk of findPartnerKeysForPerson(db, key, currentYear)) {
         if (!pickedPeopleKeys.includes(pk) && !seenLinkKeys.has(pk) && linkedEntries.length < 3) {
           seenLinkKeys.add(pk);
           linkedEntries.push({ pk, ownerKey: key, ownerGenderBent });

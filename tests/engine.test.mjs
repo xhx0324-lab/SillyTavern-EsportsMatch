@@ -1566,17 +1566,17 @@ test('V2.5.3 深度体检回归：T0/T1/T2/T3梯度 + 坦克控伤与防加里�
   assert.ok(nonZeroLoserGames >= 5, `Strong vs weak should not produce 90% 0-death games, got ${nonZeroLoserGames}/8 with loser kills`);
 });
 
-test('V2.5.4 全联盟101位管理层入库 + 9位女性专属模板 + 四道防时空穿越闸门 + 108家俱乐部管理层时间线', () => {
+test('V2.5.4–V2.5.5 全联盟100位真管理层入库 + 8位女性专属模板 + 四道防时空穿越闸门 + 108家俱乐部管理层时间线', () => {
   const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
   const idx = buildLiveDbIndex(db);
 
-  // 1. 总量与女性管理层专属模板校验
+  // 1. 总量与女性管理层专属模板校验（V2.5.5 纠错：移除误标为早期女领队的笑笑前妻潘慧，保留 100 位真管理层 + 8 位真女性管理层）
   assert.equal(db.peopleCount, 1299, 'Expected 1210 + 89 = 1299 total people in esports_db.json');
   const mgmtEntries = Object.entries(db.people).filter(([, p]) => (p.types || []).includes('管理层'));
-  assert.equal(mgmtEntries.length, 101, 'Must have exact 101 management profiles (89 new + 12 upgrades)');
+  assert.equal(mgmtEntries.length, 100, 'Must have exact 100 genuine management profiles (89 new + 11 upgrades)');
 
   const newFemaleMgmtKeys = ['菲菲', '潘婕', '李宥英', 'tricia_sugita', 'nicole_eg', '小毕姐'];
-  const femaleMgmtKeys = [...newFemaleMgmtKeys, '沈灵敏', '潘慧', 'leena_xu'];
+  const femaleMgmtKeys = [...newFemaleMgmtKeys, '沈灵敏', 'leena_xu'];
   for (const fk of femaleMgmtKeys) {
     const fp = db.people[fk];
     assert.ok(fp, `Female management profile ${fk} must exist`);
@@ -1597,10 +1597,14 @@ test('V2.5.4 全联盟101位管理层入库 + 9位女性专属模板 + 四道防
   assert.equal(isFutureManagementPerson(db.people['爱笑'], 2013), true, 'Aixiao must be blocked in 2013');
   assert.equal(isFutureManagementPerson(db.people.joe_marsh, 2015), true, 'Joe Marsh must be blocked in 2015');
   assert.equal(resolveManagementStatus(db.people['爱笑'], 2021).primary.club, 'JDG');
-  assert.equal(resolveManagementStatus(db.people['爱笑'], 2023).primary.club, 'OMG');
+  assert.equal(resolveManagementStatus(db.people['爱笑'], 2022).primary.club, 'JDG');
+  const ax2023 = resolveManagementStatus(db.people['爱笑'], 2023);
+  assert.ok(ax2023.tenures.some((t) => t.club === 'OMG') && ax2023.tenures.some((t) => t.club === 'AL'), '2023 Aixiao must cover both brief OMG stay and AL transition');
+  assert.equal(resolveManagementStatus(db.people['爱笑'], 2024).primary.club, 'AL');
   assert.equal(resolveManagementStatus(db.people['爱笑'], 2025).primary.club, 'AL');
   assert.equal(resolveManagementStatus(db.people['苏小落'], 2018).inOffice, true);
   assert.equal(resolveManagementStatus(db.people['苏小落'], 2024).status, 'former');
+  assert.equal(resolveManagementStatus(db.people['万磊'], 2019).primary.club, 'WE');
   assert.equal(resolveManagementStatus(db.people['万磊'], 2023).primary.club, 'JDG');
   assert.equal(resolveManagementStatus(db.people['万磊'], 2025).primary.club, 'LNG');
 
@@ -1667,4 +1671,74 @@ test('V2.5.4 全联盟101位管理层入库 + 9位女性专属模板 + 四道防
   assert.ok(db.clubs.JDG.summary.includes('蓝莲花（蓝柏清）') && db.clubs.JDG.summary.includes('万磊'));
   assert.ok(db.clubs.ROYAL.summary.includes('天赐（黄天赐）') && !db.clubs.ROYAL.summary.includes('邬鑫鲁'));
   assert.ok(db.clubs.AL.summary.includes('AG菲菲（姜亚斐）') && db.clubs.AL.summary.includes('爱笑（邵晓航）'));
+});
+
+test('V2.5.5 全库彻查修复：爱笑履历+爱炮梗 / 井田烧肉坏女人 / 墨家机关道+年份防剧透 / 5处伴侣纠错 / 全库25位克隆模板彻底清零', () => {
+  const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
+  const idx = buildLiveDbIndex(db);
+
+  // 1. 全库 1299 人彻底清零克隆女性模板
+  for (const [id, p] of Object.entries(db.people)) {
+    const s = p.summary || '';
+    assert.equal(s.includes('维持圈内良好口碑与自在生活'), false, `${id} still contains clone boilerplate`);
+    assert.equal(s.includes('也就你还会注意到我今天换了发型'), false, `${id} still contains clone dialogue`);
+    assert.equal(s.includes('别胡说八道啦，这儿随时有人经过呢'), false, `${id} still contains clone flirt line`);
+  }
+
+  // 2. 爱笑（爱炮）准确时间线与大梗
+  const ax = db.people['爱笑'];
+  assert.ok(ax.aliases.includes('爱炮'), 'Aixiao must have alias 爱炮');
+  assert.ok(ax.summary.includes('约 5 个月') && ax.summary.includes('2023.05-2026') && ax.summary.includes('4600 万') && ax.summary.includes('爱炮'));
+  assert.ok(db.clubs.AL.summary.includes('2023-2026') && db.clubs.OMG.summary.includes('2022.12-2023.05'));
+  assert.ok(db.clubs.JDG.summary.includes('2020-2022 英雄联盟分部经理 爱笑'));
+
+  // 3. 小兽（删错名苏祺）、万磊（补WE+雇佣兵）、郭皓/苏小落/左雾补梗
+  assert.equal(db.people['小兽'].name.includes('苏祺'), false, 'Xiaoshou must NOT have unverified name 苏祺');
+  assert.equal(db.people['小兽'].summary.includes('苏祺'), false);
+  assert.equal(db.clubs.WE.summary.includes('苏祺'), false);
+  assert.ok(db.people['万磊'].aliases.includes('雇佣兵总监') && db.people['万磊'].summary.includes('上中雇佣兵'));
+  assert.ok(db.people['郭皓'].summary.includes('2020 年获评 LPL 年度最佳经理') && db.people['郭皓'].aliases.includes('虚空经理'));
+  assert.ok(db.people['苏小落'].summary.includes('复旦大学法学院') && db.people['苏小落'].summary.includes('苏小落永远滴神'));
+  assert.ok(db.people['左雾'].aliases.includes('江左雾郎'));
+
+  // 4. 井田烧肉：坏女人重塑 + 早年存档不剧透 2021 离婚
+  const sr = db.people['井田烧肉'];
+  assert.ok(sr.summary.includes('坏女人') && sr.summary.includes('扣留护照'));
+  const inj2017Imp = buildAiContextInjection({
+    db, index: idx, overlay: { startYear: 2017 },
+    recentText: '赛后在休息室遇见 imp 和井田烧肉',
+    blueTag: 'LGD', redTag: 'WE', seasonId: 'S7', currentYear: 2017,
+  });
+  assert.ok(inj2017Imp.matchedPeople.includes('井田烧肉'));
+  assert.equal(inj2017Imp.text.includes('扣留护照'), false, '2021 divorce scandal must NOT spoil 2017 save');
+
+  // 5. 墨子与“墨家机关道”：纠正 Letme 妻子错误 + 关联 Letme/Tian/Lwx + 2018 存档不剧透 2023 大瓜
+  const mz = db.people['墨子'];
+  assert.equal(mz.aliases.includes('Letme妻子'), false, 'Mozi must NOT be labeled Letme妻子');
+  assert.ok(mz.aliases.includes('墨家机关道') && mz.summary.includes('墨家机关道'));
+  assert.ok(db.people.tian.summary.includes('墨家机关道') && db.people.lwx.summary.includes('墨家机关道') && db.people.letme.summary.includes('墨家机关道'));
+  assert.ok(findPartnerKeysForPerson(db, 'letme', 2018).includes('墨子'));
+  assert.equal(findPartnerKeysForPerson(db, 'letme', 2024).includes('墨子'), false, 'Letme 2024 must NOT auto-pull ex Mozi');
+  assert.equal(findPartnerKeysForPerson(db, 'tian', 2019).includes('墨子'), false, 'Tian 2019 must NOT spoil 2022-2023 Mozi');
+  assert.ok(findPartnerKeysForPerson(db, 'tian', 2023).includes('墨子'), 'Tian 2023 must link Mozi');
+  assert.ok(findPartnerKeysForPerson(db, 'lwx', 2023).includes('墨子'), 'Lwx 2023 must link Mozi');
+  const inj2018Letme = buildAiContextInjection({
+    db, index: idx, overlay: { startYear: 2018 },
+    recentText: '今天 RNG 训练完陪 Letme 和墨子吃饭',
+    blueTag: 'RNG', redTag: 'IG', seasonId: 'S8', currentYear: 2018,
+  });
+  assert.equal(inj2018Letme.text.includes('墨家机关道'), false, '2023 墨家机关道 must NOT spoil 2018 RNG save');
+
+  // 6. 5 处重大伴侣错配纠错核验（紫琪->姿态、蜜蜂仔->韦神、天气姐->Kid、潘慧->笑笑前妻非管理层、邓子怡->Meiko传闻）
+  assert.ok(findPartnerKeysForPerson(db, 'zz1tai').includes('紫琪'));
+  assert.equal(findPartnerKeysForPerson(db, 'mlxg').includes('紫琪'), false);
+  assert.ok(findPartnerKeysForPerson(db, 'godv').includes('蜜蜂仔'));
+  assert.equal(findPartnerKeysForPerson(db, 'zz1tai').includes('蜜蜂仔'), false);
+  assert.ok(db.people.zz1tai.summary.includes('伴侣紫琪长年相伴'));
+  assert.ok(findPartnerKeysForPerson(db, 'kid').includes('天气姐'));
+  assert.equal(findPartnerKeysForPerson(db, 'langx').includes('天气姐'), false);
+  assert.ok(findPartnerKeysForPerson(db, 'xiaoxiao').includes('潘慧'));
+  assert.equal(db.people['潘慧'].types.includes('管理层'), false, 'Pan Hui (Xiaoxiao ex-wife) must NOT be tagged as 管理层');
+  assert.ok(db.people['潘慧'].summary.includes('300 万'));
+  assert.equal(db.people['邓子怡'].aliases.includes('Rookie前绯闻'), false);
 });
