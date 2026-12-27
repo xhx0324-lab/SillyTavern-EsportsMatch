@@ -516,6 +516,90 @@ export function filterProfileByDivergence(summary, { startYear = 2025, currentYe
       continue;
     }
 
+    // 管理层任职履历：支持 2018-2026 / 2021.12-2026 / 2024底-2026 / 早期-2018初，防未来任职穿越并把跨开局年段改为“至今”
+    if (curSection === '任职履历' && t.startsWith('-')) {
+      const rangeM = t.match(/(早期|20\d{2})(?:\.\d{1,2}|[初底春夏季秋冬季]*)?\s*[-~至—–]\s*(20\d{2}|至今)(?:\.\d{1,2}|[初底春夏季秋冬季]*)?/);
+      if (rangeM) {
+        const startY = rangeM[1] === '早期' ? 2010 : Number(rangeM[1]);
+        const endY = rangeM[2] === '至今' ? 2099 : Number(rangeM[2]);
+        if (startY > cutYear) continue;
+        const colonIdx = ln.search(/[:：]/);
+        let prefix = colonIdx > 0 ? ln.slice(0, colonIdx + 1) : ln;
+        let body = colonIdx > 0 ? ln.slice(colonIdx + 1).trim() : '';
+        if (endY >= cutYear) {
+          prefix = prefix.replace(rangeM[0], `${rangeM[1]}-至今`);
+        }
+        if (body) {
+          const parts = body.split(/[；;]/).map((s) => s.trim()).filter(Boolean);
+          const keptParts = [];
+          for (const part of parts) {
+            if (!clauseHasFutureTime(part, cutYear, cutSeason)) {
+              keptParts.push(part);
+            } else {
+              const sub = part.split(/[，,]/).map((s) => s.trim()).filter((s) => s && !clauseHasFutureTime(s, cutYear, cutSeason));
+              if (sub.length) keptParts.push(sub.join('，'));
+            }
+          }
+          body = keptParts.join('；');
+        }
+        kept.push(body ? `${prefix}${body}` : prefix.replace(/[:：]\s*$/, ''));
+        continue;
+      }
+      const singleM = t.match(/^-\s*(20\d{2})(?:\.\d{1,2})?/);
+      if (singleM) {
+        if (Number(singleM[1]) >= cutYear) continue;
+        kept.push(ln);
+        continue;
+      }
+      if (!clauseHasFutureTime(t, cutYear, cutSeason)) kept.push(ln);
+      continue;
+    }
+
+    // 俱乐部“历任管理层”时间线分项裁剪（避免后面年份拖累前面已发生管理层整行被裁）
+    if (/^-\s*历任管理层[:：]/.test(t)) {
+      const colonIdx = ln.search(/[:：]/);
+      const head = ln.slice(0, colonIdx + 1);
+      const body = ln.slice(colonIdx + 1).trim();
+      const segs = body.split('；').map((s) => s.trim()).filter(Boolean);
+      const keptSegs = [];
+      for (const seg of segs) {
+        const rm = seg.match(/^(20\d{2})(?:\s*[-–—~]\s*(20\d{2}|至今))?/);
+        if (rm) {
+          const sY = Number(rm[1]);
+          const eY = rm[2] ? (rm[2] === '至今' ? 2099 : Number(rm[2])) : sY;
+          if (sY > cutYear) continue;
+          let outSeg = seg;
+          if (rm[2] && eY >= cutYear) {
+            outSeg = seg.replace(rm[0], `${rm[1]}-至今`);
+          }
+          keptSegs.push(outSeg);
+        } else if (!clauseHasFutureTime(seg, cutYear, cutSeason)) {
+          keptSegs.push(seg);
+        }
+      }
+      if (keptSegs.length) kept.push(`${head}${keptSegs.join('；')}`);
+      continue;
+    }
+
+    // 管理层与女性模板静态性格段落：先剔除含未来年份的括号注记，再按句裁剪未来年份子句，绝不整段误删基础人设
+    const personaFieldM = t.match(/^((?:性格底色|谈判与处事|说话腔调|身份定位|管理层风格与性格底色|管理层补充定位|核心利益与诉求|概述)[:：])\s*(.+)$/);
+    if (personaFieldM) {
+      curSection = '';
+      const stripFutureParens = (str) =>
+        str.replace(/（[^）]*）/g, (paren) => (clauseHasFutureTime(paren, cutYear, cutSeason) ? '' : paren)).trim();
+      const bodyCleaned = stripFutureParens(personaFieldM[2]);
+      if (!clauseHasFutureTime(bodyCleaned, cutYear, cutSeason)) {
+        const indent = ln.match(/^\s*/)?.[0] || '';
+        if (bodyCleaned) kept.push(`${indent}${personaFieldM[1]} ${bodyCleaned}`);
+      } else {
+        const indent = ln.match(/^\s*/)?.[0] || '';
+        const sents = bodyCleaned.split(/(?<=[。；;])/).map((s) => s.trim()).filter(Boolean);
+        const keptSents = sents.filter((s) => !clauseHasFutureTime(s, cutYear, cutSeason));
+        if (keptSents.length) kept.push(`${indent}${personaFieldM[1]} ${keptSents.join('')}`);
+      }
+      continue;
+    }
+
     // 多段斜杠字段（昵称 / 黑称 / 性格标签）：分句级裁剪，仅删含未来年份的分项
     const slashFieldM = t.match(/^((?:昵称|黑称|性格标签)[:：])\s*(.+)$/);
     if (slashFieldM) {
@@ -617,6 +701,82 @@ export function resolvePostCareerStatus(person, currentYear = 2025) {
 }
 
 /**
+ * 判定某位管理层/老板在当前游戏年份的真实在任状态（4道防时空穿越核心：未入行拦截 / 当年在任 / 已卸任前任 / 选手期尚未转管理）
+ */
+export function resolveManagementStatus(person, currentYear = 2025) {
+  if (!person) return null;
+  const yr = Number(currentYear) || 2025;
+  const types = Array.isArray(person.types) ? person.types : [];
+  const tenures = Array.isArray(person.managementTenure) ? person.managementTenure : [];
+  if (!types.includes('管理层') && !tenures.length) return null;
+
+  const isPureManagement =
+    types.includes('管理层') &&
+    !types.some((t) => ['选手', '教练', '解说', '主播'].includes(t));
+  const firstYr =
+    Number(person.firstActiveYear) ||
+    (tenures.length ? Math.min(...tenures.map((t) => Number(t.from) || 2099)) : 2011);
+
+  if (isPureManagement && yr < firstYr) {
+    return {
+      status: 'future',
+      inOffice: false,
+      isFuture: true,
+      firstActiveYear: firstYr,
+      tenures: [],
+      primary: null,
+      lastTenure: null,
+    };
+  }
+
+  const active = tenures.filter((t) => {
+    const f = Number(t.from) || 2099;
+    const to = Number(t.to) || 2099;
+    return yr >= f && (yr <= to || to >= 2026);
+  });
+  if (active.length) {
+    return {
+      status: 'active',
+      inOffice: true,
+      isFuture: false,
+      firstActiveYear: firstYr,
+      tenures: active,
+      primary: active[active.length - 1],
+      lastTenure: null,
+    };
+  }
+
+  const past = tenures
+    .filter((t) => (Number(t.to) || 0) < yr)
+    .sort((a, b) => (Number(b.to) || 0) - (Number(a.to) || 0));
+  if (past.length) {
+    return {
+      status: 'former',
+      inOffice: false,
+      isFuture: false,
+      firstActiveYear: firstYr,
+      tenures: [],
+      primary: null,
+      lastTenure: past[0],
+    };
+  }
+
+  return {
+    status: 'pre_management',
+    inOffice: false,
+    isFuture: false,
+    firstActiveYear: firstYr,
+    tenures: [],
+    primary: null,
+    lastTenure: null,
+  };
+}
+
+export function isFutureManagementPerson(person, currentYear = 2025) {
+  return Boolean(resolveManagementStatus(person, currentYear)?.isFuture);
+}
+
+/**
  * 动态分级精华截取器：
  * - 焦点人物（budget >= 1800）：几乎完整保留时间过滤后的全部丰满细节（绝不缩水）
  * - 配角（budget ~ 750）：按板块均衡抽取（昵称/黑称 + 性格 + 打法 + 黑料/梗 + 语录），避免硬截丢尾巴
@@ -643,15 +803,15 @@ export function formatTieredPersonSnippet(filteredText, maxChars = 750) {
   for (const ln of lines) {
     const t = ln.trim();
     if (!t) continue;
-    if (/^(黑料争议|黑料与梗)[:：]\s*$/.test(t)) { cur = 'drama'; continue; }
+    if (/^(黑料争议|黑料与梗|管理层黑料与梗)[:：]\s*$/.test(t)) { cur = 'drama'; continue; }
     if (/^梗[:：]\s*$/.test(t)) { cur = 'meme'; continue; }
     if (/^(口头禅与语录|代表语录)[:：]\s*$/.test(t)) { cur = 'quote'; continue; }
     if (/^(曾用与现用ID|伤病隐患|情感状态)[:：]\s*$/.test(t)) { cur = 'skip_list'; continue; }
-    if (/^(ID|姓名|常用位置|当前存档实时状态|本存档蝴蝶效应)/.test(t)) { cur = ''; sec.meta.push(t); continue; }
+    if (/^(ID|姓名|常用位置|身份定位|当前存档实时状态|本存档蝴蝶效应)/.test(t)) { cur = ''; sec.meta.push(t); continue; }
     if (/^昵称[:：]/.test(t)) { cur = ''; sec.nick = t; continue; }
     if (/^黑称[:：]/.test(t)) { cur = ''; sec.black = t; continue; }
-    if (/^性格标签[:：]/.test(t)) { cur = ''; sec.persona = t; continue; }
-    if (/^打法与绝活[:：]/.test(t)) { cur = ''; sec.playstyle = t; continue; }
+    if (/^(性格标签|性格底色|管理层风格与性格底色)[:：]/.test(t)) { cur = ''; sec.persona = sec.persona ? `${sec.persona}；${t}` : t; continue; }
+    if (/^(打法与绝活|谈判与处事|说话腔调)[:：]/.test(t)) { cur = ''; sec.playstyle = sec.playstyle ? `${sec.playstyle}；${t}` : t; continue; }
     if (cur === 'drama' && t.startsWith('-')) { sec.drama.push(t); continue; }
     if (cur === 'meme' && t.startsWith('-')) { sec.meme.push(t); continue; }
     if (cur === 'quote' && t.startsWith('-')) { sec.quote.push(t); continue; }
@@ -810,6 +970,45 @@ const PARTNER_LINKS = {
 
 const STREAMER_TRIGGER_RE = /直播|开播|连麦|查房|双排|二台|嘉年华|休赛期|商单|女主播|水友赛|娱乐赛/;
 const CELEBRITY_TRIGGER_RE = /开幕式|主题曲|商拍|广告|综艺|庆功宴|酒会|联谊|女团|明星|艺人|爱豆|应援|颁奖|红毯|发布会/;
+const MANAGEMENT_TRIGGER_RE = /转会|续约|合同|管理层|经理|老板|总裁|团长|CEO|试训|青训|薪资|报价|违约|开会|宫斗|下放|轮换|抽签|卖人|买人|银河战舰|预算|欠薪|卡合同|俱乐部|高层|谈判|资方|发奖|领队|经纪/i;
+
+/**
+ * 仅在近期对话出现转会/续约/合同/管理层/经理/老板等关键词时，按“当前俱乐部 + 当前年份”精准挑选最多 2 位当年真正在任的俱乐部管理层（平时 0 Token 消耗，绝不穿越）
+ */
+export function pickActiveClubManagement(db, clubKeys = [], currentYear = 2025, recentText = '', excludeKeys = []) {
+  if (!db?.people || !Array.isArray(clubKeys) || !clubKeys.length) return [];
+  if (!MANAGEMENT_TRIGGER_RE.test(String(recentText || ''))) return [];
+  const yr = Number(currentYear) || 2025;
+  const ex = new Set((excludeKeys || []).map((k) => String(k).toLowerCase()));
+  const targetClubs = new Set(
+    clubKeys
+      .map((ck) => resolveClubKey(db, ck) || String(ck || '').trim().toUpperCase())
+      .filter(Boolean)
+  );
+  if (!targetClubs.size) return [];
+
+  const candidates = [];
+  for (const [key, p] of Object.entries(db.people)) {
+    if (ex.has(key.toLowerCase())) continue;
+    const ms = resolveManagementStatus(p, yr);
+    if (!ms || !ms.inOffice) continue;
+    for (const t of ms.tenures) {
+      const tClub = resolveClubKey(db, t.club) || String(t.club || '').trim().toUpperCase();
+      if (!targetClubs.has(tClub)) continue;
+      const isPure = !(p.types || []).some((tp) => ['选手', '教练'].includes(tp));
+      const rolePriority = /经理|GM|团长/.test(t.role || '') ? 3 : (/CEO|总裁|总经理|负责人/.test(t.role || '') ? 2 : 1);
+      candidates.push({
+        key,
+        person: p,
+        tenure: t,
+        score: (isPure ? 10 : 5) + rolePriority + (Number(t.from) || 0) * 0.001,
+      });
+      break;
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates.slice(0, 2);
+}
 
 /**
  * 地点优先的跨国人物池判定：人在哪国就刷哪国的人（如 LPL 队伍飞首尔打世界赛 -> 刷韩国池；LCK 队伍飞上海 -> 刷中国池）
@@ -1068,17 +1267,24 @@ export function buildAiContextInjection({
   }
 
   if (textLower.length > 0 && index?.aliasToKeys) {
-    // 按关键词长度倒序扫描，避免短词误撞
+    // 按关键词长度倒序扫描，避免短词误撞；纯管理层未入行年份自动拦截防时空穿越
     for (const [alias, keys] of index.aliasToKeys.entries()) {
       if (pickedPeopleKeys.length >= maxPeople) break;
       if (alias.length < 2) continue;
+      const pickEligible = () => {
+        for (const candKey of keys) {
+          if (isFutureManagementPerson(db.people[candKey], currentYear)) continue;
+          addPersonKey(candKey, true);
+          break;
+        }
+      };
       // 纯英文短词要求单词边界，防止 "on" / "wei" 误命中英文单词
       if (/^[a-z0-9_]+$/.test(alias)) {
         if (alias.length <= 2) continue;
         const re = new RegExp(`(?:^|[^a-z0-9_])${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9_])`, 'i');
-        if (re.test(textLower)) addPersonKey(keys[0], true);
+        if (re.test(textLower)) pickEligible();
       } else if (textLower.includes(alias)) {
-        addPersonKey(keys[0], true);
+        pickEligible();
       }
     }
   }
@@ -1141,12 +1347,21 @@ export function buildAiContextInjection({
     const ch = overlay?.playerChanges?.[key];
     const coachInfo = !isCustom ? resolveCoachStatus(p, currentYear) : null;
     const postCareerInfo = !isCustom && !coachInfo ? resolvePostCareerStatus(p, currentYear) : null;
+    const mgmtInfo = !isCustom ? resolveManagementStatus(p, currentYear) : null;
     const prof = resolvePlayerSeasonProfile({ db, index, ign: p.id, seasonId, role: p.role || 'MID', overlay });
     let liveLine = ch ? `${ch.team ? ch.team + ' / ' : ''}${ch.status || '正常'}（当前估算OVR ${prof.ovr}）` : (prof.foundInDb ? `${seasonId} 综合 OVR ${prof.ovr}` : '');
     if (coachInfo) {
       liveLine = `已退役转型为${coachInfo.role}（${coachInfo.note}），剧情中请以教练/监督身份出场${liveLine ? '；选手期参考：' + liveLine : ''}`;
     } else if (postCareerInfo) {
       liveLine = `已退役转型为${postCareerInfo.role}（${postCareerInfo.note}），剧情中请以退役主播/解说/幕后身份出场${liveLine ? '；选手期参考：' + liveLine : ''}`;
+    } else if (mgmtInfo?.inOffice) {
+      const tenureStr = mgmtInfo.tenures.map((t) => `${t.club} ${t.role}`).join(' / ');
+      const isPlayerActiveNow = (p.types || []).includes('选手') && prof.foundInDb && p.seasonStats?.[seasonId];
+      liveLine = isPlayerActiveNow
+        ? `当前年份（${currentYear}）兼具现役选手与俱乐部管理层身份（${tenureStr}；${liveLine}）`
+        : `当前年份（${currentYear}）在任管理层：${tenureStr}（请严格按此俱乐部与职务出场）`;
+    } else if (mgmtInfo?.status === 'former' && mgmtInfo.lastTenure) {
+      liveLine = `当前年份（${currentYear}）已卸任/离任（原 ${mgmtInfo.lastTenure.club} ${mgmtInfo.lastTenure.role}，已于 ${mgmtInfo.lastTenure.to} 年结束任期；请勿当作现役在任经理）`;
     }
     const filtered = filterProfileByDivergence(p.summary, {
       startYear,
@@ -1164,7 +1379,13 @@ export function buildAiContextInjection({
       charBudget = 750;
     }
     const compact = formatTieredPersonSnippet(filtered, charBudget);
-    const coachBadge = coachInfo ? `｜🎓现任${coachInfo.role}` : '';
+    const coachBadge = coachInfo
+      ? `｜🎓现任${coachInfo.role}`
+      : mgmtInfo?.inOffice && mgmtInfo.primary
+        ? `｜🏢现任${mgmtInfo.primary.club}${mgmtInfo.primary.role}`
+        : mgmtInfo?.status === 'former' && mgmtInfo.lastTenure
+          ? `｜🏢前${mgmtInfo.lastTenure.club}${mgmtInfo.lastTenure.role}`
+          : '';
     lines.push(`[人物·${p.id}${p.name ? `(${p.name})` : ''}${coachBadge}]\n${compact}`);
   }
 
@@ -1218,6 +1439,22 @@ export function buildAiContextInjection({
     const filtered = filterProfileByDivergence(c.summary, { startYear, currentYear });
     const compact = filtered.length > 260 ? filtered.slice(0, 260) + '…' : filtered;
     lines.push(`[俱乐部·${c.tag}]\n${compact}`);
+  }
+
+  // 仅在转会/续约/合同/管理层场景自动按“当年在任”注入对应俱乐部管理层（平时 0 额外 Token，绝不时空穿越）
+  const activeMgmt = pickActiveClubManagement(db, pickedClubKeys, currentYear, recentText, pickedPeopleKeys);
+  const matchedManagement = [];
+  if (activeMgmt.length) {
+    for (const { person: mp, tenure } of activeMgmt) {
+      matchedManagement.push(mp.id);
+      const filtered = filterProfileByDivergence(mp.summary, {
+        startYear,
+        currentYear,
+        liveStatusLine: `当前年份（${currentYear}）在任：${tenure.club} ${tenure.role}`,
+      });
+      const compact = formatTieredPersonSnippet(filtered, 520);
+      lines.push(`[当季在任俱乐部管理层·${mp.id}${mp.name && mp.name !== mp.id ? `(${mp.name})` : ''}｜${tenure.club} ${tenure.role}]\n${compact}`);
+    }
   }
 
   if (broadcast) {
@@ -1290,6 +1527,7 @@ export function buildAiContextInjection({
   return {
     text: lines.join('\n'),
     matchedPeople,
+    matchedManagement,
     matchedPartners,
     matchedStreamers,
     matchedCelebrities,

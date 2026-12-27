@@ -84,6 +84,7 @@ import {
   buildCustomPersonAiPrompt,
   resolveCoachStatus,
   resolvePostCareerStatus,
+  resolveManagementStatus,
 } from '../engine/live_db.js';
 import {
   buildChampionAliasIndex,
@@ -1150,7 +1151,7 @@ export class EsportsMatchApp {
             (p.aliases || []).some((a) => String(a).toLowerCase().includes(q))
           );
         })
-        .slice(0, 80);
+        .slice(0, 120);
 
       if (!this.dbSelectedKey || !peopleObj[this.dbSelectedKey]) {
         this.dbSelectedKey = items[0]?.[0] || null;
@@ -1165,7 +1166,16 @@ export class EsportsMatchApp {
             <div>
               <strong style="color:${active ? '#ffd875' : '#e6d5b2'};">${esc(p.id)}</strong>
               ${isGb ? `<span style="color:#f472b6;font-size:11px;margin-left:4px;" title="已单独设定为性转">⚧</span>` : ''}
-              ${resolveCoachStatus(p, curYear) ? `<span style="color:#fbbf24;font-size:10.5px;margin-left:4px;" title="当前时代已转型教练">🎓教练</span>` : (resolvePostCareerStatus(p, curYear) ? `<span style="color:#38bdf8;font-size:10.5px;margin-left:4px;" title="当前时代已退役转型">🎙️${esc(resolvePostCareerStatus(p, curYear).role.slice(0, 4))}</span>` : '')}
+              ${(() => {
+                const cSt = resolveCoachStatus(p, curYear);
+                if (cSt) return `<span style="color:#fbbf24;font-size:10.5px;margin-left:4px;" title="当前时代已转型教练">🎓教练</span>`;
+                const mSt = resolveManagementStatus(p, curYear);
+                if (mSt?.inOffice) return `<span style="color:#34d399;font-size:10.5px;margin-left:4px;" title="当前年份（${curYear}）在任管理层">🏢${esc(mSt.primary?.club || '在任')}</span>`;
+                if (mSt?.isFuture) return `<span style="color:#94a3b8;font-size:10px;margin-left:4px;" title="尚未入行（${mSt.firstActiveYear}年起活跃，当前存档AI自动防穿越屏蔽）">⏳${mSt.firstActiveYear}</span>`;
+                const pSt = resolvePostCareerStatus(p, curYear);
+                if (pSt) return `<span style="color:#38bdf8;font-size:10.5px;margin-left:4px;" title="当前时代已退役转型">🎙️${esc(pSt.role.slice(0, 4))}</span>`;
+                return '';
+              })()}
               ${p.name ? `<span style="color:#8d9aab;font-size:11px;margin-left:5px;">${esc(p.name)}</span>` : ''}
             </div>
             <span style="font-size:10.5px;color:#7ce6ff;">${esc((p.types || []).join('/'))}${ch?.ovrDelta ? ` (${ch.ovrDelta > 0 ? '+' : ''}${ch.ovrDelta})` : ''}</span>
@@ -1221,7 +1231,24 @@ export class EsportsMatchApp {
           : '';
         const coachEraInfo = !sel.isCustom ? resolveCoachStatus(sel, curYear) : null;
         const postCareerEraInfo = !sel.isCustom && !coachEraInfo ? resolvePostCareerStatus(sel, curYear) : null;
-        const coachCardHtml = coachEraInfo
+        const mgmtEraInfo = !sel.isCustom ? resolveManagementStatus(sel, curYear) : null;
+        const mgmtCardHtml = mgmtEraInfo?.inOffice
+          ? `<div style="margin-bottom:8px;padding:7px 10px;background:rgba(52,211,153,0.12);border:1px solid rgba(52,211,153,0.45);border-radius:6px;font-size:11.5px;color:#a7f3d0;">
+              <strong>🏢 当前年份（${curYear}）在任管理层：${esc(mgmtEraInfo.tenures.map((t) => `${t.club} · ${t.role}`).join(' ／ '))}</strong>
+              <div style="color:#e2e8f0;margin-top:2px;">${esc(mgmtEraInfo.primary?.note || '')}（转会/续约/更衣室剧情将自动按年份注入此人，未来事件已自动防剧透裁剪）</div>
+            </div>`
+          : mgmtEraInfo?.isFuture
+            ? `<div style="margin-bottom:8px;padding:7px 10px;background:rgba(148,163,184,0.14);border:1px solid rgba(148,163,184,0.45);border-radius:6px;font-size:11.5px;color:#cbd5e1;">
+                <strong>⏳ 时代隔离提示：此管理层自 ${mgmtEraInfo.firstActiveYear} 年起活跃，当前存档年份（${curYear}）尚未入行</strong>
+                <div style="color:#94a3b8;margin-top:2px;">你在资料库仍可查阅其基础设定，但 AI 正文剧情引擎已自动屏蔽此人，绝不会发生时空穿越。</div>
+              </div>`
+            : mgmtEraInfo?.status === 'former' && mgmtEraInfo.lastTenure
+              ? `<div style="margin-bottom:8px;padding:7px 10px;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.38);border-radius:6px;font-size:11.5px;color:#fde68a;">
+                  <strong>🏢 历史前任管理层（${curYear} 年已卸任）：原 ${esc(mgmtEraInfo.lastTenure.club)} ${esc(mgmtEraInfo.lastTenure.role)}（${mgmtEraInfo.lastTenure.from}–${mgmtEraInfo.lastTenure.to}）</strong>
+                  <div style="color:#e2e8f0;margin-top:2px;">剧情中提及此人时，AI 将明确其为前任/已卸任身份，不会错当成现任经理。</div>
+                </div>`
+              : '';
+        const coachCardHtml = (coachEraInfo
           ? `<div style="margin-bottom:8px;padding:7px 10px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.45);border-radius:6px;font-size:11.5px;color:#fde68a;">
               <strong>🎓 跨时代身份已自动切换：当前年份（${curYear}）已转型为【${esc(coachEraInfo.role)}】</strong>
               <div style="color:#e2e8f0;margin-top:2px;">${esc(coachEraInfo.note)}（AI 剧情中将自动以教练/监督身份出场；旧赛季存档仍自动还原为现役选手）</div>
@@ -1231,7 +1258,7 @@ export class EsportsMatchApp {
                 <strong>🎙️ 跨时代身份已自动切换：当前年份（${curYear}）已退役转型为【${esc(postCareerEraInfo.role)}】</strong>
                 <div style="color:#e2e8f0;margin-top:2px;">${esc(postCareerEraInfo.note)}（AI 剧情中将自动以退役主播/解说/幕后身份出场；旧赛季存档仍自动还原为现役选手）</div>
               </div>`
-            : '';
+            : '') + mgmtCardHtml;
         detailHtml = `
           ${coachCardHtml}
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
@@ -1286,7 +1313,10 @@ export class EsportsMatchApp {
       }
     }
 
-    const injPeople = (this.lastInjectionInfo?.matchedPeople || []).join('、') || '暂无';
+    const injPeople = [
+      ...(this.lastInjectionInfo?.matchedPeople || []),
+      ...(this.lastInjectionInfo?.matchedManagement || []).map((m) => `🏢${m}`),
+    ].join('、') || '暂无';
     const injClubs = (this.lastInjectionInfo?.matchedClubs || []).join('、') || '暂无';
 
     return `
@@ -1309,7 +1339,7 @@ export class EsportsMatchApp {
               ? (() => {
                   const gbCount = Object.keys(this.overlay?.genderBentPeople || {}).length;
                   const customCount = Object.keys(this.overlay?.customPeople || {}).length;
-                  return ['ALL', 'CUSTOM', '选手', '教练', '解说', '主播', '艺人', '亲属', '女', 'GB'].map((t) => `<button class="em-btn ${this.dbTypeFilter === t ? 'em-btn-blue' : ''}" data-act="db-type" data-type="${t}">${t === 'ALL' ? '全部' : t === 'CUSTOM' ? `✨自定义(${customCount})` : t === '女' ? '女主持/嘉宾' : t === 'GB' ? `⚧ 已性转(${gbCount})` : t}</button>`).join('');
+                  return ['ALL', 'CUSTOM', '选手', '教练', '管理层', '解说', '主播', '艺人', '亲属', '女', 'GB'].map((t) => `<button class="em-btn ${this.dbTypeFilter === t ? 'em-btn-blue' : ''}" data-act="db-type" data-type="${t}">${t === 'ALL' ? '全部' : t === 'CUSTOM' ? `✨自定义(${customCount})` : t === '管理层' ? '🏢管理层' : t === '女' ? '女主持/嘉宾' : t === 'GB' ? `⚧ 已性转(${gbCount})` : t}</button>`).join('');
                 })()
               : ''
           }
@@ -1348,7 +1378,7 @@ export class EsportsMatchApp {
 
   renderCreatePersonForm() {
     const d = this.dbCreateDraft || { id: '', name: '', gender: '女', category: '艺人', customCategory: '', role: '', ovr: 82, measurements: '', aliases: '', linkedTo: '', relationType: '亲属', triggerKeywords: '', summary: '' };
-    const cats = ['选手', '教练', '解说', '主播', '艺人', '亲属', '俱乐部高层', '自定义职业'];
+    const cats = ['选手', '教练', '管理层', '解说', '主播', '艺人', '亲属', '自定义职业'];
     return `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <strong style="color:#7ce6ff;font-size:15px;">➕ 新增资料库人物（4 套自适应模板 · 可极简/全手写/主 API 补全）</strong>
@@ -2728,7 +2758,8 @@ export class EsportsMatchApp {
           this.captureCustomPersonDraft();
           const draft = this.dbCreateDraft || {};
           if (!draft.id && !draft.name) { this.toast('请至少填写 ID 或姓名', true); return; }
-          const cat = draft.category === '自定义职业' ? (draft.customCategory || '自定义') : draft.category;
+          const rawCat = draft.category === '自定义职业' ? (draft.customCategory || '自定义') : draft.category;
+          const cat = rawCat === '俱乐部高层' ? '管理层' : rawCat;
           const types = [cat];
           if (draft.gender === '女' && !types.includes('女')) types.unshift('女');
           const savedKey = saveCustomPerson(this.overlay, {

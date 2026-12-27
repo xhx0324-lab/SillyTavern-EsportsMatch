@@ -24,7 +24,7 @@ import {
   isChampionInSignatureList,
 } from '../engine/champion_alias.js';
 import { applyLegacySpellOverride } from '../engine/legacy_spells.js';
-import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers, pickActiveCelebrities, resolveLocationCountry, buildGenderBendProfile, saveCustomPerson, deleteCustomPerson, buildCustomPersonAiPrompt, resolveClubKey, resolveCoachStatus, resolvePostCareerStatus } from '../engine/live_db.js';
+import { buildLiveDbIndex, resolvePlayerSeasonProfile, filterProfileByDivergence, buildAiContextInjection, pickDailyBroadcastTeam, evaluateCareerEventTimer, togglePersonGenderBend, findPartnerKeysForPerson, pickActiveFemaleStreamers, pickActiveCelebrities, resolveLocationCountry, buildGenderBendProfile, saveCustomPerson, deleteCustomPerson, buildCustomPersonAiPrompt, resolveClubKey, resolveCoachStatus, resolvePostCareerStatus, resolveManagementStatus, isFutureManagementPerson, pickActiveClubManagement } from '../engine/live_db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const champions = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/champions.json'), 'utf8'));
@@ -384,7 +384,7 @@ test('S1-S16 全面防时空错乱校验：英雄上线年份 + 节点机制文�
 test('V2.0 全联盟活数据库：逐赛季真实十维、双轨历史分歧点隔离与正文 AI 静默注入', () => {
   const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
   const idx = buildLiveDbIndex(db);
-  assert.equal(db.peopleCount, 1210);
+  assert.equal(db.peopleCount, 1299);
   assert.equal(db.clubCount, 108);
   assert.ok(db.people['炫神'] && db.people['炫神'].name === '许昊龙', 'XuanShen must exist in DB');
   assert.ok(!db.people['戚蓝伊'] && !db.people['徐蜜乐'] && !db.people['lena'], 'Duplicate non-player entries must be merged');
@@ -1564,4 +1564,107 @@ test('V2.5.3 深度体检回归：T0/T1/T2/T3梯度 + 坦克控伤与防加里�
   }
   assert.ok(jinxDmg > ornnDmg * 1.9, `ADC Jinx damage (${jinxDmg}) must strongly exceed tank Ornn (${ornnDmg})`);
   assert.ok(nonZeroLoserGames >= 5, `Strong vs weak should not produce 90% 0-death games, got ${nonZeroLoserGames}/8 with loser kills`);
+});
+
+test('V2.5.4 全联盟101位管理层入库 + 9位女性专属模板 + 四道防时空穿越闸门 + 108家俱乐部管理层时间线', () => {
+  const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
+  const idx = buildLiveDbIndex(db);
+
+  // 1. 总量与女性管理层专属模板校验
+  assert.equal(db.peopleCount, 1299, 'Expected 1210 + 89 = 1299 total people in esports_db.json');
+  const mgmtEntries = Object.entries(db.people).filter(([, p]) => (p.types || []).includes('管理层'));
+  assert.equal(mgmtEntries.length, 101, 'Must have exact 101 management profiles (89 new + 12 upgrades)');
+
+  const newFemaleMgmtKeys = ['菲菲', '潘婕', '李宥英', 'tricia_sugita', 'nicole_eg', '小毕姐'];
+  const femaleMgmtKeys = [...newFemaleMgmtKeys, '沈灵敏', '潘慧', 'leena_xu'];
+  for (const fk of femaleMgmtKeys) {
+    const fp = db.people[fk];
+    assert.ok(fp, `Female management profile ${fk} must exist`);
+    assert.ok(fp.types.includes('女') && fp.types.includes('管理层'), `${fk} must carry both 女 and 管理层 tags`);
+    assert.ok(fp.measurements && fp.summary.includes('外貌与穿搭特征') && fp.summary.includes('性格调色盘'), `${fk} must use full female template`);
+    if (newFemaleMgmtKeys.includes(fk)) {
+      assert.ok(fp.summary.includes('情感互动调色盘'), `New female management profile ${fk} must include 情感互动调色盘`);
+    }
+  }
+
+  // 2. 双身份合并无重复建卡校验
+  assert.ok(db.people.wxz.types.includes('管理层') && db.people.wxz.types.includes('选手'));
+  assert.ok(db.people['阿布'].types.includes('管理层') && db.people['阿布'].types.includes('教练'));
+  assert.ok(db.people.reginald.types.includes('管理层') && db.people.reginald.types.includes('选手'));
+  assert.ok(db.people.pdd.types.includes('管理层') && db.people.pdd.types.includes('选手'));
+
+  // 3. 闸门一 & 二：按年份判定在任 / 前任 / 未入行，绝不穿越
+  assert.equal(isFutureManagementPerson(db.people['爱笑'], 2013), true, 'Aixiao must be blocked in 2013');
+  assert.equal(isFutureManagementPerson(db.people.joe_marsh, 2015), true, 'Joe Marsh must be blocked in 2015');
+  assert.equal(resolveManagementStatus(db.people['爱笑'], 2021).primary.club, 'JDG');
+  assert.equal(resolveManagementStatus(db.people['爱笑'], 2023).primary.club, 'OMG');
+  assert.equal(resolveManagementStatus(db.people['爱笑'], 2025).primary.club, 'AL');
+  assert.equal(resolveManagementStatus(db.people['苏小落'], 2018).inOffice, true);
+  assert.equal(resolveManagementStatus(db.people['苏小落'], 2024).status, 'former');
+  assert.equal(resolveManagementStatus(db.people['万磊'], 2023).primary.club, 'JDG');
+  assert.equal(resolveManagementStatus(db.people['万磊'], 2025).primary.club, 'LNG');
+
+  // 4. 闸门三：分歧点时间裁剪（人物任职履历/黑料/梗 + 俱乐部历任管理层）
+  const inj2013 = buildAiContextInjection({
+    db, index: idx, overlay: { startYear: 2013 },
+    recentText: '听说明年爱笑和Joe Marsh会来谈转会合同',
+    blueTag: 'IG', redTag: 'WE', seasonId: 'S3', currentYear: 2013,
+  });
+  assert.equal(inj2013.matchedPeople.includes('爱笑'), false, 'Future manager Aixiao must NOT inject in 2013');
+  assert.equal(inj2013.matchedPeople.includes('Joe Marsh'), false, 'Future CEO Joe Marsh must NOT inject in 2013');
+  assert.ok(!inj2013.text.includes('锅盔'), '2013 IG club summary must NOT leak 2018-2024 manager Guokui');
+
+  const inj2021Jdg = buildAiContextInjection({
+    db, index: idx, overlay: { startYear: 2021 },
+    recentText: '休赛期和爱笑经理聊 JDG 的转会预算和续约',
+    blueTag: 'JDG', redTag: 'TES', seasonId: 'S11', currentYear: 2021,
+  });
+  assert.ok(inj2021Jdg.matchedPeople.includes('爱笑'));
+  assert.ok(inj2021Jdg.text.includes('现任JDG'), 'In 2021 Aixiao must appear as JDG manager');
+  assert.equal(inj2021Jdg.text.includes('爱笑瘟 AL'), false, '2025-2026 AL meme must be pruned in 2021');
+  assert.equal(inj2021Jdg.text.includes('600万平民四强'), false, '2023 OMG meme must be pruned in 2021');
+
+  const inj2022Guokui = buildAiContextInjection({
+    db, index: idx, overlay: { startYear: 2022 },
+    recentText: '今天和锅盔在 IG 办公室谈下赛季合同',
+    blueTag: 'IG', redTag: 'EDG', seasonId: 'S12', currentYear: 2022,
+  });
+  assert.ok(inj2022Guokui.matchedPeople.includes('锅盔'));
+  assert.equal(inj2022Guokui.text.includes('禁业一年'), false, '2024.11 tampering ban must NOT spoil 2022 save');
+
+  const inj2018Grf = buildAiContextInjection({
+    db, index: idx, overlay: { startYear: 2018 },
+    recentText: '曹圭南代表叫我们去会议室谈续约',
+    blueTag: 'GRF', redTag: 'T1', seasonId: 'S8', currentYear: 2018,
+  });
+  assert.ok(inj2018Grf.matchedPeople.includes('曹圭南'));
+  assert.equal(inj2018Grf.text.includes('全球永久禁赛'), false, '2019.11 permanent ban must NOT spoil 2018 save');
+
+  // 5. 闸门四：仅在管理层/转会场景按俱乐部+年份自动静默注入在任管理层（平时打比赛 0 额外注入）
+  const injMatchOnly = buildAiContextInjection({
+    db, index: idx, overlay: { startYear: 2025 },
+    recentText: '第二波小龙团战即将打响，下路兵线推过去了',
+    blueTag: 'AL', redTag: 'JDG', seasonId: 'S15', currentYear: 2025,
+  });
+  assert.equal(injMatchOnly.matchedManagement.length, 0, 'Normal match narration must inject 0 management tokens');
+
+  const inj2025AlTransfer = buildAiContextInjection({
+    db, index: idx, overlay: { startYear: 2025 },
+    recentText: '转会期开始，去 AL 办公室和俱乐部管理层谈续约合同',
+    blueTag: 'AL', redTag: 'LNG', seasonId: 'S15', currentYear: 2025,
+  });
+  assert.ok(inj2025AlTransfer.matchedManagement.includes('爱笑'), '2025 AL transfer scene must auto-inject Aixiao');
+  assert.ok(!inj2025AlTransfer.matchedManagement.includes('左雾'), '2025 LNG must NOT auto-inject retired ZuoWu');
+
+  const lng2025Auto = pickActiveClubManagement(db, ['LNG'], 2025, '转会期和LNG经理谈合同', []);
+  assert.ok(lng2025Auto.some((x) => x.key === '万磊'), '2025 LNG transfer must auto-pick WanLei');
+  assert.ok(!lng2025Auto.some((x) => x.key === '左雾'), '2025 LNG must NOT auto-pick retired ZuoWu');
+
+  const dk2020Auto = pickActiveClubManagement(db, ['DK'], 2020, '转会期和DK老板谈续约', []);
+  assert.ok(dk2020Auto.some((x) => x.key === '李宥英'), '2020 DK transfer must auto-pick Light CEO Lee Yu-young');
+
+  // 6. 俱乐部纠错核验（JDG 拆分蓝柏清与万磊、ROYAL 归正天赐、AL 补齐菲菲/乐可登/爱笑）
+  assert.ok(db.clubs.JDG.summary.includes('蓝莲花（蓝柏清）') && db.clubs.JDG.summary.includes('万磊'));
+  assert.ok(db.clubs.ROYAL.summary.includes('天赐（黄天赐）') && !db.clubs.ROYAL.summary.includes('邬鑫鲁'));
+  assert.ok(db.clubs.AL.summary.includes('AG菲菲（姜亚斐）') && db.clubs.AL.summary.includes('爱笑（邵晓航）'));
 });
