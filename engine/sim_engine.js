@@ -1007,6 +1007,15 @@ function pickSmartEnemyChoice({ sim, node, enemyTeam, userTeam, enemyCoach, rng 
   const userCurve = evaluateTeamPowerCurve(userTeam.players, stageGroup);
   const curveEdge = enemyCurve.phaseBonus - userCurve.phaseBonus;
 
+  // 统计敌方近期连续避战/换资源波次，防止后期阵容 AI 变成“千年缩头乌龟”把把不接团
+  let consecEnemyAvoid = 0;
+  for (let i = (sim.events || []).length - 1; i >= 0; i--) {
+    const ev = sim.events[i];
+    if (ev?.isMacroExchange) consecEnemyAvoid += 1;
+    else break;
+  }
+  const enemyDragonDeficit = (userTeam.dragons || 0) - (enemyTeam.dragons || 0);
+
   const scored = choices.map((ch) => {
     const tac = evaluateTeamTacticalBonus({
       team: enemyTeam,
@@ -1019,39 +1028,50 @@ function pickSmartEnemyChoice({ sim, node, enemyTeam, userTeam, enemyCoach, rng 
       loadouts: sim.loadouts?.[enemySide] || {},
       seasonNum: sim.mechanics?.seasonNum,
     });
-    let score = (tac.bonus || 0) * 1.15;
+    let score = (tac.bonus || 0) * 1.1;
 
-    // 阵容前中后期曲线驱动：后期大核阵前期懂避战换资源，前期爆发阵主动提速抢龙！
+    // 阵容前中后期曲线驱动：温和体现风格，不再叠加 3 遍把后期阵锁死在无脑避战
     if (stageGroup <= 1 && curveEdge <= -2.4) {
-      if (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE' || ch.id === 'CROSS_MAP_TRADE') score += 4.8;
-      if (ch.id === 'CONTEST_DRAGON' || ch.id === 'CONTEST_HERALD' || ch.id === 'DIVE_SIDELANE' || ch.id === 'AGGRESSIVE_LANE') score -= 3.6;
+      if (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE' || ch.id === 'CROSS_MAP_TRADE') score += 2.6;
+      if (ch.id === 'CONTEST_DRAGON' || ch.id === 'CONTEST_HERALD' || ch.id === 'DIVE_SIDELANE' || ch.id === 'AGGRESSIVE_LANE') score -= 1.8;
     } else if (stageGroup <= 1 && curveEdge >= 2.4) {
-      if (ch.id === 'JUNGLE_OBJECTIVE' || ch.id === 'CONTEST_DRAGON' || ch.id === 'CONTEST_HERALD' || ch.id === 'AGGRESSIVE_LANE' || ch.id === 'DIVE_SIDELANE') score += 3.8;
-      if (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE') score -= 3.4;
+      if (ch.id === 'JUNGLE_OBJECTIVE' || ch.id === 'CONTEST_DRAGON' || ch.id === 'CONTEST_HERALD' || ch.id === 'AGGRESSIVE_LANE' || ch.id === 'DIVE_SIDELANE') score += 3.4;
+      if (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE') score -= 3.2;
     } else if (stageGroup >= 2 && curveEdge >= 2.4) {
-      if (ch.id === 'FORCE_BARON' || ch.id === 'ALL_IN_ENGAGE' || ch.id === 'CONTEST_DRAGON' || ch.id === 'SMITE_OBJECTIVE') score += 3.4;
+      if (ch.id === 'FORCE_BARON' || ch.id === 'ALL_IN_ENGAGE' || ch.id === 'CONTEST_DRAGON' || ch.id === 'SMITE_OBJECTIVE') score += 3.2;
+    }
+
+    // 连续避战疲劳衰减 + 丢龙压力：连避后逐步提升接团/抢资源意愿，已有经济优势则不继续缩壳
+    if (consecEnemyAvoid >= 1 && (AVOID_CHOICES.has(ch.id) || ch.id === 'CROSS_MAP_TRADE')) {
+      score -= consecEnemyAvoid * 2.4;
+    }
+    if (enemyDragonDeficit >= 2 && (ch.id === 'CONTEST_DRAGON' || ch.id === 'SMITE_OBJECTIVE' || ch.id === 'CONTEST_HERALD')) {
+      score += 3.2;
+    }
+    if (enemyGoldLead >= 900 && AVOID_CHOICES.has(ch.id)) {
+      score -= 2.8;
     }
 
     if (enemyGoldLead >= 2200) {
-      if (COMBAT_CHOICES.has(ch.id) || ch.id === 'FORCE_BARON' || ch.id === 'CONTEST_HERALD') score += 5.2;
+      if (COMBAT_CHOICES.has(ch.id) || ch.id === 'FORCE_BARON' || ch.id === 'CONTEST_HERALD') score += 5.0;
       if (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE') score -= 4.2;
     } else if (enemyGoldLead <= -2200) {
-      if (MACRO_CHOICES.has(ch.id) || ch.id === 'COUNTER_ENGAGE' || ch.id === 'PICK_OFF') score += 4.8;
-      if (ch.id === 'ALL_IN_ENGAGE' || ch.id === 'DIVE_SIDELANE') score -= 3.2;
+      if (MACRO_CHOICES.has(ch.id) || ch.id === 'COUNTER_ENGAGE' || ch.id === 'PICK_OFF') score += 4.2;
+      if (ch.id === 'ALL_IN_ENGAGE' || ch.id === 'DIVE_SIDELANE') score -= 3.0;
     } else if (soulPoint && (ch.id === 'CONTEST_DRAGON' || ch.id === 'SMITE_OBJECTIVE')) {
       score += 4.5;
     }
 
     if (enemyBestLaneLead >= 1.6 && (ch.id === 'DIVE_SIDELANE' || ch.id === 'AGGRESSIVE_LANE' || ch.id === 'CROSS_MAP_TRADE')) {
-      score += 2.6;
-    }
-    if (enemyLosingLanes >= 2 && (ch.id === 'CROSS_MAP_TRADE' || ch.id === 'PICK_OFF' || ch.id === 'DEFEND_SCALE')) {
       score += 2.4;
     }
+    if (enemyLosingLanes >= 2 && (ch.id === 'CROSS_MAP_TRADE' || ch.id === 'PICK_OFF' || ch.id === 'DEFEND_SCALE')) {
+      score += 2.0;
+    }
 
-    if (/进攻|打架|血腥|压制/.test(style) && COMBAT_CHOICES.has(ch.id)) score += 2.8;
-    if (/运营|韩式|控图|稳健/.test(style) && (MACRO_CHOICES.has(ch.id) || VISION_CHOICES.has(ch.id))) score += 2.8;
-    if (/奇招|科研|团战/.test(style) && (ch.id === 'PICK_OFF' || ch.id === 'BASE_RACE' || ch.id === 'ALL_IN_ENGAGE')) score += 2.4;
+    if (/进攻|打架|血腥|压制/.test(style) && COMBAT_CHOICES.has(ch.id)) score += 2.6;
+    if (/运营|韩式|控图|稳健/.test(style) && (MACRO_CHOICES.has(ch.id) || VISION_CHOICES.has(ch.id))) score += 1.6;
+    if (/奇招|科研|团战/.test(style) && (ch.id === 'PICK_OFF' || ch.id === 'BASE_RACE' || ch.id === 'ALL_IN_ENGAGE')) score += 2.2;
 
     const noiseScale = Math.max(2.2, 8.2 - ((macro + adapt) / 2 - 72) * 0.24);
     score += (rng() - 0.5) * noiseScale;
@@ -1785,15 +1805,16 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const userObj = OBJECTIVE_CONTEST_CHOICES.has(choice.id) || choice.id === 'POKE_SIEGE';
   const enemyObj = OBJECTIVE_CONTEST_CHOICES.has(enemyChoice.id) || enemyChoice.id === 'POKE_SIEGE';
   const isAvoidVsObjPair = (userAvoid && enemyObj) || (enemyAvoid && userObj);
+  const isBaronVsDefend = pairSet.has('FORCE_BARON') && pairSet.has('DEFEND_SCALE');
   // 一方避战止损、一方控资源：默认 100% 走「让资源换发育」（大前期/中期零假团战！仅大后期强守大龙时极小概率被抓死 1 个探视野位）
-  const isAvoidCatch = isAvoidVsObjPair && stageGroup >= 2 && rng() < 0.16;
-  const isAvoidTrade = isAvoidVsObjPair && !isAvoidCatch;
+  const isAvoidCatch = isAvoidVsObjPair && !isBaronVsDefend && stageGroup >= 2 && rng() < 0.16;
+  const isAvoidTrade = isAvoidVsObjPair && !isBaronVsDefend && !isAvoidCatch;
   const isCrossTrade =
     (pairSet.has('CONTEST_HERALD') && pairSet.has('CROSS_MAP_TRADE')) ||
     (pairSet.has('CONTEST_DRAGON') && pairSet.has('CROSS_MAP_TRADE')) ||
     (pairSet.has('POKE_SIEGE') && pairSet.has('CROSS_MAP_TRADE')) ||
     (choice.id === 'CROSS_MAP_TRADE' && enemyChoice.id === 'CROSS_MAP_TRADE') ||
-    (pairSet.has('FORCE_BARON') && pairSet.has('DEFEND_SCALE'));
+    isBaronVsDefend;
   const isPeacefulFarm =
     (userAvoid && enemyAvoid) ||
     (choice.id === 'SAFE_FARM' && enemyChoice.id === 'SAFE_FARM') ||
@@ -1876,8 +1897,19 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const rDuelProf = getChampionCombatRoleProfile(redDuelist);
   const duelGoldGap = Math.abs((blueDuelist?.gold || 0) - (redDuelist?.gold || 0));
   const isTankLaneTrade = isSoloDuel && bDuelProf.soloKillThreat <= 0.30 && rDuelProf.soloKillThreat <= 0.30 && duelGoldGap < 2400;
+  // 强压对线 vs 塔下稳健发育：除非碾压级实力/操作差，大概率走“推线压刀吃镀层（0 阵亡）”，告别塔下稳健发育仍每波硬死人！
+  const isAggroVsSafeHold =
+    !isMacroExchange &&
+    !isTankLaneTrade &&
+    stageGroup === 0 &&
+    pairSet.has('AGGRESSIVE_LANE') &&
+    pairSet.has('SAFE_FARM') &&
+    outcomeTier !== 'CRUSH' &&
+    rng() < 0.62;
   if (isTankLaneTrade) {
     battleScaleLabel = '1v1 坦克对线换血逼回城（0 阵亡）';
+  } else if (isAggroVsSafeHold) {
+    battleScaleLabel = '对线压制换血吃镀层（塔下稳守 0 阵亡）';
   }
 
   let protagGoldEarnedThisStage = 0;
@@ -1897,16 +1929,16 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       const laneCsMult = 1 + laneEdge * 0.0065;
       const laneDmgMult = 1 + laneEdge * 0.02 + (pTr.personalCarryBoost || 0) * 0.045;
       const csRate = p.role === 'SUP' ? 1.3 : p.role === 'JUG' ? 6.0 : 8.2;
-      const macroMult = isMacro ? 1.07 : 1.0;
+      const macroMult = isMacro ? 1.04 : 1.0;
       const combatMult = isCombat ? 1.12 : 1.0;
       const gainCs = Math.round(effectiveFarmMin * csRate * macroMult * (pTr.csMult || 1) * laneCsMult * (isWin ? 1.02 : 0.98) + (rng() - 0.45) * 2.5);
-      // 真实职业赛自然工资 + 补刀经济（去除夸张空气加钱，30分钟胜方总经济稳在 53k-58k）
-      const passivePerMin = p.role === 'SUP' ? (isMacro ? 152 : 145) : (isMacro ? 114 : 106);
+      // 真实职业赛自然工资（双方自然跳钱速率完全一致，绝不因点“稳健发育”凭空加速印钱！）
+      const passivePerMin = p.role === 'SUP' ? 148 : 108;
       const csUnitGold = p.role === 'SUP' ? 18 : 20;
       const plateTrickle = Math.max(0, Math.round(laneEdge * 4));
-      // 落后方兵线回推高地集中收线补经济（真实 LOL 守高地回血机制，防同级强队莫名滚出 17k+ 畸形差）
+      // 落后方兵线回推高地集中收线补经济（仅在真正大劣势 <= -5000G 且非大龙换守线波温和生效，防莫名反超）
       const sideGoldDiffNow = side === 'BLUE' ? curBlueGoldDiff : -curBlueGoldDiff;
-      const catchupBonus = sideGoldDiffNow <= -4500 ? Math.min(180, Math.round((-sideGoldDiffNow - 3500) * 0.025)) : 0;
+      const catchupBonus = !isBaronVsDefend && sideGoldDiffNow <= -5000 ? Math.min(120, Math.round((-sideGoldDiffNow - 4200) * 0.018)) : 0;
       const cProf = getChampionCombatRoleProfile(p);
       const gainGold = Math.round(effectiveFarmMin * passivePerMin + Math.max(1, gainCs) * csUnitGold + plateTrickle + catchupBonus);
       p.cs += Math.max(1, gainCs);
@@ -1932,8 +1964,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     });
   }
 
-  // 严格以在场敌方人数为击杀上限；大前期严格控杀（绝不出现 1 换 5），避战换资源/和平发育/坦克对线零击杀！
-  const noKillWave = isMacroExchange || isTankLaneTrade;
+  // 严格以在场敌方人数为击杀上限；大前期严格控杀（绝不出现 1 换 5），避战换资源/和平发育/坦克换血/压线塔下稳守零击杀！
+  const noKillWave = isMacroExchange || isTankLaneTrade || isAggroVsSafeHold;
   const earlyKillCap = stageGroup === 0 ? (sim.nodeIndex === 0 ? 2 : 3) : 5;
   const maxWinKills = noKillWave ? 0 : Math.min(earlyKillCap, fightWinnerSide === 'BLUE' ? redCount : blueCount);
   const maxLoseKills = noKillWave ? 0 : Math.min(stageGroup === 0 ? 1 : 5, fightLoserSide === 'BLUE' ? redCount : blueCount);
@@ -1968,13 +2000,18 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     rawLoseKills = 1;
   }
 
-  // 坦克 1v1 对线换血逼回城：胜方稳吃兵线与镀层建立经济差（0 阵亡）
-  if (isTankLaneTrade) {
-    const winLaner = wTeam.players.find((p) => p.role === duelRole);
+  // 坦克 1v1 换血或强压 vs 塔下稳守（0 阵亡）：压线/胜方稳吃兵线与镀层建立经济差
+  if (isTankLaneTrade || isAggroVsSafeHold) {
+    const aggroSide = isAggroVsSafeHold
+      ? (choice.id === 'AGGRESSIVE_LANE' ? sim.userSide : enemySide)
+      : fightWinnerSide;
+    const aggroTeam = sim.teams[aggroSide];
+    const winLaner = aggroTeam.players.find((p) => p.role === duelRole) || aggroTeam.players[0];
     if (winLaner) {
-      winLaner.cs += 10;
-      winLaner.gold += 180;
-      if (winLaner === protag) protagGoldEarnedThisStage += 180;
+      winLaner.cs += isAggroVsSafeHold ? 6 : 10;
+      const plateBonus = isAggroVsSafeHold ? (sim.mechanics?.hasPlates ? 160 : 120) : 180;
+      winLaner.gold += plateBonus;
+      if (winLaner === protag) protagGoldEarnedThisStage += plateBonus;
     }
   }
 
@@ -2138,10 +2175,13 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
           const laneEdge = Math.max(-8, Math.min(6, roleEdgeByPlayer.get(p) || 0));
           const survStat = ((Number(p.ability?.防守) || p.ovr) + (Number(p.ability?.意识) || p.ovr)) / 2;
           let w = Math.pow(Math.max(0.45, (108 - (p.ovr * 0.7 + survStat * 0.3)) / 14), 2.2);
-          if (p.role === 'SUP' || p.champArchetype === 'engage') w *= 1.25;
+          const roleDeathMult = (p.role === 'SUP' || p.champArchetype === 'engage') ? 1.12 : 1.0;
+          const traitDeathMult = pTr.deathWeightMult || 1.0;
+          const moraleDeathMult = (p.morale || 0) <= -1 ? 1.12 : 1.0;
+          // 阵亡附加倍率硬封顶 <= 1.55×，彻底杜绝 辅助×特性×红温 叠乘出 2.25× 吸干全队阵亡！
+          const cappedExtraMult = Math.min(1.55, roleDeathMult * traitDeathMult * moraleDeathMult);
+          w *= cappedExtraMult;
           w *= Math.max(0.55, 1 - laneEdge * 0.08);
-          w *= pTr.deathWeightMult || 1;
-          if ((p.morale || 0) <= -1) w *= 1.2;
           const hasProtagSave = p.isProtagonist && (invState.hasZhonya || invState.hasGA || invState.hasQss);
           const hasEnemySave = !p.isProtagonist && enemyItemEval.saveHolderSet.has(p);
           if (hasProtagSave || hasEnemySave) w *= 0.62;
@@ -2185,19 +2225,20 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     }
   }
 
-  // 更新 10 位选手本波动态心态/士气（大心脏选手抵抗红温）
+  // 更新 10 位选手本波动态心态/士气（零阵亡和平运营波绝不因虚假战败或特性倒扣红温！）
   for (const side of ['BLUE', 'RED']) {
     const t = sim.teams[side];
-    const sideWon = side === fightWinnerSide;
+    const sideWon = noKillWave ? true : (side === fightWinnerSide);
     for (const p of t.players) {
       const pTr = traitMap.get(p) || {};
+      const safeMoraleHint = noKillWave ? Math.max(0, pTr.moraleHint || 0) : (pTr.moraleHint || 0);
       updatePlayerMoraleAfterWave({
         player: p,
         wonFight: sideWon,
         wonLane: (roleEdgeByPlayer.get(p) || 0) >= 0.8,
         killsThisWave: killCountByPlayer.get(p) || 0,
         deathsThisWave: deathCountByPlayer.get(p) || 0,
-        moraleHint: pTr.moraleHint || 0,
+        moraleHint: safeMoraleHint,
       });
     }
   }
@@ -2209,8 +2250,10 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     if (pl.streak >= 7) godlikeHit = true;
   }
 
-  let calloutType = isMacroExchange ? (isPeacefulFarm ? 'PEACEFUL_FARM' : 'MACRO_TRADE') : (winnerKills >= 2 ? 'DOUBLE_KILL' : 'SOLO_KILL');
-  if (!isMacroExchange) {
+  let calloutType = noKillWave
+    ? (isPeacefulFarm || isTankLaneTrade || isAggroVsSafeHold ? 'PEACEFUL_FARM' : 'MACRO_TRADE')
+    : (winnerKills >= 2 ? 'DOUBLE_KILL' : 'SOLO_KILL');
+  if (!noKillWave) {
     if (isFirstBloodRound) calloutType = 'FIRST_BLOOD';
     else if (maxMulti >= 5 && maxWinKills >= 5) calloutType = 'PENTA_KILL';
     else if (maxMulti === 4 && maxWinKills >= 4) calloutType = 'QUADRA_KILL';
@@ -2296,11 +2339,27 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const grubExtraTower = (t) => (sim.mechanics?.hasGrubs && (Number(t.grubs) || 0) >= 3 && rng() < ((Number(t.grubs) || 0) >= 5 ? 0.65 : 0.35) ? 1 : 0);
 
   if (isMacroExchange) {
-    // 避战让资源换发育 / 跨图资源互换 / 和平发育：双方各自按决策无伤收获资源，绝不凭空打团！
+    // 避战让资源换发育 / 跨图资源互换 / 和平发育：双方各自按真实 LOL 价值无伤结算，严禁避战方凭空印钞倒挂控资源方！
     if (isPeacefulFarm) {
-      addTeamGold(sim.teams.BLUE, 140);
-      addTeamGold(sim.teams.RED, 140);
+      addTeamGold(sim.teams.BLUE, 100);
+      addTeamGold(sim.teams.RED, 100);
       objLogs.push(`${sim.teams.BLUE.tag} 与 ${sim.teams.RED.tag} 均选择稳健避战发育，双方零阵亡和平补刀运营`);
+    } else if (isBaronVsDefend) {
+      // 专属分支优先判定（修复被 isAvoidTrade 截胡的短路 Bug）：大龙真实 +1500G，守线收兵止损 +500G，绝不倒挂！
+      const baronSide = choice.id === 'FORCE_BARON' ? sim.userSide : enemySide;
+      const defSide = baronSide === 'BLUE' ? 'RED' : 'BLUE';
+      const bTeam = sim.teams[baronSide];
+      const dTeam = sim.teams[defSide];
+      bTeam.barons += 1;
+      bTeam.baronBuffWaves = 1;
+      addTeamGold(bTeam, 300);
+      dTeam.players.forEach((p) => {
+        if (p.role !== 'SUP') p.cs += 4;
+        p.gold += 100;
+        if (p === protag) protagGoldEarnedThisStage += 100;
+      });
+      objLogs.push(`${bTeam.tag} 趁敌方守线无伤 Rush 拿下纳什男爵（全队 +1500G，下 1 波获得大龙强推 Buff）`);
+      objLogs.push(`${dTeam.tag} 稳守高地清线未丢人头，收线止损（全队 +500G）继续拖核心装`);
     } else if (isAvoidTrade && avoidSide && objSideForAvoid) {
       const aTeam = sim.teams[avoidSide];
       const oTeam = sim.teams[objSideForAvoid];
@@ -2308,13 +2367,15 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       if (node.id === 'EARLY_2') {
         if (sim.mechanics.hasGrubs) {
           oTeam.grubs += 3;
-          targetLabel = '3 只虚空巢虫';
+          addTeamGold(oTeam, 65);
+          targetLabel = '3 只虚空巢虫与河道野区收益';
         } else {
           oTeam.dragons += 1;
-          targetLabel = '首条小龙';
+          addTeamGold(oTeam, 65);
+          targetLabel = '首条小龙与下河道控制权';
         }
       } else if (node.id === 'EARLY_1' || node.id === 'EARLY_3') {
-        addTeamGold(oTeam, 110);
+        addTeamGold(oTeam, 100);
         targetLabel = sim.mechanics.hasPlates ? '河道视野与边路镀层' : '河道蟹与野区视野控制权';
       } else if (node.id === 'MID_1' || node.id === 'BARON_1' || node.id === 'FINAL_1') {
         if (node.id === 'BARON_1' && sim.mechanics.hasAtakhan && oTeam.atakhan === 0) {
@@ -2323,48 +2384,74 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
           targetLabel = '厄塔汗全队增益';
         } else {
           oTeam.dragons += 1;
+          addTeamGold(oTeam, 60);
           targetLabel = '元素小龙';
         }
       } else if (node.id === 'MID_2') {
         if (sim.mechanics.hasHerald) {
           oTeam.heralds += 1;
           oTeam.towers = Math.min(11, oTeam.towers + 1);
-          addTeamGold(oTeam, 130);
+          addTeamGold(oTeam, 150);
           targetLabel = '峡谷先锋（顺势撞掉 1 座外塔）';
         } else {
           oTeam.dragons += 1;
+          addTeamGold(oTeam, 65);
           targetLabel = '第二条小龙';
         }
       } else if (node.id === 'BARON_2') {
         oTeam.barons += 1;
         oTeam.baronBuffWaves = 1;
-        addTeamGold(oTeam, 260);
-        targetLabel = '纳什男爵（下 1 波获得大龙推进 Buff）';
+        addTeamGold(oTeam, 300);
+        targetLabel = '纳什男爵（全队 +1500G，下 1 波获得大龙推进 Buff）';
       } else if (node.id === 'FINAL_2') {
         if (sim.mechanics.hasElderDragon) {
           oTeam.elders = (oTeam.elders || 0) + 1;
           oTeam.elderBuffWaves = 1;
-          addTeamGold(oTeam, 220);
+          addTeamGold(oTeam, 240);
           targetLabel = '远古巨龙（下 1 波获得终极斩杀 Buff）';
         } else {
           oTeam.barons += 1;
           oTeam.baronBuffWaves = 1;
-          addTeamGold(oTeam, 260);
-          targetLabel = '纳什男爵（下 1 波获得大龙推进 Buff）';
+          addTeamGold(oTeam, 300);
+          targetLabel = '纳什男爵（全队 +1500G，下 1 波获得大龙推进 Buff）';
         }
       } else {
         oTeam.towers = Math.min(11, oTeam.towers + 1);
         addTeamGold(oTeam, 140);
         targetLabel = '1 座防御外塔';
       }
-      // 避战方零阵亡多吃三路兵线/野区补发育，缩小前期劣势并加快核心装成型
+      // 避战方零阵亡转收边线兵线止损（真实 1-2 波兵线差约 +325G，绝不再凭空印出 +925G 空气钱！）
       aTeam.players.forEach((p) => {
-        if (p.role !== 'SUP') p.cs += 8;
-        p.gold += 185;
-        if (p === protag) protagGoldEarnedThisStage += 185;
+        if (p.role !== 'SUP') p.cs += 4;
+        p.gold += 65;
+        if (p === protag) protagGoldEarnedThisStage += 65;
       });
       objLogs.push(`${oTeam.tag} 借人数与线权无伤控下${targetLabel}`);
-      objLogs.push(`${aTeam.tag} 果断避战止损（0 阵亡），换取中上边线发育与兵线经济（全队 +925G 稳步追曲线）`);
+      objLogs.push(`${aTeam.tag} 果断避战止损（0 阵亡），边线稳收兵线维持发育曲线（全队 +325G）`);
+    } else if (pairSet.has('CONTEST_DRAGON') && pairSet.has('CROSS_MAP_TRADE')) {
+      // 补齐原漏写分支：一方控小龙、一方跨图换边路外塔（不再吞龙！）
+      const dragonSide = choice.id === 'CONTEST_DRAGON' ? sim.userSide : enemySide;
+      const tradeSide = dragonSide === 'BLUE' ? 'RED' : 'BLUE';
+      const dTeam = sim.teams[dragonSide];
+      const tTeam = sim.teams[tradeSide];
+      dTeam.dragons += 1;
+      addTeamGold(dTeam, 65);
+      tTeam.towers = Math.min(11, tTeam.towers + 1);
+      addTeamGold(tTeam, 120);
+      objLogs.push(`${dTeam.tag} 提前落位下半区无伤控下元素小龙`);
+      objLogs.push(`${tTeam.tag} 果断跨图避战，无伤拆掉另一侧 1 座边路外塔完成龙塔置换`);
+    } else if (pairSet.has('POKE_SIEGE') && pairSet.has('CROSS_MAP_TRADE')) {
+      // 补齐原漏写分支：中路抱团推进拆中塔 vs 边路单带换边塔
+      const siegeSide = choice.id === 'POKE_SIEGE' ? sim.userSide : enemySide;
+      const tradeSide = siegeSide === 'BLUE' ? 'RED' : 'BLUE';
+      const sTeam = sim.teams[siegeSide];
+      const tTeam = sim.teams[tradeSide];
+      sTeam.towers = Math.min(11, sTeam.towers + 1);
+      addTeamGold(sTeam, 130);
+      tTeam.towers = Math.min(11, tTeam.towers + 1);
+      addTeamGold(tTeam, 120);
+      objLogs.push(`${sTeam.tag} 中路抱团拉扯推进，稳步拔掉中路关键外塔`);
+      objLogs.push(`${tTeam.tag} 边线牵制避战，顺势换掉另一路边线外塔`);
     } else if (pairSet.has('CONTEST_HERALD') && pairSet.has('CROSS_MAP_TRADE')) {
       const heraldSide = choice.id === 'CONTEST_HERALD' ? sim.userSide : enemySide;
       const tradeSide = heraldSide === 'BLUE' ? 'RED' : 'BLUE';
@@ -2372,33 +2459,22 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       const tTeam = sim.teams[tradeSide];
       if (sim.mechanics.hasHerald) {
         hTeam.heralds += 1;
-        addTeamGold(hTeam, 180);
+        addTeamGold(hTeam, 160);
         objLogs.push(`${hTeam.tag} 全员集结上河道无伤控下峡谷先锋`);
       } else {
         hTeam.towers = Math.min(11, hTeam.towers + 1);
-        addTeamGold(hTeam, 180);
+        addTeamGold(hTeam, 160);
         objLogs.push(`${hTeam.tag} 抱团推掉上/中路外塔`);
       }
       tTeam.dragons += 1;
       tTeam.towers = Math.min(11, tTeam.towers + 1);
-      addTeamGold(tTeam, 220);
+      addTeamGold(tTeam, 170);
       objLogs.push(`${tTeam.tag} 果断跨图避战，无伤换掉小龙与另一侧边路外塔！`);
-    } else if (pairSet.has('FORCE_BARON') && pairSet.has('DEFEND_SCALE')) {
-      const baronSide = choice.id === 'FORCE_BARON' ? sim.userSide : enemySide;
-      const defSide = baronSide === 'BLUE' ? 'RED' : 'BLUE';
-      const bTeam = sim.teams[baronSide];
-      const dTeam = sim.teams[defSide];
-      bTeam.barons += 1;
-      bTeam.baronBuffWaves = 1;
-      addTeamGold(bTeam, 300);
-      addTeamGold(dTeam, 180);
-      objLogs.push(`${bTeam.tag} 趁敌方守线无伤 Rush 拿下纳什男爵（下 1 波获得大龙强推 Buff）`);
-      objLogs.push(`${dTeam.tag} 稳守高地兵线未丢人头，继续拖后期核心装`);
     } else {
       sim.teams.BLUE.towers = Math.min(11, sim.teams.BLUE.towers + 1);
       sim.teams.RED.towers = Math.min(11, sim.teams.RED.towers + 1);
-      addTeamGold(sim.teams.BLUE, 180);
-      addTeamGold(sim.teams.RED, 180);
+      addTeamGold(sim.teams.BLUE, 130);
+      addTeamGold(sim.teams.RED, 130);
       objLogs.push(`双方各自带线跨图互换 1 座边路外塔，零人头完成资源交换`);
     }
   } else if (node.id === 'EARLY_2') {
@@ -2546,13 +2622,25 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     sim.laneStates[r] = ls;
   }
 
-  // 跨图无伤互换/和平发育波不触发团战型英雄机制播报（防出现 0 阵亡却播报「绕后开团」）
-  const allTriggeredMechs = isMacroExchange ? [] : [...blueMechs, ...redMechs];
+  // 跨图无伤互换/和平发育/零阵亡波严格校验英雄机制与选手特性播报（彻底杜绝“0 阵亡却播报 ON 脱节送先手 / 绕后开团”穿帮！）
+  const allTriggeredMechs = noKillWave ? [] : [...blueMechs, ...redMechs];
+  const deathsBySideIgn = new Map();
+  for (const [pl, cnt] of deathCountByPlayer.entries()) {
+    deathsBySideIgn.set(`${pl.side}:${pl.ign}`, cnt);
+  }
+  const filteredTriggeredTraits = allTriggeredTraits.filter((t) => {
+    if (noKillWave) return Boolean(t.isMacroSafe);
+    if (t.requiresDeath) {
+      const pDeaths = deathsBySideIgn.get(`${t.side}:${t.playerIgn}`) || 0;
+      return pDeaths >= 1;
+    }
+    return true;
+  });
   const mechSummary = allTriggeredMechs.length
     ? `【英雄高光】${allTriggeredMechs.map((m) => `${m.playerIgn}(${m.champName})触发「${m.title}」`).join('；')}。`
     : '';
-  const traitSummary = allTriggeredTraits.length
-    ? `【选手特性】${allTriggeredTraits.map((t) => `${t.fullName}触发「${t.badge}」`).join('；')}。`
+  const traitSummary = filteredTriggeredTraits.length
+    ? `【选手特性】${filteredTriggeredTraits.map((t) => `${t.fullName}触发「${t.badge}」`).join('；')}。`
     : '';
   const itemSummary = itemEventLogs.length ? `【装备与视野事件】${itemEventLogs.join('；')}。` : '';
   const barrelSummary = barrelDragNote ? `${barrelDragNote}` : '';
@@ -2579,6 +2667,10 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     processNote = `${objBuffReason}${curveReason}双方选择错位运营，避开正面硬碰硬，各自拿下己侧资源完成跨图置换。`;
   } else if (isTankLaneTrade) {
     processNote = `${objBuffReason}${curveReason}双方${ROLE_CN[duelRole] || '对位'}均为坦克/功能型英雄（${blueDuelist?.champName || ''} vs ${redDuelist?.champName || ''}），缺乏单杀爆发；${wTeam.tag}凭换血细节逼退对手回城，稳吃兵线与塔皮建立对线领先（0 阵亡）。`;
+  } else if (isAggroVsSafeHold) {
+    const aggroTag = (choice.id === 'AGGRESSIVE_LANE' ? userTeam : enemyTeam).tag;
+    const safeTag = (choice.id === 'SAFE_FARM' ? userTeam : enemyTeam).tag;
+    processNote = `${objBuffReason}${curveReason}${aggroTag}主动压线强换血抢夺线权并蹭下镀层，${safeTag}紧缩塔下稳健补刀防住线杀（0 阵亡）。`;
   } else if (isSoloDuel) {
     processNote = `${objBuffReason}${curveReason}双方${ROLE_CN[sim.userRole] || '对位'}展开纯粹 1v1 换血拉扯，${wTeam.tag}凭细节操作完成零助攻单杀。`;
   } else if (isLane2v2) {
@@ -2593,8 +2685,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     ? `【对线单杀】${soloKills.map((sk) => sk.line).join('；')}。`
     : '';
 
-  const summaryText = isMacroExchange
-    ? `[${sim.minute}分钟 · ${node.title}] 我方执行「${choice.label}」，敌方应对「${enemyChoice.label}」。${processNote}双方避开正面团战（0 换 0），${objLogs.join('；')}。${traitSummary}${mechSummary}${itemSummary}当前经济差：${goldDiff >= 0 ? sim.teams.BLUE.tag : sim.teams.RED.tag} 领先 ${(Math.abs(goldDiff) / 1000).toFixed(1)}k。`
+  const summaryText = noKillWave
+    ? `[${sim.minute}分钟 · ${node.title}] 我方执行「${choice.label}」，敌方应对「${enemyChoice.label}」。${processNote}${isMacroExchange ? '双方避开正面团战（0 换 0），' : ''}${objLogs.join('；')}。${traitSummary}${mechSummary}${itemSummary}当前经济差：${goldDiff >= 0 ? sim.teams.BLUE.tag : sim.teams.RED.tag} 领先 ${(Math.abs(goldDiff) / 1000).toFixed(1)}k。`
     : `[${sim.minute}分钟 · ${node.title}] 我方执行「${choice.label}」，敌方应对「${enemyChoice.label}」。${processNote}` +
       `${wTeam.tag}打出 ${winnerKills} 换 ${loserKills}（${outcomeTier === 'CRUSH' ? '大获全胜' : outcomeTier === 'WIN' ? '占得上风' : '势均力敌'}）。` +
       `${dualTrackText}。${objLogs.join('；')}。${soloSummary}${traitSummary}${mechSummary}${itemSummary}${barrelSummary}` +
@@ -2845,7 +2937,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     objWinnerSide,
     dualTrack: { code: dualTrackCode, text: dualTrackText },
     championMechanics: allTriggeredMechs,
-    playerTraits: allTriggeredTraits,
+    playerTraits: filteredTriggeredTraits,
     voiceCallOutcome,
     barrelDragNote,
     itemEvents: itemEventLogs,
@@ -2877,7 +2969,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     objWinnerSide,
     dualTrack: { code: dualTrackCode, text: dualTrackText },
     championMechanics: allTriggeredMechs,
-    playerTraits: allTriggeredTraits,
+    playerTraits: filteredTriggeredTraits,
     voiceCallOutcome,
     barrelDragNote,
     laneSnapshot: Object.fromEntries(ROLES.map((r) => [r, { ...sim.laneStates[r] }])),

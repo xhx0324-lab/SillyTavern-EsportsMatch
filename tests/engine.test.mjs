@@ -1742,3 +1742,144 @@ test('V2.5.5 全库彻查修复：爱笑履历+爱炮梗 / 井田烧肉坏女人
   assert.ok(db.people['潘慧'].summary.includes('300 万'));
   assert.equal(db.people['邓子怡'].aliases.includes('Rookie前绯闻'), false);
 });
+
+test('V2.5.6 玩家深度复现专项回归：根治避战印钞2000G / 大龙反亏800G / 吞小龙 / ON三重雪崩与0阵亡骂送穿帮 / 全库63特性校准', () => {
+  // 1. 校准全部 63 位明星特性：禁止任何特性自带每波强制 moraleHint < 0 锁死红温，且单人 deathWeightMult <= 1.40
+  const rngZero = () => 0.99;
+  const rngLow = () => 0.01;
+  for (const [k, def] of Object.entries(STAR_PLAYER_TRAITS)) {
+    for (const rFn of [rngLow, rngZero]) {
+      for (const gd of [-4000, -2000, 0, 2000]) {
+        const res = def.evaluate({
+          player: { ign: k.toUpperCase(), ovr: 85, d: 3, morale: -2, traitState: { diceFace: 3, rerolledMid: true } },
+          stageGroup: 2,
+          choiceId: 'FORCE_BARON',
+          enemyChoiceId: 'DIVE_SIDELANE',
+          teamGoldDiff: gd,
+          laneOppOvr: 90,
+          tCtx: { isWorldsKnockout: true, isInternational: true, isSummer: true, isSpring: false, isBo5Late: true },
+          rng: rFn,
+        }) || {};
+        assert.ok((res.moraleHint || 0) >= 0, `Star trait ${k} must NOT force negative moraleHint every wave`);
+        assert.ok((res.deathWeightMult || 1) <= 1.40, `Star trait ${k} deathWeightMult (${res.deathWeightMult}) must stay <= 1.40`);
+      }
+    }
+  }
+
+  // 2. ON（狂辅）特性精准校验：-2000G 绝不提前红温变菜，仅 stageGroup>=1 且 <= -3000G 进入温和搏命态（不扣对线、轻扣团战、无负面心态）
+  const onMidBehind = STAR_PLAYER_TRAITS.on.evaluate({
+    player: { ign: 'ON', ovr: 85, morale: 0 },
+    stageGroup: 0,
+    teamGoldDiff: -2000,
+  });
+  assert.equal(onMidBehind.shortBadge, '😈寻机', 'ON at -2000G in early game must stay normal 😈寻机, NOT tilt');
+  const onEarlyHugeBehind = STAR_PLAYER_TRAITS.on.evaluate({
+    player: { ign: 'ON', ovr: 85, morale: 0 },
+    stageGroup: 0,
+    teamGoldDiff: -3500,
+  });
+  assert.equal(onEarlyHugeBehind.shortBadge, '😈寻机', 'ON in stageGroup 0 (first 11m) must NOT enter tilted mode');
+  const onDeepBehind = STAR_PLAYER_TRAITS.on.evaluate({
+    player: { ign: 'ON', ovr: 85, morale: 0 },
+    stageGroup: 1,
+    teamGoldDiff: -3200,
+  });
+  assert.ok(onDeepBehind.laneBonus >= 0 && onDeepBehind.fightBonus >= -1.0, 'ON behind must NOT gut lane/fight stats');
+  assert.ok((onDeepBehind.deathWeightMult || 1) <= 1.30 && !(onDeepBehind.moraleHint < 0));
+
+  // 3. 100% 还原玩家实测场景：双方全 85 OVR、我方前期阵（ON辅助） vs 敌方后期阵（运营教练），控资源 + 拿小龙 + 稳健发育 + 龙塔置换 + 大龙
+  const mkPlayer = (role, ign, champId, champName, isProtag = false) => ({
+    role,
+    ign,
+    fullName: ign,
+    champId,
+    champName,
+    ovr: 85,
+    condition: 95,
+    proficiency: 85,
+    isProtagonist: isProtag,
+    ability: { 进攻: 85, 防守: 85, 操作: 85, 意识: 85, 发育: 85, 支援: 85, 团战: 85, 沟通: 85, 反应: 85, 适应: 85 },
+  });
+
+  let peacefulZeroKillChecked = 0;
+  let baronVsDefendChecked = 0;
+  let dragonVsCrossChecked = 0;
+
+  const mech15 = resolveSeasonMechanics('S15', '2025-07-01');
+  for (let s = 0; s < 24; s++) {
+    const sim = createSimState({
+      matchMeta: { tournament: '2025 LPL 夏季赛', round: '常规赛', bo: 'BO3', blueTag: 'BLG', redTag: 'JDG', seasonId: 'S15', region: 'LPL' },
+      mechanics: mech15,
+      userSide: 'BLUE',
+      userRole: 'MID',
+      realismMode: 'REALISTIC',
+      seed: 25600 + s * 73,
+      coaches: {
+        RED: { ign: 'Homme', coachStats: { macro: 92, adapt: 90, style: '韩式运营稳健' } },
+      },
+      bluePlayers: [
+        mkPlayer('TOP', 'Bin', 'Renekton', '荒漠屠夫'),
+        mkPlayer('JUG', 'Wei', 'LeeSin', '盲僧'),
+        mkPlayer('MID', 'Player', 'Leblanc', '诡术妖姬', true),
+        mkPlayer('ADC', 'Elk', 'Lucian', '圣枪游侠'),
+        mkPlayer('SUP', 'ON', 'Nautilus', '深海泰坦'),
+      ],
+      redPlayers: [
+        mkPlayer('TOP', 'Ale', 'Ornn', '山隐之焰'),
+        mkPlayer('JUG', 'Xun', 'Sejuani', '北地之怒'),
+        mkPlayer('MID', 'Scout', 'Azir', '沙漠皇帝'),
+        mkPlayer('ADC', 'Peyz', 'Jinx', '暴走萝莉'),
+        mkPlayer('SUP', 'Missing', 'Lulu', '仙灵女巫'),
+      ],
+    });
+
+    // Wave 0 (4m 控资源) & Wave 1 (8m 拿小龙)
+    const r0 = stepSimNode(sim, 'JUNGLE_OBJECTIVE');
+    const r1 = stepSimNode(sim, 'CONTEST_DRAGON');
+    // 如果是 0:0 零击杀，控资源+拿首龙后我方绝不可能像旧版一样莫名落后 2000G！
+    if (sim.teams.BLUE.kills === 0 && sim.teams.RED.kills === 0) {
+      const diff8m = sim.teams.BLUE.gold - sim.teams.RED.gold;
+      assert.ok(diff8m > -900, `Seed ${s}: 0-0 after taking river + early objective must NOT be down 2000G, got ${diff8m}G`);
+    }
+
+    // Wave 2 (11m 稳健发育)
+    const r2 = stepSimNode(sim, 'SAFE_FARM');
+    for (const r of [r0, r1, r2]) {
+      const ev = r.event;
+      if (ev.kills.length === 0) {
+        peacefulZeroKillChecked += 1;
+        // 零阵亡和平波绝不能出现“送先手 / 暴毙 / 被秒 / 白给 / 肉身开团 / 极限反杀”穿帮战报！
+        assert.equal(/送先手|脱节|暴毙|被秒|白给|遭军训|高危开团|肉身开团|极限反杀/.test(ev.summary), false, `Zero-kill wave must NOT print combat/int trait text: ${ev.summary}`);
+        for (const pt of ev.playerTraits || []) {
+          assert.equal(Boolean(pt.isMacroSafe), true, `Zero-kill wave only allows macro-safe traits, got ${pt.badge}`);
+        }
+      }
+    }
+
+    // 推进到 MID_1 (nodeIndex 3, 14m) 校验 CONTEST_DRAGON vs CROSS_MAP_TRADE 不吞小龙
+    const dragBefore14 = sim.teams.BLUE.dragons;
+    const r3 = stepSimNode(sim, 'CONTEST_DRAGON');
+    if (r3.event.isMacroExchange && r3.event.enemyChoice.includes('换')) {
+      dragonVsCrossChecked += 1;
+      assert.equal(sim.teams.BLUE.dragons, dragBefore14 + 1, 'CONTEST_DRAGON vs CROSS_MAP_TRADE must grant +1 dragon, NOT swallow it!');
+    }
+
+    // 继续推进到 BARON_2 (nodeIndex 7, 26m) 校验 FORCE_BARON vs DEFEND_SCALE 拿大龙绝不被守线方倒挂反赚 +800G
+    stepSimNode(sim, 'CONTEST_HERALD');
+    stepSimNode(sim, 'POKE_SIEGE');
+    stepSimNode(sim, 'CONTEST_DRAGON');
+    const preBaronDiff = sim.teams.BLUE.gold - sim.teams.RED.gold;
+    const preBarons = sim.teams.BLUE.barons;
+    const r7 = stepSimNode(sim, 'FORCE_BARON');
+    if (r7.event.isMacroExchange && sim.teams.BLUE.barons > preBarons) {
+      baronVsDefendChecked += 1;
+      const postBaronDiff = sim.teams.BLUE.gold - sim.teams.RED.gold;
+      const baronSwing = postBaronDiff - preBaronDiff;
+      assert.ok(baronSwing >= 400, `Taking Baron vs DEFEND_SCALE must gain net gold (>= +400G), NOT lose -800G! got ${baronSwing}G`);
+    }
+  }
+
+  assert.ok(peacefulZeroKillChecked >= 6, `Expected >=6 zero-kill waves audited, got ${peacefulZeroKillChecked}`);
+  assert.ok(dragonVsCrossChecked >= 1, `Expected >=1 CONTEST_DRAGON vs CROSS_MAP_TRADE audited, got ${dragonVsCrossChecked}`);
+  assert.ok(baronVsDefendChecked >= 1, `Expected >=1 FORCE_BARON vs DEFEND_SCALE audited, got ${baronVsDefendChecked}`);
+});

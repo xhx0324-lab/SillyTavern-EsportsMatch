@@ -155,13 +155,12 @@ export const STAR_PLAYER_TRAITS = {
       return {
         badge: '🎲 摇出「333」失误波动',
         shortBadge: '🎲333',
-        laneBonus: -3.4,
-        fightBonus: -2.8,
-        deathWeightMult: 1.35,
-        moraleHint: -1,
+        laneBonus: -1.6,
+        fightBonus: -1.4,
+        deathWeightMult: 1.22,
         callout: `${player.ign} 骰子意外摇出「333」！对线走位出现破绽，团战进场略显犹豫！`,
         danmaku: `坏了，今天是333形态的369！`,
-        triggerChance: 0.65,
+        triggerChance: 0.58,
       };
     },
   },
@@ -179,10 +178,10 @@ export const STAR_PLAYER_TRAITS = {
           shortBadge: '💔小心脏',
           laneBonus: 2.2,
           csMult: 1.16,
-          fightBonus: -3.8,
+          fightBonus: -2.1,
           callout: `${player.ign} 补刀经济依旧全场领跑，但世界赛淘汰赛关键团略显保守不敢先手开团！`,
           danmaku: `超威补刀领先40刀，但关键团怎么不敢上啊！`,
-          triggerChance: 0.72,
+          triggerChance: 0.68,
         };
       }
       return {
@@ -221,12 +220,12 @@ export const STAR_PLAYER_TRAITS = {
         return {
           badge: '🍂 夏之虎帝·状态起伏',
           shortBadge: '🍂夏捞',
-          laneBonus: -2.0,
-          fightBonus: -1.6,
-          varianceMult: 1.25,
+          laneBonus: -0.8,
+          fightBonus: -0.8,
+          varianceMult: 1.18,
           callout: `盛夏来临，${player.ign} 状态略显起伏，对线节奏偶有断档！`,
           danmaku: `夏天一到虎帝就犯困，经典夏之捞比模式启动`,
-          triggerChance: 0.52,
+          triggerChance: 0.45,
         };
       }
       return {
@@ -281,20 +280,20 @@ export const STAR_PLAYER_TRAITS = {
     icon: '⚔️',
     name: '剑走偏锋（天神 or 0-8）',
     shortTag: '⚔️修罗',
-    varianceMult: 1.35,
+    varianceMult: 1.25,
     voiceStyle: 'top_carry',
     evaluate({ player, enemyChoiceId, stageGroup, rng }) {
       const ganked = (stageGroup <= 1 && (enemyChoiceId === 'JUNGLE_OBJECTIVE' || enemyChoiceId === 'DIVE_SIDELANE' || enemyChoiceId === 'PICK_OFF'));
-      if (ganked && rng() < 0.58) {
+      if (ganked && rng() < 0.50) {
         return {
           badge: '💀 极致压线遭军训（0-8 预警）',
           shortBadge: '💀遭抓',
-          laneBonus: -3.2,
-          fightBonus: -2.6,
-          deathWeightMult: 1.65,
+          laneBonus: -1.6,
+          fightBonus: -1.2,
+          deathWeightMult: 1.38,
           callout: `${player.ign} 依旧无视打野强压塔前，惨遭敌方中野连环军训强杀！`,
           danmaku: `晒哥又被军训了！不交闪不插眼，经典的TheShy！`,
-          triggerChance: 0.75,
+          triggerChance: 0.72,
         };
       }
       return {
@@ -316,19 +315,19 @@ export const STAR_PLAYER_TRAITS = {
     name: '赌命闪现向前（大心脏双刃剑）',
     shortTag: '⚡赌命AD',
     tiltImmune: true,
-    varianceMult: 1.28,
+    varianceMult: 1.22,
     voiceStyle: 'adc_aggro',
     evaluate({ player, stageGroup, rng }) {
-      if (stageGroup >= 1 && rng() < 0.36) {
+      if (stageGroup >= 1 && rng() < 0.34) {
         return {
           badge: '💀 激进走位·闪现吃控暴毙',
           shortBadge: '💀暴毙',
           laneBonus: 1.2,
-          fightBonus: -3.6,
-          deathWeightMult: 1.6,
+          fightBonus: -1.2,
+          deathWeightMult: 1.38,
           callout: `${player.ign} 团战走位过于激进吃满先手控制，惨遭集火瞬秒！`,
           danmaku: `阿水怎么又闪现接技能了？！经典装杯暴毙哈哈哈`,
-          triggerChance: 0.72,
+          triggerChance: 0.68,
         };
       }
       return {
@@ -351,18 +350,17 @@ export const STAR_PLAYER_TRAITS = {
     shortTag: '🔥狂小狗',
     voiceStyle: 'adc_aggro',
     evaluate({ player, stageGroup, teamGoldDiff }) {
-      const tilted = player.d >= 2 || teamGoldDiff <= -3500 || (player.morale || 0) <= -1;
+      const tilted = player.d >= 3 || teamGoldDiff <= -3800 || (player.morale || 0) <= -2;
       if (tilted && stageGroup >= 1) {
         return {
           badge: '🌡️ 局势焦灼·耳根红温上头',
           shortBadge: '🌡️红温',
           laneBonus: 1.6,
-          fightBonus: -2.8,
-          deathWeightMult: 1.35,
-          moraleHint: -1,
+          fightBonus: -1.2,
+          deathWeightMult: 1.22,
           callout: `战局落后令 ${player.ign} 明显红温急躁，强行寻机换血反被对手抓住破绽！`,
           danmaku: `坏了坏了，澡子哥脸红了，要红温上头了！`,
-          triggerChance: 0.65,
+          triggerChance: 0.58,
         };
       }
       return {
@@ -492,11 +490,11 @@ export const STAR_PLAYER_TRAITS = {
         return {
           badge: '🐾 世界赛淘汰赛·节奏发软',
           shortBadge: '🐾外战软',
-          laneBonus: -1.6,
-          fightBonus: -2.6,
+          laneBonus: -0.8,
+          fightBonus: -1.4,
           callout: `一到世界赛淘汰赛，${player.ign} 野区进攻性骤减，节奏被对手反客为主！`,
           danmaku: `小花生内战猛如虎，一到世界赛就隐身了`,
-          triggerChance: 0.62,
+          triggerChance: 0.58,
         };
       }
       return {
@@ -517,10 +515,10 @@ export const STAR_PLAYER_TRAITS = {
     icon: '🔥',
     name: '神经刀 FMVP 野王',
     shortTag: '🔥神经刀',
-    varianceMult: 1.38,
+    varianceMult: 1.26,
     voiceStyle: 'jg_aggro',
     evaluate({ player, rng }) {
-      if (rng() < 0.56) {
+      if (rng() < 0.58) {
         return {
           badge: '🔥 FMVP 附体·绝命开团',
           shortBadge: '🔥FMVP',
@@ -534,12 +532,12 @@ export const STAR_PLAYER_TRAITS = {
       return {
         badge: '💥 盲目入侵·强行开团白给',
         shortBadge: '💥上头',
-        laneBonus: -2.5,
-        fightBonus: -3.2,
-        deathWeightMult: 1.45,
+        laneBonus: -1.2,
+        fightBonus: -1.6,
+        deathWeightMult: 1.30,
         callout: `${player.ign} 孤身深入敌方野区强找机会，脱节反被包围白给！`,
         danmaku: `宁王在干嘛？？竞速送人头呢？`,
-        triggerChance: 0.55,
+        triggerChance: 0.52,
       };
     },
   },
@@ -549,7 +547,7 @@ export const STAR_PLAYER_TRAITS = {
     icon: '🌊',
     name: '敏感神经刀 FMVP',
     shortTag: '🌊神经刀',
-    varianceMult: 1.25,
+    varianceMult: 1.20,
     voiceStyle: 'jg_aggro',
     evaluate({ player, teamGoldDiff }) {
       if ((player.morale || 0) >= 1 || teamGoldDiff >= 1500) {
@@ -564,15 +562,15 @@ export const STAR_PLAYER_TRAITS = {
           triggerChance: 0.56,
         };
       }
-      if ((player.morale || 0) <= -1 || teamGoldDiff <= -2500) {
+      if ((player.morale || 0) <= -2 || teamGoldDiff <= -3000) {
         return {
           badge: '🌧️ 心态承压·节奏隐身',
           shortBadge: '🌧️承压',
-          laneBonus: -2.2,
-          fightBonus: -2.8,
+          laneBonus: -1.0,
+          fightBonus: -1.4,
           callout: `局势不利让 ${player.ign} 显得压力沉重，野区动作变形陷入被动！`,
           danmaku: `坏了，小天又开始自闭隐身了`,
-          triggerChance: 0.56,
+          triggerChance: 0.52,
         };
       }
       return { badge: '🌊 稳控节奏', shortBadge: '🌊节奏', laneBonus: 1.4, fightBonus: 1.5, triggerChance: 0.25 };
@@ -754,9 +752,9 @@ export const STAR_PLAYER_TRAITS = {
     icon: '😈',
     name: '顺风装杯神开 / 逆风易上头',
     shortTag: '😈狂辅',
-    varianceMult: 1.28,
+    varianceMult: 1.18,
     voiceStyle: 'sup_roam',
-    evaluate({ player, teamGoldDiff }) {
+    evaluate({ player, stageGroup, teamGoldDiff }) {
       if (teamGoldDiff >= 1200) {
         return {
           badge: '😈 顺风狂亮标·神级绕后开团',
@@ -768,17 +766,16 @@ export const STAR_PLAYER_TRAITS = {
           triggerChance: 0.58,
         };
       }
-      if (teamGoldDiff <= -1500) {
+      if (stageGroup >= 1 && teamGoldDiff <= -3000) {
         return {
-          badge: '💢 逆风急躁·脱节送先手',
-          shortBadge: '💢急了',
-          laneBonus: -1.8,
-          fightBonus: -3.0,
-          deathWeightMult: 1.5,
-          moraleHint: -1,
-          callout: `落后让 ${player.ign} 明显上头，强行脸探草丛先手被秒！`,
-          danmaku: `ON逆风又开始犯病送先手了！稳一稳啊！`,
-          triggerChance: 0.58,
+          badge: '💢 逆风强找先手·高危开团',
+          shortBadge: '💢搏命',
+          laneBonus: 0,
+          fightBonus: -0.8,
+          deathWeightMult: 1.28,
+          callout: `大劣势下 ${player.ign} 强行探草寻觅先手开团机会，风险拉满惨遭集火！`,
+          danmaku: `ON逆风太想找机会开团了，这波脸探草丛好险！`,
+          triggerChance: 0.45,
         };
       }
       return { badge: '😈 激进寻机', shortBadge: '😈寻机', laneBonus: 1.5, fightBonus: 1.8, triggerChance: 0.25 };
@@ -1017,10 +1014,10 @@ export const STAR_PLAYER_TRAITS = {
     icon: '🌶️',
     name: '绝食型绝命开团',
     shortTag: '🌶️绝命野',
-    varianceMult: 1.35,
+    varianceMult: 1.25,
     voiceStyle: 'jg_aggro',
     evaluate({ player, rng }) {
-      if (rng() < 0.62) {
+      if (rng() < 0.64) {
         return {
           badge: '🌶️ 绝食刷人·无解绕后强开',
           shortBadge: '🌶️绝命开',
@@ -1035,12 +1032,12 @@ export const STAR_PLAYER_TRAITS = {
       return {
         badge: '🌶️ 绝命冲阵遭反包',
         shortBadge: '🌶️上头',
-        laneBonus: -1.8,
-        fightBonus: -2.6,
-        deathWeightMult: 1.5,
+        laneBonus: -0.9,
+        fightBonus: -1.3,
+        deathWeightMult: 1.32,
         callout: `${player.ign} 强行入侵找机会被敌方提前落位反蹲！`,
         danmaku: `经典锅老师，不是开死对面就是开死自己`,
-        triggerChance: 0.50,
+        triggerChance: 0.46,
       };
     },
   },
@@ -1091,10 +1088,10 @@ export const STAR_PLAYER_TRAITS = {
     icon: '🃏',
     name: '双面法王（Claps / Craps）',
     shortTag: '🃏法王',
-    varianceMult: 1.35,
+    varianceMult: 1.25,
     voiceStyle: 'mid_roam',
     evaluate({ player, rng }) {
-      if (rng() < 0.62) {
+      if (rng() < 0.64) {
         return {
           badge: '🃏 Claps 降临·欧洲法王接管',
           shortBadge: '🃏Claps',
@@ -1108,12 +1105,12 @@ export const STAR_PLAYER_TRAITS = {
       return {
         badge: '🃏 Craps 附体·离谱失误',
         shortBadge: '🃏Craps',
-        laneBonus: -2.6,
-        fightBonus: -3.2,
-        deathWeightMult: 1.45,
+        laneBonus: -1.3,
+        fightBonus: -1.6,
+        deathWeightMult: 1.28,
         callout: `${player.ign} 突然切换「Craps」形态，激进走位白给关键节奏！`,
         danmaku: `哈哈哈Claps一秒变Craps，经典欧洲节目效果！`,
-        triggerChance: 0.56,
+        triggerChance: 0.52,
       };
     },
   },
@@ -1123,19 +1120,19 @@ export const STAR_PLAYER_TRAITS = {
     icon: '🎢',
     name: '联赛重拳 / 外战过山车',
     shortTag: '🎢过山车',
-    varianceMult: 1.3,
+    varianceMult: 1.22,
     voiceStyle: 'top_tank',
     evaluate({ player, tCtx, rng }) {
-      if (tCtx.isInternational && rng() < 0.55) {
+      if (tCtx.isInternational && rng() < 0.50) {
         return {
           badge: '🎢 国际赛过山车·迷之送头',
           shortBadge: '🎢犯病',
-          laneBonus: -2.4,
-          fightBonus: -3.0,
-          deathWeightMult: 1.45,
+          laneBonus: -1.2,
+          fightBonus: -1.5,
+          deathWeightMult: 1.28,
           callout: `${player.ign} 国际赛老毛病发作，上路离奇被单杀或团战脱节！`,
           danmaku: `多兰又开始给对面送温暖了！经典外战过山车`,
-          triggerChance: 0.60,
+          triggerChance: 0.56,
         };
       }
       return {
@@ -1412,10 +1409,10 @@ const GENERIC_TRAITS = {
     }),
   },
   COINFLIP: {
-    id: 'GEN_COINFLIP', icon: '🎲', name: '神经刀', shortTag: '🎲神经刀', varianceMult: 1.26, voiceStyle: 'aggro',
-    evaluate: ({ player, rng }) => rng() < 0.54
-      ? { badge: '🎲 神经刀爆发·上限拉满', shortBadge: '🎲爆种', laneBonus: 3.0, fightBonus: 3.2, callout: `${player.ign} 突然触发爆种手感，打出超乎预期的神级操作！`, triggerChance: 0.42 }
-      : { badge: '🎲 神经刀失误·冒进白给', shortBadge: '🎲波动', laneBonus: -2.0, fightBonus: -2.2, deathWeightMult: 1.35, callout: `${player.ign} 状态突然起伏，走位激进露出破绽！`, triggerChance: 0.36 },
+    id: 'GEN_COINFLIP', icon: '🎲', name: '神经刀', shortTag: '🎲神经刀', varianceMult: 1.18, voiceStyle: 'aggro',
+    evaluate: ({ player, rng }) => rng() < 0.56
+      ? { badge: '🎲 神经刀爆发·上限拉满', shortBadge: '🎲爆种', laneBonus: 2.8, fightBonus: 3.0, callout: `${player.ign} 突然触发爆种手感，打出超乎预期的神级操作！`, triggerChance: 0.40 }
+      : { badge: '🎲 神经刀波动·走位激进', shortBadge: '🎲波动', laneBonus: -1.0, fightBonus: -1.1, deathWeightMult: 1.22, callout: `${player.ign} 状态突然起伏，走位激进露出破绽！`, triggerChance: 0.34 },
   },
   LATE_SCALER: {
     id: 'GEN_SCALER', icon: '⏳', name: '慢热大核', shortTag: '⏳大核', voiceStyle: 'carry',
@@ -1479,16 +1476,16 @@ const PROTAG_ADV_MAP = [
 ];
 
 const PROTAG_WEAK_MAP = [
-  { key: '防Gank差', icon: '⚠️', shortTag: '⚠️易被抓', apply: (ctx) => (ctx.enemyChoiceId === 'JUNGLE_OBJECTIVE' || ctx.enemyChoiceId === 'PICK_OFF' || ctx.enemyChoiceId === 'DIVE_SIDELANE') ? { laneBonus: -2.8, deathWeightMult: 1.35, badge: '⚠️ 主角弱点「防Gank差」暴露 · 压线过深被抓' } : null },
-  { key: '视野习惯差', icon: '⚠️', shortTag: '⚠️缺视野', apply: (ctx) => OBJ_CHOICES.has(ctx.choiceId) ? { objBonus: -2.2, fightBonus: -1.4, badge: '⚠️ 主角弱点「视野习惯差」暴露 · 河道漆黑吃亏' } : null },
-  { key: '支援慢半拍', icon: '⚠️', shortTag: '⚠️支援慢', apply: (ctx) => (ctx.choiceId === 'JUNGLE_OBJECTIVE' || ctx.choiceId === 'DIVE_SIDELANE') ? { fightBonus: -2.2, badge: '⚠️ 主角弱点「支援慢半拍」· 河道碰撞晚到一步' } : null },
-  { key: '团战站位激进', icon: '⚠️', shortTag: '⚠️易暴毙', apply: (ctx) => ctx.stageGroup >= 1 ? { fightBonus: -1.8, deathWeightMult: 1.38, badge: '⚠️ 主角弱点「团战站位激进」· 靠前吃控险些暴毙' } : null },
-  { key: '团战站位保守', icon: '⚠️', shortTag: '⚠️偏保守', apply: (ctx) => ctx.stageGroup >= 1 ? { fightBonus: -2.0, killWeightMult: 0.82, badge: '⚠️ 主角弱点「团战站位保守」· 输出略显畏缩' } : null },
-  { key: '开团脱节', icon: '⚠️', shortTag: '⚠️易脱节', apply: (ctx) => AGGRO_CHOICES.has(ctx.choiceId) ? { fightBonus: -2.4, badge: '⚠️ 主角弱点「开团脱节」· 先手进场队友没跟上' } : null },
-  { key: '技能命中波动', icon: '⚠️', shortTag: '⚠️手感稳差', apply: (ctx) => ctx.rng() < 0.42 ? { fightBonus: -2.4, laneBonus: -1.5, badge: '⚠️ 主角弱点「技能命中波动」· 关键技能空掉' } : null },
-  { key: '心态易崩', icon: '💢', shortTag: '💢易红温', apply: (ctx) => (ctx.player.d >= 2 || ctx.teamGoldDiff <= -2000) ? { fightBonus: -2.6, moraleHint: -1, badge: '💢 主角弱点「心态易崩」触发 · 连失节奏操作变形' } : null },
-  { key: '沟通障碍', icon: '⚠️', shortTag: '⚠️缺沟通', apply: () => ({ teamAura: -1.4, badge: '⚠️ 主角弱点「沟通障碍」· 队内报点配合略显生涩' }) },
-  { key: '兵线理解差', icon: '⚠️', shortTag: '⚠️兵线差', apply: (ctx) => ctx.stageGroup <= 1 ? { csMult: 0.90, laneBonus: -1.8, badge: '⚠️ 主角弱点「兵线理解差」· 回城时机亏掉兵线' } : null },
+  { key: '防Gank差', icon: '⚠️', shortTag: '⚠️易被抓', apply: (ctx) => (ctx.enemyChoiceId === 'JUNGLE_OBJECTIVE' || ctx.enemyChoiceId === 'PICK_OFF' || ctx.enemyChoiceId === 'DIVE_SIDELANE') ? { laneBonus: -1.8, deathWeightMult: 1.22, badge: '⚠️ 主角弱点「防Gank差」暴露 · 压线过深被抓' } : null },
+  { key: '视野习惯差', icon: '⚠️', shortTag: '⚠️缺视野', apply: (ctx) => OBJ_CHOICES.has(ctx.choiceId) ? { objBonus: -1.6, fightBonus: -1.0, badge: '⚠️ 主角弱点「视野习惯差」暴露 · 河道漆黑吃亏' } : null },
+  { key: '支援慢半拍', icon: '⚠️', shortTag: '⚠️支援慢', apply: (ctx) => (ctx.choiceId === 'JUNGLE_OBJECTIVE' || ctx.choiceId === 'DIVE_SIDELANE') ? { fightBonus: -1.4, badge: '⚠️ 主角弱点「支援慢半拍」· 河道碰撞晚到一步' } : null },
+  { key: '团战站位激进', icon: '⚠️', shortTag: '⚠️易暴毙', apply: (ctx) => ctx.stageGroup >= 1 ? { fightBonus: -1.0, deathWeightMult: 1.24, badge: '⚠️ 主角弱点「团战站位激进」· 靠前吃控险些暴毙' } : null },
+  { key: '团战站位保守', icon: '⚠️', shortTag: '⚠️偏保守', apply: (ctx) => ctx.stageGroup >= 1 ? { fightBonus: -1.4, killWeightMult: 0.85, badge: '⚠️ 主角弱点「团战站位保守」· 输出略显畏缩' } : null },
+  { key: '开团脱节', icon: '⚠️', shortTag: '⚠️易脱节', apply: (ctx) => AGGRO_CHOICES.has(ctx.choiceId) ? { fightBonus: -1.5, badge: '⚠️ 主角弱点「开团脱节」· 先手进场队友没跟上' } : null },
+  { key: '技能命中波动', icon: '⚠️', shortTag: '⚠️手感稳差', apply: (ctx) => ctx.rng() < 0.38 ? { fightBonus: -1.5, laneBonus: -1.0, badge: '⚠️ 主角弱点「技能命中波动」· 关键技能空掉' } : null },
+  { key: '心态易崩', icon: '💢', shortTag: '💢易红温', apply: (ctx) => (ctx.player.d >= 3 || ctx.teamGoldDiff <= -3000) ? { fightBonus: -1.4, badge: '💢 主角弱点「心态易崩」触发 · 连失节奏操作变形' } : null },
+  { key: '沟通障碍', icon: '⚠️', shortTag: '⚠️缺沟通', apply: () => ({ teamAura: -1.0, badge: '⚠️ 主角弱点「沟通障碍」· 队内报点配合略显生涩' }) },
+  { key: '兵线理解差', icon: '⚠️', shortTag: '⚠️兵线差', apply: (ctx) => ctx.stageGroup <= 1 ? { csMult: 0.92, laneBonus: -1.2, badge: '⚠️ 主角弱点「兵线理解差」· 回城时机亏掉兵线' } : null },
 ];
 
 /**
@@ -1663,6 +1660,9 @@ export function evaluatePlayerTraitForWave({
 
     if (hits.length && rng() < 0.46) {
       const top = hits.sort((a, b) => b.score - a.score)[0];
+      const badgeTxt = `${top.badge}`;
+      const requiresDeath = top.isWeak && /被抓|暴毙|送|白给|脱节/.test(badgeTxt);
+      const isMacroSafe = !top.isWeak && /补刀|稳健|发育|视野|控图|抗压|止损|兵线|边线|指挥/.test(badgeTxt);
       base.triggered = {
         side: player.side,
         playerIgn: player.ign,
@@ -1673,6 +1673,8 @@ export function evaluatePlayerTraitForWave({
         callout: `${player.fullName} 触发 ${top.badge}！`,
         danmaku: top.isWeak ? `${player.ign}老毛病又犯了，这波被抓到弱点了！` : `${player.ign}这波基本功细节拉满！`,
         isNegative: top.isWeak,
+        requiresDeath,
+        isMacroSafe,
         priority: top.score + 1.2,
       };
     }
@@ -1697,6 +1699,11 @@ export function evaluatePlayerTraitForWave({
   const chance = res.triggerChance ?? (prof.source === 'star' ? 0.52 : 0.28);
   if (res.badge && res.callout && rng() < chance) {
     const mag = Math.abs(base.fightBonus) + Math.abs(base.laneBonus) + Math.abs(base.objBonus) + Math.abs(base.teamAura);
+    const fullTxt = `${res.badge} ${res.callout}`;
+    const isNegative = (base.fightBonus + base.laneBonus) < -0.4 || (base.deathWeightMult || 1) >= 1.2;
+    const requiresDeath = isNegative && /被秒|暴毙|送先手|白给|送头|0-8|遭抓|反包|高危开团|被单杀|被抓|军训/.test(fullTxt);
+    const hasCombatText = /开团|单杀|反杀|收割|暴毙|被秒|白给|送头|送先手|高危开团|越塔|抢龙|冲阵|绕后|军训|斩杀|追杀|换血|脸探|对拼|决战/.test(fullTxt);
+    const isMacroSafe = !isNegative && !hasCombatText && /补刀|发育|控图|反蹲|运营|切屏|指挥|抗压|兵线|视野|稳健|节奏|刷野|粘合/.test(fullTxt);
     base.triggered = {
       side: player.side,
       playerIgn: player.ign,
@@ -1706,7 +1713,9 @@ export function evaluatePlayerTraitForWave({
       badge: res.badge,
       callout: res.callout,
       danmaku: res.danmaku || '',
-      isNegative: (base.fightBonus + base.laneBonus) < -0.5,
+      isNegative,
+      requiresDeath,
+      isMacroSafe,
       priority: mag + (prof.source === 'star' ? 3.5 : 0.5),
     };
   }
@@ -1781,18 +1790,20 @@ export function generateTeammateVoiceCall({ sim, node, rng = Math.random }) {
     MID: new Set([]),
   };
 
-  // 1. 先按真实局势 + 队内综合条件选出最像职业队主指挥的发声队友（大崩盘战绩者大幅降权）
+  // 1. 先按真实局势 + 队内综合条件选出最像职业队主指挥的发声队友（大崩盘战绩者与上一波刚发过言者降权，杜绝同一人霸麦复读）
+  const prevCallerIgn = sim.activeVoiceCall?.callerIgn || '';
   const caller = [...teammates].sort((a, b) => {
     const score = (p) => {
       const kdaBad = (p.d >= 3 && p.k === 0 && p.a <= 1) || (p.d - p.k >= 3);
-      let s = (p.ovr || 80) * 0.22 + (p.morale || 0) * 2.5 + rng() * 10;
-      if (p.role === 'JUG' || p.role === 'SUP') s += 9;
-      else if (p.role === 'MID') s += 4;
-      else if (p.role === 'ADC') s -= 3; // ADC 除非大核发力或指挥型，否则少抢前期开团麦
-      if (p.traitProfile?.source === 'star') s += 3;
-      if (/指挥|大脑|老队长|大脑/.test(p.traitProfile?.name || '')) s += 7;
+      let s = (p.ovr || 80) * 0.22 + (p.morale || 0) * 3.0 + rng() * 11;
+      if (p.role === 'JUG' || p.role === 'SUP') s += 6;
+      else if (p.role === 'MID') s += 4.5;
+      else if (p.role === 'TOP') s += 2;
+      else if (p.role === 'ADC') s -= 1.5;
+      if (p.traitProfile?.source === 'star') s += 2;
+      if (/指挥|大脑|老队长/.test(p.traitProfile?.name || '')) s += 6;
+      if (prevCallerIgn && p.ign === prevCallerIgn) s -= 9;
       if (kdaBad) s -= 16;
-      // 如果这波节点没有任何适合 ADC 喊的选项，降低 ADC 抢麦权重
       const forbid = ROLE_FORBIDDEN_CHOICES[p.role];
       if (forbid && choices.every((c) => forbid.has(c.id))) s -= 20;
       return s;
@@ -1833,16 +1844,17 @@ export function generateTeammateVoiceCall({ sim, node, rng = Math.random }) {
       if (MACRO_CHOICES.has(ch.id) || ch.id === 'COUNTER_ENGAGE' || (ch.id === 'PICK_OFF' && caller.role !== 'ADC')) sc += 6;
       if (ch.id === 'DIVE_SIDELANE' || ch.id === 'ALL_IN_ENGAGE') sc -= 5;
     } else {
-      // 均势局看资源点与选手风格
-      if (mySoulPoint && (ch.id === 'CONTEST_DRAGON' || ch.id === 'SMITE_OBJECTIVE')) sc += 6;
-      if (OBJ_CHOICES.has(ch.id)) sc += 3;
+      // 均势局均衡兼顾发育、压线与资源点，避免无脑复读喊拿龙
+      if (mySoulPoint && (ch.id === 'CONTEST_DRAGON' || ch.id === 'SMITE_OBJECTIVE')) sc += 5;
+      if (OBJ_CHOICES.has(ch.id)) sc += 1.6;
+      if (MACRO_CHOICES.has(ch.id) && stageGroup <= 1) sc += 1.2;
     }
 
-    if (caller.role === 'ADC' && (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE' || ch.id === 'COUNTER_ENGAGE' || ch.id === 'POKE_SIEGE')) sc += 5;
-    if (caller.role === 'TOP' && (ch.id === 'CROSS_MAP_TRADE' || ch.id === 'BASE_RACE' || ch.id === 'DIVE_SIDELANE')) sc += 4;
-    if ((caller.role === 'JUG' || caller.role === 'SUP') && (OBJ_CHOICES.has(ch.id) || ch.id === 'PICK_OFF' || ch.id === 'COUNTER_ENGAGE')) sc += 4;
-    if ((style.includes('aggro') || style.includes('carry')) && !isBigBehind && AGGRO_CHOICES.has(ch.id)) sc += 3.5;
-    if ((style.includes('brain') || style.includes('control') || style.includes('captain')) && (OBJ_CHOICES.has(ch.id) || ch.id === 'COUNTER_ENGAGE')) sc += 3.5;
+    if (caller.role === 'ADC' && (ch.id === 'SAFE_FARM' || ch.id === 'DEFEND_SCALE' || ch.id === 'COUNTER_ENGAGE' || ch.id === 'POKE_SIEGE')) sc += 4.5;
+    if (caller.role === 'TOP' && (ch.id === 'CROSS_MAP_TRADE' || ch.id === 'BASE_RACE' || ch.id === 'DIVE_SIDELANE' || ch.id === 'AGGRESSIVE_LANE')) sc += 3.5;
+    if ((caller.role === 'JUG' || caller.role === 'SUP') && (OBJ_CHOICES.has(ch.id) || ch.id === 'PICK_OFF' || ch.id === 'COUNTER_ENGAGE' || ch.id === 'DIVE_SIDELANE')) sc += 2.0;
+    if ((style.includes('aggro') || style.includes('carry')) && !isBigBehind && AGGRO_CHOICES.has(ch.id)) sc += 3.0;
+    if ((style.includes('brain') || style.includes('control') || style.includes('captain')) && (OBJ_CHOICES.has(ch.id) || ch.id === 'COUNTER_ENGAGE' || MACRO_CHOICES.has(ch.id))) sc += 2.5;
 
     if (sc > bestScore) {
       bestScore = sc;

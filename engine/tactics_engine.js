@@ -1129,11 +1129,11 @@ export function evaluateTeamTacticalBonus({
     tags.push('前期强势提速契合 (+1.6)');
   }
   if (['SAFE_FARM', 'DEFEND_SCALE', 'CROSS_MAP_TRADE'].includes(choiceId) && (curve.lateCarryCount >= 2 || hyperCount >= 1)) {
-    bonus += 2.0;
-    tags.push('后期大核发育契合 (+2.0)');
+    bonus += 1.2;
+    tags.push('后期大核发育契合 (+1.2)');
   }
 
-  const isHardEngageChoice = ['CONTEST_HERALD', 'CONTEST_DRAGON', 'FRONT_TO_BACK', 'FORCE_BARON', 'ALL_IN_ENGAGE', 'CLUTCH_TEAMFIGHT'].includes(choiceId);
+  const isHardEngageChoice = ['CONTEST_HERALD', 'CONTEST_DRAGON', 'FORCE_BARON', 'ALL_IN_ENGAGE', 'CLUTCH_TEAMFIGHT'].includes(choiceId);
   if (isHardEngageChoice) {
     if (engageCount >= 2) {
       bonus += 3.0;
@@ -1143,7 +1143,7 @@ export function evaluateTeamTacticalBonus({
       tags.push('⚠️缺前排强开 (-3.2)');
     }
   }
-  if (['POKE_SIEGE', 'SETUP_VISION_TRAP'].includes(choiceId)) {
+  if (choiceId === 'POKE_SIEGE') {
     if (pokeCount >= 1) {
       bonus += 2.5;
       tags.push('Poke拉扯契合 (+2.5)');
@@ -1177,13 +1177,13 @@ export function evaluateTeamTacticalBonus({
     bonus += b;
     tags.push(`引燃/爆发符文 (+${b.toFixed(1)})`);
   }
-  if (['CROSS_MAP_TRADE', 'SPLIT_PUSH', 'BASE_RACE'].includes(choiceId) && tpCount >= 2) {
-    bonus += 2.8;
-    tags.push(`多TP支援牵制 (+2.8)`);
+  if (['CROSS_MAP_TRADE', 'BASE_RACE'].includes(choiceId) && tpCount >= 2) {
+    bonus += 2.4;
+    tags.push(`多TP支援牵制 (+2.4)`);
   }
   if (['SAFE_FARM', 'DEFEND_SCALE', 'COUNTER_ENGAGE'].includes(choiceId) && (defSpellCount >= 1 || tankRune >= 1 || scaleRune >= 1)) {
-    bonus += 2.4;
-    tags.push('防守技能/发育符文 (+2.4)');
+    bonus += 1.6;
+    tags.push('防守技能/发育符文 (+1.6)');
   }
   if (isHardEngageChoice && sustainRune >= 2) {
     bonus += 2.2;
