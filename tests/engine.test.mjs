@@ -1885,3 +1885,87 @@ test('V2.5.6 玩家深度复现专项回归：根治避战印钞2000G / 大龙�
   assert.ok(dragonVsCrossChecked >= 1, `Expected >=1 CONTEST_DRAGON vs CROSS_MAP_TRADE audited, got ${dragonVsCrossChecked}`);
   assert.ok(baronVsDefendChecked >= 1, `Expected >=1 FORCE_BARON vs DEFEND_SCALE audited, got ${baronVsDefendChecked}`);
 });
+
+test('V3.0.3 真实 5v5 击杀与阵亡权重校准回归：92分主角带70/71分弱队友绝不垄断80%+人头，弱势队友绝不包揽80%阵亡', () => {
+  const champs = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/champions.json'), 'utf8'));
+  const byId = Object.fromEntries(champs.map((c) => [c.id, c]));
+  const makeP = (role, ign, champId, ovr, isProtag = false) => {
+    const c = byId[champId] || champs[0];
+    return {
+      role,
+      ign,
+      fullName: `RNG ${ign}`,
+      champId: c.id,
+      champName: c.name,
+      champArchetype: c.archetype || 'balanced',
+      ovr,
+      ability: { 进攻: ovr, 防守: ovr, 发育: ovr, 团战: ovr, 支援: ovr, 操作: ovr, 反应: ovr, 意识: ovr, 沟通: ovr, 适应: ovr },
+      proficiency: 88,
+      condition: 94,
+      isProtagonist: isProtag,
+    };
+  };
+
+  let totalBlueKills = 0;
+  let protagKills = 0;
+  let weakKills = 0;
+  let totalBlueDeaths = 0;
+  let weakDeaths = 0;
+  let protagDeaths = 0;
+
+  const mech = resolveSeasonMechanics('S8', '2018-03-10');
+  for (let s = 0; s < 20; s++) {
+    const sim = createSimState({
+      matchMeta: { tournament: '2018 LPL 春季赛', round: '常规赛', bo: 'BO3', blueTag: 'RNG', redTag: 'IG' },
+      mechanics: mech,
+      bluePlayers: [
+        makeP('TOP', 'Letme', 'Gnar', 84, false),
+        makeP('JUG', 'Xiaopeng', 'LeeSin', 70, false),
+        makeP('MID', 'Axiom', 'Azir', 92, true),
+        makeP('ADC', 'y4', 'Ezreal', 71, false),
+        makeP('SUP', 'Ming', 'Alistar', 86, false),
+      ],
+      redPlayers: [
+        makeP('TOP', 'TheShy', 'Fiora', 88, false),
+        makeP('JUG', 'Ning', 'Camille', 85, false),
+        makeP('MID', 'Rookie', 'Orianna', 88, false),
+        makeP('ADC', 'JackeyLove', 'Xayah', 86, false),
+        makeP('SUP', 'Baolan', 'Rakan', 83, false),
+      ],
+      userSide: 'BLUE',
+      userRole: 'MID',
+      realismMode: 'REALISTIC',
+      seed: 20263001 + s * 997,
+    });
+    let guard = 0;
+    while (!sim.finished && guard++ < 20) {
+      protagonistAutoBuy(sim);
+      const node = sim.nodes[sim.nodeIndex];
+      const choiceId = node?.choices?.[0]?.id || 'ALL_IN_ENGAGE';
+      const res = stepSimNode(sim, choiceId);
+      if (res.pendingSpecialChoice) {
+        resolveSpecialChoice(sim, res.pendingSpecialChoice.options[0].id);
+      }
+    }
+    const bp = sim.teams.BLUE.players;
+    const ax = bp.find((p) => p.ign === 'Axiom');
+    const xp = bp.find((p) => p.ign === 'Xiaopeng');
+    const y4 = bp.find((p) => p.ign === 'y4');
+    totalBlueKills += bp.reduce((a, p) => a + p.k, 0);
+    protagKills += ax.k;
+    weakKills += xp.k + y4.k;
+    totalBlueDeaths += bp.reduce((a, p) => a + p.d, 0);
+    weakDeaths += xp.d + y4.d;
+    protagDeaths += ax.d;
+  }
+
+  const protagKillShare = protagKills / Math.max(1, totalBlueKills);
+  const weakKillShare = weakKills / Math.max(1, totalBlueKills);
+  const weakDeathShare = weakDeaths / Math.max(1, totalBlueDeaths);
+  const protagDeathShare = protagDeaths / Math.max(1, totalBlueDeaths);
+
+  assert.ok(protagKillShare >= 0.25 && protagKillShare <= 0.62, `92分核心击杀占比应在 25%~62%（核心突出但不垄断全队），实得 ${(protagKillShare * 100).toFixed(1)}%`);
+  assert.ok(weakKillShare >= 0.16, `70/71分打野+射手合计击杀占比应 >= 16%（不再沦为0杀工具人），实得 ${(weakKillShare * 100).toFixed(1)}%`);
+  assert.ok(weakDeathShare <= 0.68, `70/71分双弱势位合计阵亡占比应 <= 68%（不再包揽 82%+ 阵亡），实得 ${(weakDeathShare * 100).toFixed(1)}%`);
+  assert.ok(protagDeathShare >= 0.06, `真实5v5模式下92分核心仍会正常阵亡（占比 >= 6%，告别场场0死），实得 ${(protagDeathShare * 100).toFixed(1)}%`);
+});

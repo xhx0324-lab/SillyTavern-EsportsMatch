@@ -2180,13 +2180,15 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
 
       const killerPool = atkTeam.players.filter((p) => p.role !== 'SUP' || p.champId === 'Pyke');
       const hlProf = highlightKiller ? getChampionCombatRoleProfile(highlightKiller) : null;
+      const momentumChance = realismMode === 'LEGEND' ? 0.22 : 0.10;
       const useMomentum =
         i > 0 &&
         highlightKiller &&
         atkTeam === wTeam &&
         (hlProf?.killWeight || 1) >= 0.85 &&
         (highlightKiller.ovr >= 88 || (realismMode === 'LEGEND' && highlightKiller.isProtagonist)) &&
-        rng() < 0.22;
+        rng() < momentumChance;
+      const atkTotalKills = atkTeam.players.reduce((s, x) => s + (x.k || 0), 0);
       const killer = useMomentum
         ? highlightKiller
         : pickWeightedPlayer(
@@ -2194,16 +2196,28 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
             (p) => {
               const pTr = traitMap.get(p) || {};
               const cProf = getChampionCombatRoleProfile(p);
-              const laneEdge = Math.max(-6, Math.min(8, roleEdgeByPlayer.get(p) || 0));
               const carryStat = ((Number(p.ability?.进攻) || p.ovr) + (Number(p.ability?.操作) || p.ovr)) / 2;
-              // 核心修复：引入英雄定位击杀系数（纯肉 0.36x、工具人 0.72x、刺客/射手 1.36~1.42x），告别高属性大肉抢10个人头！
-              let w = Math.pow(Math.max(1, (p.ovr - 68) / 8), 2.1) * (0.55 + carryStat / 120) * cProf.killWeight;
-              if (p.role === 'MID' || p.role === 'ADC') w *= 1.12;
-              w *= Math.max(0.55, 1 + laneEdge * 0.08 + (pTr.personalCarryBoost || 0) * 0.14);
-              w *= pTr.killWeightMult || 1;
-              if ((p.morale || 0) > 0) w *= 1 + p.morale * 0.12;
-              if (p.isProtagonist && realismMode === 'LEGEND') {
-                w *= p.ovr >= 97 ? 4.2 : 1.55;
+              let w;
+              if (realismMode === 'LEGEND') {
+                const laneEdge = Math.max(-6, Math.min(8, roleEdgeByPlayer.get(p) || 0));
+                w = Math.pow(Math.max(1, (p.ovr - 68) / 8), 2.1) * (0.55 + carryStat / 120) * cProf.killWeight;
+                if (p.role === 'MID' || p.role === 'ADC') w *= 1.12;
+                w *= Math.max(0.55, 1 + laneEdge * 0.08 + (pTr.personalCarryBoost || 0) * 0.14);
+                w *= pTr.killWeightMult || 1;
+                if ((p.morale || 0) > 0) w *= 1 + p.morale * 0.12;
+                if (p.isProtagonist) w *= p.ovr >= 97 ? 4.2 : 1.55;
+              } else {
+                // 真实 5v5 曲线：抬高低分地板防 0 杀工具人 + 压平次方（2.1 -> 1.38），既保留核心 C 位突出表现，又彻底告别 38~50x 人头垄断！
+                const laneEdge = Math.max(-5, Math.min(5, roleEdgeByPlayer.get(p) || 0));
+                w = Math.pow(Math.max(0.70, (p.ovr - 55) / 25), 1.38) * (0.72 + carryStat / 220) * cProf.killWeight;
+                if (p.role === 'MID' || p.role === 'ADC') w *= 1.12;
+                w *= Math.max(0.76, Math.min(1.26, 1 + laneEdge * 0.045 + (pTr.personalCarryBoost || 0) * 0.10));
+                w *= pTr.killWeightMult || 1;
+                if ((p.morale || 0) > 0) w *= 1 + Math.min(2, p.morale) * 0.07;
+                // 单场防垄断软阻尼：若单人已吸走全队超 50% 人头（且全队已有 ≥5 杀），温和衰减后续抢头权重
+                if (atkTotalKills >= 5 && (p.k || 0) / atkTotalKills > 0.50) {
+                  w *= 0.68;
+                }
               }
               return w;
             },
@@ -2211,20 +2225,35 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
           ) || atkTeam.players[0];
       const aliveDefs = defTeam.players.filter((p) => p.alive);
       const victimPool = aliveDefs.length ? aliveDefs : defTeam.players;
+      const defAvgDeaths = defTeam.players.reduce((s, x) => s + (x.d || 0), 0) / Math.max(1, defTeam.players.length);
       const victim = pickWeightedPlayer(
         victimPool,
         (p) => {
           const pTr = traitMap.get(p) || {};
-          const laneEdge = Math.max(-8, Math.min(6, roleEdgeByPlayer.get(p) || 0));
           const survStat = ((Number(p.ability?.防守) || p.ovr) + (Number(p.ability?.意识) || p.ovr)) / 2;
-          let w = Math.pow(Math.max(0.45, (108 - (p.ovr * 0.7 + survStat * 0.3)) / 14), 2.2);
-          const roleDeathMult = (p.role === 'SUP' || p.champArchetype === 'engage') ? 1.12 : 1.0;
-          const traitDeathMult = pTr.deathWeightMult || 1.0;
-          const moraleDeathMult = (p.morale || 0) <= -1 ? 1.12 : 1.0;
-          // 阵亡附加倍率硬封顶 <= 1.55×，彻底杜绝 辅助×特性×红温 叠乘出 2.25× 吸干全队阵亡！
-          const cappedExtraMult = Math.min(1.55, roleDeathMult * traitDeathMult * moraleDeathMult);
-          w *= cappedExtraMult;
-          w *= Math.max(0.55, 1 - laneEdge * 0.08);
+          let w;
+          if (realismMode === 'LEGEND') {
+            const laneEdge = Math.max(-8, Math.min(6, roleEdgeByPlayer.get(p) || 0));
+            w = Math.pow(Math.max(0.45, (108 - (p.ovr * 0.7 + survStat * 0.3)) / 14), 2.2);
+            const roleDeathMult = (p.role === 'SUP' || p.champArchetype === 'engage') ? 1.12 : 1.0;
+            const traitDeathMult = pTr.deathWeightMult || 1.0;
+            const moraleDeathMult = (p.morale || 0) <= -1 ? 1.12 : 1.0;
+            w *= Math.min(1.55, roleDeathMult * traitDeathMult * moraleDeathMult);
+            w *= Math.max(0.55, 1 - laneEdge * 0.08);
+          } else {
+            // 真实 5v5 曲线：95 分超巨生存优势清晰保留，同时封顶弱势阵亡底数并叠加单场防背锅阻尼，告别 15~24x 极端失真！
+            const laneEdge = Math.max(-5, Math.min(5, roleEdgeByPlayer.get(p) || 0));
+            w = Math.pow(Math.min(1.56, Math.max(0.46, (110 - (p.ovr * 0.7 + survStat * 0.3)) / 25)), 1.52);
+            const roleDeathMult = (p.role === 'SUP' || p.champArchetype === 'engage') ? 1.08 : 1.0;
+            const traitDeathMult = Math.max(0.85, Math.min(1.28, pTr.deathWeightMult || 1.0));
+            const moraleDeathMult = (p.morale || 0) <= -1 ? 1.08 : 1.0;
+            w *= Math.min(1.36, roleDeathMult * traitDeathMult * moraleDeathMult);
+            w *= Math.max(0.74, Math.min(1.28, 1 - laneEdge * 0.05));
+            // 单场防无限背锅阻尼：若某人已比队内平均阵亡多出 ≥3 次，温和降低继续吸死概率
+            if ((p.d || 0) - defAvgDeaths >= 3) {
+              w *= 0.72;
+            }
+          }
           const hasProtagSave = p.isProtagonist && (invState.hasZhonya || invState.hasGA || invState.hasQss);
           const hasTeamSave = !p.isProtagonist && (userTeamSaveHolderSet.has(p) || enemyItemEval.saveHolderSet.has(p));
           if (hasProtagSave || hasTeamSave) w *= 0.62;
@@ -3201,8 +3230,8 @@ function finalizeSim(sim, winnerSide) {
 
       const lolBase = side === winnerSide ? 5.6 : 3.6;
       const heroicCarryBoost =
-        side !== winnerSide && kda >= 3.0 && (dmgShare >= 26 || (p.k >= 4 && p.d <= 2))
-          ? Math.min(1.6, (kda - 2.5) * 0.25 + Math.max(0, dmgShare - 24) * 0.05)
+        side !== winnerSide && (kda >= 3.0 || (kda >= 2.4 && p.d <= 2)) && (dmgShare >= 25 || (p.k >= 4 && p.d <= 2))
+          ? Math.min(1.75, Math.max(0.4, (kda - 1.9) * 0.30 + Math.max(0, dmgShare - 23) * 0.06))
           : 0;
       const lolRating = Math.min(10.0, Math.max(2.0, Number((lolBase + rolePerf * 1.45 + decBonus + heroicCarryBoost - Math.max(0, p.d - 4) * 0.22).toFixed(1))));
       p.lolRating = lolRating;
