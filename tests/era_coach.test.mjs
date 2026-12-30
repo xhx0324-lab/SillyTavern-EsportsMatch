@@ -2548,3 +2548,125 @@ test('BP-05(13): 玩家反馈专项 — 内部训练赛（Scrims）全模式自�
     globalThis.localStorage = origLS;
   }
 });
+
+test('BP-05(14): 玩家反馈专项 — 郭皓真实头像入库 + S5-S16 著名历史轮换替补(S12 BLG Uzi等) + 比赛途中收起再开绝不重做BP', async () => {
+  const dataDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
+  const avatarFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'em', 'avatars', 'guohao.png');
+  const loadJ = (f) => JSON.parse(fs.readFileSync(path.join(dataDir, f), 'utf8'));
+
+  // 1) 郭皓本地真实头像文件与映射校验
+  assert.equal(fs.existsSync(avatarFile), true, '郭皓本地头像 guohao.png 必须存在');
+  const avJson = loadJ('person_avatars.json');
+  assert.equal(avJson.avatars['郭皓'], 'local:avatars/guohao.png', 'person_avatars.json 必须包含郭皓映射');
+  assert.equal(avJson.avatars['皓哥'], 'local:avatars/guohao.png', 'person_avatars.json 必须包含皓哥别名映射');
+
+  // 2) S5-S16 历史著名轮换替补校验（重点含 S12 BLG Uzi、S8 RNG Karsa/Zz1tai/Able、S5 SKT Easyhoon、S15 T1 Smash）
+  const freshSeasons = loadJ('seasons.json');
+  const checkSub = (sid, tag, expectedIds) => {
+    const w = createEraWorld({
+      startSeason: sid, mode: 'coach', worldlineMode: 'free',
+      userClubTag: tag, userName: '测试教练',
+      seasons: freshSeasons, db, milestones, rookieClasses, regionalEraClubs, seed: 20261250,
+    });
+    const club = w.clubs[tag];
+    assert.ok(club, `${sid} ${tag} 俱乐部必须存在`);
+    const allIds = [...Object.values(club.roster || {}), ...(club.bench || [])]
+      .map((pk) => String(w.players[pk]?.id || '').toLowerCase());
+    for (const eid of expectedIds) {
+      assert.ok(allIds.includes(eid.toLowerCase()), `${sid} ${tag} 必须包含真实历史轮换选手 ${eid}（当前名单：${allIds.join(', ')}）`);
+    }
+  };
+  checkSub('S12', 'BLG', ['Doggo', 'Uzi', 'Icon']);
+  checkSub('S8', 'RNG', ['Mlxg', 'Karsa', 'Zz1tai', 'Able']);
+  checkSub('S8', 'IG', ['TheShy', 'Duke']);
+  checkSub('S8', 'EDG', ['Haro', 'Clearlove']);
+  checkSub('S5', 'SKT', ['Faker', 'Easyhoon']);
+  checkSub('S15', 'T1', ['Gumayusi', 'Smash']);
+
+  // 3) 比赛途中关掉小手机看正文，再打开悬浮球或重回赛场，绝不丢进度、绝不逼玩家重新 BP！
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  const origLS = globalThis.localStorage;
+  const lsStore = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
+    setItem: (k, v) => lsStore.set(k, String(v)),
+    removeItem: (k) => lsStore.delete(k),
+  };
+  const mkFakeEl = () => ({
+    id: '', className: '', innerHTML: '', textContent: '', value: '',
+    style: {}, dataset: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, getAttribute: () => null,
+    appendChild() {}, remove() {},
+    addEventListener() {}, removeEventListener() {},
+    querySelector: () => null, querySelectorAll: () => [],
+    getBoundingClientRect: () => ({ left: 10, top: 10, width: 100, height: 40 }),
+  });
+  globalThis.document = {
+    body: { appendChild() {}, querySelector: () => null },
+    createElement: () => mkFakeEl(),
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {}, removeEventListener() {},
+  };
+  globalThis.window = { innerWidth: 1280, innerHeight: 800, addEventListener() {}, removeEventListener() {} };
+
+  try {
+    const { EsportsMatchApp } = await import('../ui/app_shell.js');
+    const app = new EsportsMatchApp({
+      champions: loadJ('champions.json'),
+      seasons: freshSeasons,
+      seasonMeta: loadJ('season_meta.json'),
+      highlightIndex: loadJ('highlight_videos.json'),
+      esportsDb: db,
+      eraMilestones: milestones,
+      rookieClasses,
+      clubThemes,
+      regionalEraClubs,
+      personAvatars: avJson,
+      seasonLore,
+      mountRoot: globalThis.document.body,
+    });
+    app.render = () => {};
+    app.toast = () => {};
+    app.persistEraWorld = () => {};
+    app.refreshLiveDbInjection = () => {};
+
+    const wP = createEraWorld({
+      startSeason: 'S12', mode: 'player', worldlineMode: 'free',
+      userClubTag: 'JDG', userName: '牢王',
+      seasons: freshSeasons, db, milestones, rookieClasses, regionalEraClubs, seed: 20261255,
+    });
+    app.eraWorld = wP;
+    app.syncPlayerMatchFromEraWorld();
+    app.startBpStage();
+    // 模拟 BP 已完成并停在 BP_REPORT 等待看正文后开打
+    app.bp.finished = true;
+    app.stage = 'BP_REPORT';
+    const bpRef = app.bp;
+
+    assert.equal(app.hasActiveInProgressMatch(), true, 'BP_REPORT 必须识别为进行中的比赛');
+    // 玩家关掉小手机看正文，再点悬浮球重开
+    app.close();
+    app.open(app.hasActiveInProgressMatch() ? 'MATCH' : 'TERMINAL');
+    assert.equal(app.activeNavTab, 'MATCH', '重开悬浮球必须直接回到 MATCH 赛场页');
+    assert.equal(app.shellMode, 'WIDE', '重开悬浮球必须保持宽屏赛场视图');
+    assert.equal(app.stage, 'BP_REPORT', '收起再开绝不可把 BP_REPORT 重置回 SETUP');
+    assert.equal(app.bp, bpRef, '收起再开必须原样保留已完成的 BP 数据对象');
+
+    // 即便玩家手动退回小手机主页，再调用 syncPlayerMatchFromEraWorld 也绝不可冲掉 BP！
+    app.activeNavTab = 'TERMINAL';
+    app.shellMode = 'PHONE';
+    const homeWithBanner = renderUnifiedTerminalView(app);
+    assert.ok(homeWithBanner.includes('resume-active-match') && homeWithBanner.includes('不重做 BP'), '小手机主页必须显示进行中比赛的直达续接横幅');
+    app.syncPlayerMatchFromEraWorld();
+    assert.equal(app.stage, 'BP_REPORT', '重入比赛日同步逻辑绝不可冲掉进行中的 BP_REPORT');
+    assert.equal(app.bp, bpRef);
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+    globalThis.localStorage = origLS;
+  }
+});

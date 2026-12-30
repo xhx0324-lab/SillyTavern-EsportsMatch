@@ -583,15 +583,27 @@ export function createEraWorld({
       };
     }
 
-    // 为每支战队生成 2 名真实感替补（优先吃 summerRoster 里的不同选手，否则补青训替补，确保教练局间换人有牌可打！）
+    // 为每支战队生成真实感替补（最优先载入 benchSubs 历史轮换第六人如 S12 BLG Uzi / S8 RNG Karsa / S5 SKT Easyhoon，其次 summerRoster，不足 2 人再补青训替补！）
     const benchKeys = [];
+    const benchCandidates = [];
+    if (Array.isArray(t.benchSubs)) {
+      for (const sb of t.benchSubs) {
+        if (sb && sb.ign) benchCandidates.push({ role: sb.role || 'MID', ign: String(sb.ign).trim(), priority: true });
+      }
+    }
     const summer = t.summerRoster || {};
     for (const role of ROLES) {
       const sIgn = String(summer[role] || '').trim();
       if (!sIgn || sIgn.toLowerCase() === String(rawRoster[role] || '').trim().toLowerCase()) continue;
+      benchCandidates.push({ role, ign: sIgn, priority: false });
+    }
+    for (const cand of benchCandidates) {
+      const { role, ign: sIgn, priority } = cand;
+      if (!sIgn) continue;
       const found = findDbPersonByIgn(db, sIgn);
       const bKey = found ? found.key : `${tag}_sub_${role}_${sIgn}`.toLowerCase();
-      if (assignedKeys.has(bKey) || benchKeys.length >= 2) continue;
+      const maxBench = priority ? 4 : 3;
+      if (assignedKeys.has(bKey) || benchKeys.length >= maxBench) continue;
       const dbP = found?.person;
       const st = dbP?.seasonStats?.[startSid];
       const ovr = Number(st?.ovr) || Math.max(72, getTierBaseOvr(tier) - 4);

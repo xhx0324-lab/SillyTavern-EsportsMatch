@@ -1,7 +1,7 @@
 {
   "source": "Tencent LPL Official + Liquipedia + Baidu Baike + Multilingual Media Portraits + Local Bundled Assets (Verified)",
-  "updatedAt": "2026-12-29T15:43:08.216Z",
-  "count": 1166,
+  "updatedAt": "2026-12-30T19:28:03.242Z",
+  "count": 1169,
   "avatars": {
     "369": "https://img.crawler.qq.com/lolwebvideo/20261023231337/affd4982de56db981f2922b2d8f33d69/0",
     "957": "https://img.crawler.qq.com/lolwebvideo/20241113145819/f7b26485971e7df2f67ed488cb838a31/0",
@@ -1168,6 +1168,9 @@
     "徐世春": "local:avatars/saddummy.png",
     "velvet_7": "local:avatars/velvet_7.png",
     "steve_arhancet": "https://liquipedia.net/commons/images/7/75/Liquid_LiQuiD112_at_LCS_2026_Summer.jpg",
-    "joker_kr": "https://liquipedia.net/commons/images/f/f9/SAND_Joker_2019LCK.jpg"
+    "joker_kr": "https://liquipedia.net/commons/images/f/f9/SAND_Joker_2019LCK.jpg",
+    "郭皓": "local:avatars/guohao.png",
+    "皓哥": "local:avatars/guohao.png",
+    "TES郭皓": "local:avatars/guohao.png"
   }
 }

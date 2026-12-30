@@ -735,9 +735,42 @@ export class EsportsMatchApp {
     if (curH) curH.directive = this.matchDirective;
   }
 
+  hasActiveInProgressMatch() {
+    const playerInProgress = Boolean(
+      (this.stage === 'BP' && this.bp) ||
+      (this.stage === 'BP_REPORT' && this.bp) ||
+      (this.stage === 'SIM' && this.sim) ||
+      (this.stage === 'MATCH_REPORT' && this.sim && !this.isCurrentSeriesOver())
+    );
+    const coachInProgress = Boolean(
+      this.coachMatchSession && this.coachMatchSession.phase !== 'SERIES_END'
+    );
+    return playerInProgress || coachInProgress;
+  }
+
+  getActiveMatchResumeLabel() {
+    if (this.coachMatchSession && this.coachMatchSession.phase !== 'SERIES_END') {
+      const cm = this.coachMatchSession;
+      const phMap = { PRE_BP: '赛前准备', WATCH: '台下观战中', LOCKER_ROOM: 'BO 局间休息室' };
+      const ph = this.coachBpMode ? '主教练 BP 中' : (phMap[cm.phase] || '进行中');
+      return `${cm.match?.blueTag || ''} vs ${cm.match?.redTag || ''} · 第 ${cm.gameNum} 局（${ph}）`;
+    }
+    const stageMap = {
+      BP: this.bp?.finished ? 'BP 已完成 · 待确认开打' : 'BP 选人进行中',
+      BP_REPORT: 'BP 战报已生成 · 待进入峡谷开打',
+      SIM: `峡谷对局进行中（${this.sim?.minute || 0}分钟）`,
+      MATCH_REPORT: '单局已结算 · 待进入下一局',
+    };
+    return `${this.config?.blueTeamTag || ''} vs ${this.config?.redTeamTag || ''} · 第 ${this.series?.gameNum || 1} 局（${stageMap[this.stage] || '进行中'}）`;
+  }
+
   reloadEraWorldForActiveChat() {
     const nextChatId = getCurrentChatId();
     if (nextChatId !== this.currentChatId) {
+      // 若正在打 BP/局内时宿主短暂读不到 chatId 退回 preview_default，绝不误清空进行中的比赛！
+      if (nextChatId === 'preview_default' && this.currentChatId && this.currentChatId !== 'preview_default' && this.hasActiveInProgressMatch()) {
+        return;
+      }
       this.currentChatId = nextChatId;
       this.eraWorld = loadEraWorldFromStorage(this.currentChatId);
       if (this.eraWorld) backfillWorldNationalities(this.eraWorld, this.esportsDb);
@@ -1081,7 +1114,7 @@ export class EsportsMatchApp {
       } else {
         soundEngine.playClick();
         const isLegacyV25 = !shouldShowExtensionPhoneDock();
-        this.open(isLegacyV25 ? 'MATCH' : 'TERMINAL');
+        this.open(isLegacyV25 || this.hasActiveInProgressMatch() ? 'MATCH' : 'TERMINAL');
       }
     };
     btn.addEventListener('pointerup', finishDrag);
@@ -1975,6 +2008,10 @@ export class EsportsMatchApp {
   syncPlayerMatchFromEraWorld(targetMatch = null, { preserveScrim = false, forceOfficial = false } = {}) {
     const world = this.eraWorld;
     if (!world) return false;
+    // 铁律保护：只要当前已有进行中的 BP / BP 战报 / 局内模拟 / 未打完的 BO 系列赛，绝不允许重回赛场时重置回 SETUP 逼玩家重新 BP！
+    if (!forceOfficial && !targetMatch && !this.coachMatchSession && this.hasActiveInProgressMatch()) {
+      return true;
+    }
     const userTag = world.meta?.userClubTag;
     const club = userTag ? world.clubs?.[userTag] : null;
     let detectedScrim = false;
@@ -4658,7 +4695,23 @@ export class EsportsMatchApp {
           this.startScrimMatch({ opponentTag: opp, bo, userSide: side });
           return;
         }
+        if (act === 'resume-active-match') {
+          this.activeNavTab = 'MATCH';
+          this.shellMode = 'WIDE';
+          this.showDbPanel = false;
+          this.showSettingsMenu = false;
+          soundEngine.playClick();
+          return this.render();
+        }
         if (act === 'open-match-wide') {
+          if (this.hasActiveInProgressMatch() && !this.coachMatchSession) {
+            this.activeNavTab = 'MATCH';
+            this.shellMode = 'WIDE';
+            this.showDbPanel = false;
+            this.showSettingsMenu = false;
+            soundEngine.playClick();
+            return this.render();
+          }
           this.coachBpMode = false;
           this.coachMatchSession = null;
           if (this.eraWorld) {
@@ -4683,7 +4736,7 @@ export class EsportsMatchApp {
         if (act === 'nav-tab') {
           const nextTab = el.getAttribute('data-tab') || 'TERMINAL';
           if (nextTab !== 'MATCH') this.coachBpMode = false;
-          if (nextTab === 'MATCH' && this.eraWorld && !this.coachMatchSession) {
+          if (nextTab === 'MATCH' && this.eraWorld && !this.coachMatchSession && !this.hasActiveInProgressMatch()) {
             if (!this.guardCanStartMatch({ checkStorySync: true })) return;
             if (resolveMatchDayControlMode(this.eraWorld) !== 'player_micro') {
               const nextM = this.activeCoachMatch || this.eraWorld.schedule?.find((m) => !m.played && m.isUserMatch);
@@ -5670,6 +5723,14 @@ export class EsportsMatchApp {
           return this.render();
         }
         if (act === 'coach-enter-matchday') {
+          if (this.coachMatchSession && this.coachMatchSession.phase !== 'SERIES_END') {
+            this.activeNavTab = 'MATCH';
+            this.shellMode = 'WIDE';
+            this.showDbPanel = false;
+            this.showSettingsMenu = false;
+            soundEngine.playClick();
+            return this.render();
+          }
           if (this.eraWorld && !this.guardCanStartMatch({ checkStorySync: true })) return;
           const targetMatch = (this.activeCoachMatch && !this.activeCoachMatch.played)
             ? this.activeCoachMatch

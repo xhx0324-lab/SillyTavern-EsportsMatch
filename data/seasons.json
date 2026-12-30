@@ -1096,7 +1096,13 @@
           "MID": "PawN",
           "ADC": "Deft",
           "SUP": "Meiko"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "MID",
+            "ign": "U"
+          }
+        ]
       },
       {
         "tag": "LGD",
@@ -1312,7 +1318,13 @@
           "MID": "Faker",
           "ADC": "Bang",
           "SUP": "Wolf"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "MID",
+            "ign": "Easyhoon"
+          }
+        ]
       },
       {
         "tag": "KT",
@@ -1690,7 +1702,13 @@
           "MID": "Faker",
           "ADC": "Bang",
           "SUP": "Wolf"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "JUG",
+            "ign": "Blank"
+          }
+        ]
       },
       {
         "tag": "SSG",
@@ -2010,7 +2028,13 @@
           "MID": "Xiaohu",
           "ADC": "Uzi",
           "SUP": "Ming"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "ADC",
+            "ign": "y4"
+          }
+        ]
       },
       {
         "tag": "EDG",
@@ -2043,7 +2067,13 @@
           "MID": "xiye",
           "ADC": "Mystic",
           "SUP": "Ben"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "SUP",
+            "ign": "Zero"
+          }
+        ]
       },
       {
         "tag": "IG",
@@ -2206,7 +2236,13 @@
           "MID": "Faker",
           "ADC": "Bang",
           "SUP": "Wolf"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "JUG",
+            "ign": "Blank"
+          }
+        ]
       },
       {
         "tag": "LZ",
@@ -2500,7 +2536,13 @@
           "MID": "Rookie",
           "ADC": "JackeyLove",
           "SUP": "Baolan"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "TOP",
+            "ign": "Duke"
+          }
+        ]
       },
       {
         "tag": "RNG",
@@ -2513,7 +2555,21 @@
           "MID": "Xiaohu",
           "ADC": "Uzi",
           "SUP": "Ming"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "JUG",
+            "ign": "Karsa"
+          },
+          {
+            "role": "TOP",
+            "ign": "Zz1tai"
+          },
+          {
+            "role": "ADC",
+            "ign": "Able"
+          }
+        ]
       },
       {
         "tag": "EDG",
@@ -2526,7 +2582,13 @@
           "MID": "Scout",
           "ADC": "iBoy",
           "SUP": "Meiko"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "JUG",
+            "ign": "Clearlove"
+          }
+        ]
       },
       {
         "tag": "RW",
@@ -3048,7 +3110,17 @@
           "MID": "Rookie",
           "ADC": "JackeyLove",
           "SUP": "Baolan"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "TOP",
+            "ign": "Duke"
+          },
+          {
+            "role": "JUG",
+            "ign": "Leyan"
+          }
+        ]
       },
       {
         "tag": "RNG",
@@ -3264,7 +3336,13 @@
           "MID": "Faker",
           "ADC": "Teddy",
           "SUP": "Effort"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "SUP",
+            "ign": "Mata"
+          }
+        ]
       },
       {
         "tag": "Griffin",
@@ -3651,7 +3729,13 @@
           "MID": "Knight",
           "ADC": "JackeyLove",
           "SUP": "yuyanjia"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "SUP",
+            "ign": "QiuQiu"
+          }
+        ]
       },
       {
         "tag": "JDG",
@@ -3723,7 +3807,13 @@
           "MID": "Doinb",
           "ADC": "Lwx",
           "SUP": "Crisp"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "TOP",
+            "ign": "Khan"
+          }
+        ]
       },
       {
         "tag": "EDG",
@@ -3932,7 +4022,13 @@
           "MID": "Faker",
           "ADC": "Teddy",
           "SUP": "Effort"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "ADC",
+            "ign": "Gumayusi"
+          }
+        ]
       },
       {
         "tag": "G2",
@@ -4265,7 +4361,13 @@
           "MID": "Scout",
           "ADC": "Viper",
           "SUP": "Meiko"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "JUG",
+            "ign": "JunJia"
+          }
+        ]
       },
       {
         "tag": "RNG",
@@ -4298,7 +4400,13 @@
           "MID": "Doinb",
           "ADC": "Lwx",
           "SUP": "Crisp"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "JUG",
+            "ign": "Bo"
+          }
+        ]
       },
       {
         "tag": "LNG",
@@ -4541,7 +4649,13 @@
           "MID": "Faker",
           "ADC": "Gumayusi",
           "SUP": "Keria"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "TOP",
+            "ign": "Zeus"
+          }
+        ]
       },
       {
         "tag": "Gen.G",
@@ -4919,7 +5033,13 @@
           "MID": "Scout",
           "ADC": "Viper",
           "SUP": "Meiko"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "JUG",
+            "ign": "JunJia"
+          }
+        ]
       },
       {
         "tag": "RNG",
@@ -4952,7 +5072,13 @@
           "MID": "Angel",
           "ADC": "huanfeng",
           "SUP": "ON"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "SUP",
+            "ign": "SwordArt"
+          }
+        ]
       },
       {
         "tag": "LNG",
@@ -4985,7 +5111,13 @@
           "MID": "Icon",
           "ADC": "Doggo",
           "SUP": "Crisp"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "ADC",
+            "ign": "Uzi"
+          }
+        ]
       },
       {
         "tag": "V5",
@@ -6453,7 +6585,13 @@
           "MID": "Faker",
           "ADC": "Gumayusi",
           "SUP": "Keria"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "JUG",
+            "ign": "Guwon"
+          }
+        ]
       },
       {
         "tag": "Gen.G",
@@ -7156,7 +7294,13 @@
           "MID": "Faker",
           "ADC": "Gumayusi",
           "SUP": "Keria"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "ADC",
+            "ign": "Smash"
+          }
+        ]
       },
       {
         "tag": "Gen.G",
@@ -7195,7 +7339,13 @@
           "MID": "Bdd",
           "ADC": "deokdam",
           "SUP": "Peter"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "SUP",
+            "ign": "Way"
+          }
+        ]
       },
       {
         "tag": "G2",
@@ -7613,7 +7763,13 @@
           "MID": "Creme",
           "ADC": "JackeyLove",
           "SUP": "fengyue"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "JUG",
+            "ign": "Tian"
+          }
+        ]
       },
       {
         "tag": "IG",
@@ -7633,7 +7789,13 @@
           "MID": "Rookie",
           "ADC": "Photic",
           "SUP": "Meiko"
-        }
+        },
+        "benchSubs": [
+          {
+            "role": "TOP",
+            "ign": "TheShy"
+          }
+        ]
       },
       {
         "tag": "JDG",
