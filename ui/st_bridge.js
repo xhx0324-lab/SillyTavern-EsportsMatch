@@ -6,10 +6,12 @@
 import { CN_TO_ROLE } from '../engine/match_rules.js';
 
 export function isSillyTavernEnv() {
+  if (typeof window === 'undefined') return false;
   return Boolean(window.SillyTavern?.getContext || window.parent?.SillyTavern?.getContext);
 }
 
 function getMvuApi() {
+  if (typeof window === 'undefined') return null;
   return window.Mvu || window.parent?.Mvu || null;
 }
 
@@ -74,7 +76,9 @@ export function parseLiveRosterOverrides(sd) {
 
 const MASTERY_LABEL_TO_NUM = {
   陌生: 57,
+  生疏: 57,
   入门: 70,
+  会玩: 75,
   熟练: 80,
   精通: 87,
   招牌: 92,
@@ -103,7 +107,7 @@ function parseHeroLineEntry(entry, out) {
   const s = String(entry || '').trim();
   if (!s) return;
   // 支持 "沙皇 100"、"狐狸: 95（绝活）"、"发条(92)"、"EZ=98"、"盲僧 绝活"
-  const m = s.match(/^([^\d:：=\-—–（(\[【]+?)\s*(?:[:：=\-—–]\s*)?(?:[（(\[【]\s*)?(\d+(?:\.\d+)?|绝活|招牌|精通|熟练|会玩|生疏)(?:\s*[）)\]】])?.*$/);
+  const m = s.match(/^([^\d:：=\-—–（(\[【]+?)\s*(?:[:：=\-—–]\s*)?(?:[（(\[【]\s*)?(\d+(?:\.\d+)?|绝活|招牌|精通|熟练|会玩|入门|生疏|陌生)(?:\s*[）)\]】])?.*$/);
   if (!m) return;
   const hero = m[1].trim();
   const score = extractMasteryScore(m[2]);
@@ -153,7 +157,53 @@ export function parseHeroProficiencyMap(champPool) {
 }
 
 /**
- * 尝试从《英雄联盟电竞之路V2.0》最新楼层的 MVU 变量中读取主角与当前赛季信息
+ * 探测页面是否已存在 V2.5 老角色卡内置的旧版小手机 DOM（用于防双悬浮球智能避让）
+ */
+export function hasLegacyV25PhoneDom() {
+  try {
+    if (typeof document !== 'undefined' && document.querySelector('#fate-phone-container')) return true;
+    if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+      if (window.parent.document?.querySelector?.('#fate-phone-container')) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+/**
+ * 获取当前酒馆聊天的唯一标识（用于 V3.0 年代沙盒按聊天独立存档）
+ */
+export function getCurrentChatId() {
+  try {
+    const stCtx = getStCtx();
+    const cid =
+      stCtx?.chatId ||
+      (typeof stCtx?.getCurrentChatId === 'function' ? stCtx.getCurrentChatId() : '') ||
+      stCtx?.chatMetadata?.chat_id ||
+      stCtx?.chatMetadata?.integrity ||
+      '';
+    if (cid && String(cid).trim()) return String(cid).trim();
+    const charName = stCtx?.name2 || stCtx?.characters?.[stCtx?.characterId]?.name || '';
+    if (charName) return `char_${charName}`;
+  } catch (_) {}
+  return 'preview_default';
+}
+
+/**
+ * 读取当前酒馆最新楼层的完整 MVU stat_data（供 V3.0 扩展内嵌三身份终端显示 4 大页使用）
+ */
+export function readFullMvuStatData() {
+  try {
+    const M = getMvuApi();
+    const mvuData = M?.getMvuData?.({ type: 'message', message_id: 'latest' });
+    if (mvuData?.stat_data && typeof mvuData.stat_data === 'object') {
+      return mvuData.stat_data;
+    }
+  } catch (_) {}
+  return null;
+}
+
+/**
+ * 尝试从《英雄联盟电竞之路》最新楼层的 MVU 变量中读取主角与当前赛季信息（兼容 V2.5 与 V3.0 三身份字段）
  */
 export function readProtagonistContext() {
   try {
@@ -183,20 +233,52 @@ export function readProtagonistContext() {
               .split(/[、,，/｜|;\n]+/)
               .map((x) => x.trim())
               .filter((x) => x && x !== '暂无');
+      const rawIdentity = String(sd.主角.身份 || '职业选手');
+      const identityMode = /老板/.test(rawIdentity)
+        ? 'owner'
+        : /经理|GM/i.test(rawIdentity)
+          ? 'gm'
+          : /教练/.test(rawIdentity)
+            ? 'coach'
+            : 'player';
       return {
         fromLiveCard: true,
+        identity: rawIdentity,
+        identityMode,
+        ownerInfo: sd.老板信息 || sd.主角.老板信息 || null,
         seasonId: String(sd.世界.赛季ID || 'S15').toUpperCase(),
+        worldlineMode: String(sd.世界.世界线模式 || '自由沙盒'),
+        versionId: String(sd.世界.版本ID || ''),
+        phase: String(sd.世界.阶段 || '常规赛'),
         region: String(sd.世界.赛区重心 || 'LPL').toUpperCase(),
         location: String(sd.世界.地点 || '上海'),
+        time: String(sd.世界.时间 || '14:00'),
         nationality: String(sd.主角.国籍 || '中国本土'),
         date: String(sd.世界.日期 || '2025-03-15'),
         ign: String(sd.主角.游戏ID || sd.主角.姓名 || 'NewPlayer'),
+        realName: String(sd.主角.姓名 || ''),
         age: Number(sd.主角.年龄) || 19,
         advantages: parseTagList(sd.主角.优势能力),
         weaknesses: parseTagList(sd.主角.弱点风险),
         role,
         teamTag: String(sd.所属战队?.战队名称 || sd.主角.合同?.战队 || 'BLG'),
+        clubInfo: sd.所属战队 || null,
+        contract: sd.主角.合同 || null,
+        honors: sd.主角.荣誉 || sd.主角.荣誉记录 || [],
+        coachInfo: sd.教练信息 || sd.主角.教练信息 || null,
+        personalWealth: Number(sd.主角.个人资产) || 0,
+        familyBackground: String(sd.主角.家庭背景 || '普通家庭'),
+        social: sd.社交 || sd.关系 || null,
+        worldNews: sd.世界.电竞新闻 || '',
+        worldHeat: Number(sd.世界.舆论热度) || 0,
+        butterflyEffects: Array.isArray(sd.世界.蝴蝶效应) ? sd.世界.蝴蝶效应 : [],
+        mentalState: {
+          体能: Number(cond.体能) || 90,
+          心态: Number(cond.心态) || 90,
+          手感: Number(cond.手感) || 85,
+        },
         ability: sd.选手评估?.赛场能力 || {},
+        playerEvalOvr: Number(sd.选手评估?.综合评分) || null,
         signatures,
         signatureProfMap,
         mechanicsBonus,
@@ -210,6 +292,7 @@ export function readProtagonistContext() {
         genderBendMode: String(sd.世界?.性转模式 || sd.主角?.性转模式 || '关闭'),
         ownLineup,
         transfersByTeam,
+        statDataRaw: sd,
       };
     }
   } catch (_) {
@@ -218,17 +301,32 @@ export function readProtagonistContext() {
 
   return {
     fromLiveCard: false,
+    identity: '职业选手',
+    identityMode: 'player',
     seasonId: 'S15',
+    versionId: '25.05',
+    phase: '常规赛',
     region: 'LPL',
     location: '上海',
+    time: '19:00',
     nationality: '中国本土',
     date: '2025-03-15',
     ign: 'Starlight',
+    realName: '林星河',
     age: 19,
     advantages: ['对线换血判断', '走A与拉扯'],
     weaknesses: [],
     role: 'MID',
     teamTag: 'BLG',
+    clubInfo: { 战队名称: 'BLG', 赛区: 'LPL', 首发: { 上单: 'Bin', 打野: 'Wei', 中单: 'Starlight', 下路: 'Elk', 辅助: 'ON' } },
+    contract: { 战队: 'BLG', 定位: '主力首发', 年薪: '450万 RMB', 期限: '2 年' },
+    honors: ['2024 德玛西亚杯四强'],
+    coachInfo: null,
+    social: null,
+    worldNews: '2025 LPL 第一赛段全局 BP 正式打响，各大豪门暗流涌动。',
+    worldHeat: 62,
+    butterflyEffects: [],
+    mentalState: { 体能: 92, 心态: 90, 手感: 94 },
     ability: {
       进攻: 88, 防守: 80, 发育: 86, 团战: 87, 支援: 84,
       操作: 90, 反应: 89, 意识: 85, 沟通: 80, 适应: 84,
@@ -246,6 +344,7 @@ export function readProtagonistContext() {
     genderBendMode: '关闭',
     ownLineup: {},
     transfersByTeam: {},
+    statDataRaw: null,
   };
 }
 
@@ -276,6 +375,99 @@ export async function copyText(text) {
   }
 }
 
+let _mvuWriteQueue = Promise.resolve();
+
+/**
+ * 独立静默回写 MVU 变量（串行队列防并发覆盖，扩展内任意经营/成长/突破/财务/赞助变动时立刻同步至酒馆最新楼层 stat_data！）
+ */
+export async function syncEraWorldToMvu(mvuPatch) {
+  if (!isSillyTavernEnv() || !mvuPatch) return false;
+  const runWrite = async () => {
+    try {
+      const M = getMvuApi();
+      if (!M?.getMvuData || !M?.replaceMvuData) return false;
+      const full = M.getMvuData({ type: 'message', message_id: 'latest' });
+      if (!full?.stat_data) return false;
+      let touched = false;
+
+      if (mvuPatch.deltas && full.stat_data.主角?.竞技状态) {
+        const cs = full.stat_data.主角.竞技状态;
+        const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
+        cs.体能 = clamp((Number(cs.体能) || 80) + (mvuPatch.deltas.体能 || 0));
+        cs.心态 = clamp((Number(cs.心态) || 80) + (mvuPatch.deltas.心态 || 0));
+        cs.手感 = clamp((Number(cs.手感) || 80) + (mvuPatch.deltas.手感 || 0));
+        touched = true;
+      }
+      if (mvuPatch.matchSnapshot && full.stat_data.比赛?.当前) {
+        full.stat_data.比赛.当前.赛事 = mvuPatch.matchSnapshot.赛事;
+        full.stat_data.比赛.当前.轮次 = mvuPatch.matchSnapshot.轮次;
+        full.stat_data.比赛.当前.对手 = mvuPatch.matchSnapshot.对手;
+        full.stat_data.比赛.当前.局内 = {
+          结果: mvuPatch.matchSnapshot.结果,
+          主角数据: mvuPatch.matchSnapshot.主角数据,
+          MVP: mvuPatch.matchSnapshot.MVP,
+        };
+        touched = true;
+      }
+      if (mvuPatch.coachPatch && typeof mvuPatch.coachPatch === 'object') {
+        if (!full.stat_data.教练信息 || typeof full.stat_data.教练信息 !== 'object') {
+          full.stat_data.教练信息 = {};
+        }
+        Object.assign(full.stat_data.教练信息, mvuPatch.coachPatch);
+        touched = true;
+      }
+      if (mvuPatch.ownerPatch && typeof mvuPatch.ownerPatch === 'object') {
+        if (!full.stat_data.老板信息 || typeof full.stat_data.老板信息 !== 'object') {
+          full.stat_data.老板信息 = {};
+        }
+        Object.assign(full.stat_data.老板信息, mvuPatch.ownerPatch);
+        touched = true;
+      }
+      if (mvuPatch.clubTag) {
+        if (full.stat_data.所属战队 && typeof full.stat_data.所属战队 === 'object') {
+          full.stat_data.所属战队.战队名称 = mvuPatch.clubTag;
+          touched = true;
+        }
+        if (full.stat_data.主角?.合同 && typeof full.stat_data.主角.合同 === 'object') {
+          full.stat_data.主角.合同.战队 = mvuPatch.clubTag;
+          touched = true;
+        }
+      }
+      if (mvuPatch.identityLabel && full.stat_data.主角) {
+        full.stat_data.主角.身份 = mvuPatch.identityLabel;
+        touched = true;
+      }
+      if (mvuPatch.personalWealth !== null && mvuPatch.personalWealth !== undefined && Number.isFinite(Number(mvuPatch.personalWealth)) && full.stat_data.主角) {
+        full.stat_data.主角.个人资产 = Math.round(Number(mvuPatch.personalWealth));
+        touched = true;
+      }
+      if (mvuPatch.worldDate && full.stat_data.世界) {
+        // 严格遵守 V3.0 CB[1]「世界.日期严禁倒流」：仅当新日期严格晚于当前日期（或当前无有效日期）时才推进！
+        const curDateStr = String(full.stat_data.世界.日期 || '').slice(0, 10);
+        const nextDateStr = String(mvuPatch.worldDate || '').slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(nextDateStr) && (!/^\d{4}-\d{2}-\d{2}$/.test(curDateStr) || nextDateStr > curDateStr)) {
+          full.stat_data.世界.日期 = nextDateStr;
+          touched = true;
+        }
+      }
+      if (mvuPatch.worldSeasonId && full.stat_data.世界) {
+        full.stat_data.世界.赛季ID = mvuPatch.worldSeasonId;
+        touched = true;
+      }
+      if (touched) {
+        await M.replaceMvuData(full, { type: 'message', message_id: 'latest' });
+        return true;
+      }
+    } catch (err) {
+      console.warn('[EsportsMatch] 静默回写 MVU 跳过:', err);
+    }
+    return false;
+  };
+  const task = _mvuWriteQueue.then(runWrite, runWrite);
+  _mvuWriteQueue = task.catch(() => {});
+  return task;
+}
+
 /**
  * 方式 A：一键将战报发送到 SillyTavern 对话，并同步更新 MVU 状态变量
  */
@@ -288,47 +480,26 @@ export async function sendDirectiveToSillyTavern(directiveText, mvuPatch) {
     };
   }
 
-  // 1. 尝试同步 MVU 变量增量
+  // 1. 复用串行写队列同步 MVU 变量增量（杜绝并发覆盖与 clubTag 漏同步！）
   let mvuSynced = false;
-  try {
-    const M = getMvuApi();
-    if (M?.getMvuData && M?.replaceMvuData && mvuPatch) {
-      const full = M.getMvuData({ type: 'message', message_id: 'latest' });
-      if (full?.stat_data?.主角?.竞技状态) {
-        const cs = full.stat_data.主角.竞技状态;
-        const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
-        cs.体能 = clamp((Number(cs.体能) || 80) + (mvuPatch.deltas.体能 || 0));
-        cs.心态 = clamp((Number(cs.心态) || 80) + (mvuPatch.deltas.心态 || 0));
-        cs.手感 = clamp((Number(cs.手感) || 80) + (mvuPatch.deltas.手感 || 0));
-        if (full.stat_data.比赛?.当前) {
-          full.stat_data.比赛.当前.赛事 = mvuPatch.matchSnapshot.赛事;
-          full.stat_data.比赛.当前.轮次 = mvuPatch.matchSnapshot.轮次;
-          full.stat_data.比赛.当前.对手 = mvuPatch.matchSnapshot.对手;
-          full.stat_data.比赛.当前.局内 = {
-            结果: mvuPatch.matchSnapshot.结果,
-            主角数据: mvuPatch.matchSnapshot.主角数据,
-            MVP: mvuPatch.matchSnapshot.MVP,
-          };
-        }
-        await M.replaceMvuData(full, { type: 'message', message_id: 'latest' });
-        mvuSynced = true;
-      }
-    }
-  } catch (err) {
-    console.warn('[EsportsMatch] MVU 同步跳过:', err);
+  if (mvuPatch) {
+    mvuSynced = await syncEraWorldToMvu(mvuPatch);
   }
 
-  // 2. 通过酒馆输入框或 triggerSlash 发送战报并触发 AI 回复
+  // 2. 通过酒馆输入框或 triggerSlash 发送战报并触发 AI 回复（严格转义 STScript 管道符 | 防止截断与命令注入！）
   try {
     const triggerSlash = window.triggerSlash || window.parent?.triggerSlash;
     if (typeof triggerSlash === 'function') {
-      await triggerSlash(`/send ${directiveText} | /trigger`);
+      const safePayload = escapeStScriptSendText(directiveText);
+      await triggerSlash(`/send ${safePayload} | /trigger`);
       return { ok: true, mvuSynced, message: mvuSynced ? '战报已发送给 AI，且已同步体能/心态/赛果到 MVU 变量！' : '战报已发送给 AI！' };
     }
     const ta = document.querySelector('#send_textarea');
     const btn = document.querySelector('#send_but');
     if (ta && btn) {
-      ta.value = directiveText;
+      const protoSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement?.prototype || {}, 'value')?.set;
+      if (protoSetter) protoSetter.call(ta, directiveText);
+      else ta.value = directiveText;
       ta.dispatchEvent(new Event('input', { bubbles: true }));
       btn.click();
       return { ok: true, mvuSynced, message: mvuSynced ? '战报已发送给 AI，且已同步 MVU 变量！' : '战报已发送给 AI！' };
@@ -341,12 +512,20 @@ export async function sendDirectiveToSillyTavern(directiveText, mvuPatch) {
 }
 
 /**
+ * 转义 SillyTavern STScript `/send` 参数中的管道符 `|`，防止战报表格中的 `[对阵|BLG|TES]` 被误判为命令分隔符或命令注入
+ */
+export function escapeStScriptSendText(text = '') {
+  return String(text || '').replace(/\|/g, '\\|');
+}
+
+/**
  * 读取/保存当前聊天存档专属的活数据库蝴蝶效应补丁（绑定 chat_metadata，换存档不串台）
  */
 const OVERLAY_LS_KEY = 'esports_match_live_db_overlay_v2';
 const CUSTOM_PEOPLE_LS_KEY = 'esports_match_custom_people_global_v1';
 
 function getStCtx() {
+  if (typeof window === 'undefined') return null;
   return window.SillyTavern?.getContext?.() || window.parent?.SillyTavern?.getContext?.() || null;
 }
 
@@ -385,7 +564,8 @@ export function loadArchiveOverlay(defaultStartYear = 2025) {
       ov.customPeople = { ...globalCustom, ...(ov.customPeople || {}) };
       return ov;
     }
-    const raw = localStorage.getItem(OVERLAY_LS_KEY);
+    const scopedKey = `${OVERLAY_LS_KEY}::${getCurrentChatId()}`;
+    const raw = localStorage.getItem(scopedKey) || localStorage.getItem(OVERLAY_LS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       return { ...fallback, ...parsed, customPeople: { ...globalCustom, ...(parsed.customPeople || {}) } };
@@ -398,7 +578,7 @@ export function saveArchiveOverlay(overlay) {
   try {
     // 始终将自定义人物双写持久化到 localStorage 全局键，避免更新扩展或刷新页面时因酒馆异步未落盘导致丢失
     writeGlobalCustomPeople(overlay?.customPeople || {});
-    try { localStorage.setItem(OVERLAY_LS_KEY, JSON.stringify(overlay || {})); } catch (_) {}
+    try { localStorage.setItem(`${OVERLAY_LS_KEY}::${getCurrentChatId()}`, JSON.stringify(overlay || {})); } catch (_) {}
     const stCtx = getStCtx();
     if (stCtx?.chatMetadata) {
       stCtx.chatMetadata.esports_live_db = overlay;
@@ -457,12 +637,49 @@ export function subscribeStLiveDbHook(onRefresh) {
     const evSrc = stCtx?.eventSource;
     const evTypes = stCtx?.event_types;
     if (evSrc && evTypes && typeof evSrc.on === 'function') {
-      if (evTypes.GENERATION_STARTED) evSrc.on(evTypes.GENERATION_STARTED, onRefresh);
-      if (evTypes.CHAT_CHANGED) evSrc.on(evTypes.CHAT_CHANGED, onRefresh);
-      return true;
+      const bound = [];
+      if (evTypes.GENERATION_STARTED) {
+        const fn = () => onRefresh(true);
+        evSrc.on(evTypes.GENERATION_STARTED, fn);
+        bound.push([evTypes.GENERATION_STARTED, fn]);
+      }
+      if (evTypes.CHAT_CHANGED) {
+        const fn = () => onRefresh(false);
+        evSrc.on(evTypes.CHAT_CHANGED, fn);
+        bound.push([evTypes.CHAT_CHANGED, fn]);
+      }
+      return () => {
+        if (typeof evSrc.removeListener === 'function') {
+          for (const [t, fn] of bound) evSrc.removeListener(t, fn);
+        } else if (typeof evSrc.off === 'function') {
+          for (const [t, fn] of bound) evSrc.off(t, fn);
+        }
+      };
     }
   } catch (_) {}
-  return false;
+  return () => {};
+}
+
+/**
+ * 订阅 SillyTavern AI 正文回复渲染完成事件（用于 V3.0 每场赛后强制同步剧情后自动解锁下一比赛日）
+ */
+export function subscribeAiReplyRendered(onAiReply) {
+  try {
+    const stCtx = getStCtx();
+    const evSrc = stCtx?.eventSource;
+    const evTypes = stCtx?.event_types;
+    if (evSrc && evTypes && typeof evSrc.on === 'function') {
+      const evKey = evTypes.CHARACTER_MESSAGE_RENDERED || evTypes.GENERATION_ENDED;
+      if (evKey) {
+        evSrc.on(evKey, onAiReply);
+        return () => {
+          if (typeof evSrc.removeListener === 'function') evSrc.removeListener(evKey, onAiReply);
+          else if (typeof evSrc.off === 'function') evSrc.off(evKey, onAiReply);
+        };
+      }
+    }
+  } catch (_) {}
+  return () => {};
 }
 
 /**

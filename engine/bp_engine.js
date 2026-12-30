@@ -143,7 +143,10 @@ export function applyBpAction(bp, champId, championsById) {
     const champ = championsById?.[champId];
     let target = null;
     if (champ && Array.isArray(champ.roles)) {
-      target = slots.find((s) => !s.champId && champ.roles.includes(s.role));
+      // 优先放入主位置（roles[0]），再回退次位置，杜绝 20 名摇摆英雄先选落错槽位！
+      target =
+        slots.find((s) => !s.champId && s.role === champ.roles[0]) ||
+        slots.find((s) => !s.champId && champ.roles.includes(s.role));
     }
     if (!target) {
       target = slots.find((s) => !s.champId);
@@ -371,7 +374,7 @@ export function resolveTeamCoach(esportsDb, teamTag = '', seasonId = 'S15', regi
     '100T': yr >= 2024 ? 'goldenglue' : (yr >= 2021 ? 'reapered' : 'amazing'),
     EG: yr >= 2022 ? 'damonte' : 'reapered',
     CLG: 'cain',
-    IMT: yr >= 2018 ? 'ssong' : 'ssong',
+    IMT: 'ssong',
     // LMS / PCS / LCP / VCS
     CFO: yr >= 2025 ? 'chawy' : 'corgi',
     PSG: 'corgi',
@@ -410,7 +413,7 @@ export function resolveTeamCoach(esportsDb, teamTag = '', seasonId = 'S15', regi
     return { id: picked.id, name: picked.name || picked.id, stats: picked.coachStats, coachStats: picked.coachStats };
   }
   const fallbackSt = { draft: 82, macro: 82, adapt: 80, morale: 82, style: '均衡体系教练' };
-  return { id: `${tag || 'Team'}主教练`, name: '主教练', stats: fallbackSt, coachStats: fallbackSt };
+  return { id: `${tag || 'Team'}主教练`, name: '主教练', stats: fallbackSt, coachStats: fallbackSt, isFallback: true };
 }
 
 /**
@@ -482,10 +485,11 @@ export function pickAiBpMove(
         else score -= 60;
       }
 
-      // 维度1：针对敌方明星与主角绝活
+      // 维度1：针对敌方明星与主角绝活（仅当主角对应位置仍为空时才给绝活 Ban 加成）
       const sigProf = enemySigs.get(c.id) || enemySigs.get(c.name) || 0;
       if (sigProf > 0) score += 26 + (sigProf - 85) * 1.4;
-      if (mySide !== bp.userSide && (protagSigIdSet.has(c.id) || protagSigIdSet.has(c.name))) {
+      const protagRoleStillOpen = !bp.userRole || enemyEmptyRoles.includes(bp.userRole);
+      if (mySide !== bp.userSide && protagRoleStillOpen && (protagSigIdSet.has(c.id) || protagSigIdSet.has(c.name))) {
         score += 30;
       }
 
@@ -523,9 +527,10 @@ export function pickAiBpMove(
     const pRole = c.roles?.[0];
     const isAp = AP_CHAMP_IDS.has(c.id);
 
-    // 偏门/T3 过滤（除非绝活或版本 T0/T1）
+    // 偏门/T3 过滤（除非绝活或版本 T0/T1；仅当主角位置空缺时才套用主角招牌加成）
     const sigProf = mySigs.get(c.id) || mySigs.get(c.name) || 0;
-    const isProtSig = mySide === bp.userSide && (protagSigIdSet.has(c.id) || protagSigIdSet.has(c.name));
+    const myProtagOpen = !bp.userRole || myEmptyRoles.includes(bp.userRole);
+    const isProtSig = mySide === bp.userSide && myProtagOpen && (protagSigIdSet.has(c.id) || protagSigIdSet.has(c.name));
     if ((NICHE_OFFMETA_IDS.has(c.id) || t3Set.has(c.id)) && !sigProf && !isProtSig && !opSet.has(c.id) && !t1Set.has(c.id)) {
       score -= 65;
     }

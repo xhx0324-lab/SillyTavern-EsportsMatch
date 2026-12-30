@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="gbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#21150a"/>
+      <stop offset="100%" stop-color="#0b0a10"/>
+    </linearGradient>
+    <linearGradient id="gbr" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#ef4444"/>
+    </linearGradient>
+  </defs>
+  <path d="M10 18 L21 26 L32 8 L43 26 L54 18 L51 44 C49 52 41 57 32 60 C23 57 15 52 13 44 Z" fill="url(#gbg)" stroke="url(#gbr)" stroke-width="2.5"/>
+  <path d="M14 22 L50 22" stroke="#f59e0b" stroke-opacity="0.28" stroke-width="1.2"/>
+  <text x="32" y="38" text-anchor="middle" font-family="Segoe UI, Arial, Microsoft YaHei, sans-serif" font-weight="900" font-size="19" fill="#f59e0b" letter-spacing="0.4">LMQ</text>
+</svg>

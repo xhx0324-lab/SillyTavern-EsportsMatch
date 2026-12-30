@@ -62,7 +62,111 @@ import {
   compileStageDirective,
   compileMatchDirective,
   buildMvuSyncPatch,
+  compileCoachMatchDirective,
+  compileCoachSingleGameDirective,
+  compileCoachOffseasonDirective,
+  compileOffseasonNegotiationDirective,
+  compileCareerTransitionDirective,
+  compileLegendComebackDirective,
+  compileOwnerBusinessDirective,
+  compileOwnerWeeklyDigestDirective,
+  compileBatchSimDigestDirective,
 } from '../engine/report_compiler.js';
+import {
+  initOwnerWorldState,
+  toggleUserHat,
+  registerUserAsPlayerOnRoster,
+  createCustomClubInWorld,
+  signSponsorDeal,
+  updateClubInvestments,
+  getAvailableCoachesForHire,
+  hireHeadCoach,
+  fireHeadCoach,
+  scoutAcademyProspects,
+  signAcademyProspect,
+  promoteAcademyPlayer,
+  sellAcademyPlayer,
+  estimateBuyoutFee,
+  poachOrSignPlayerAsOwner,
+  takeBridgeLoan,
+  raiseEquityFinancing,
+  resolvePrCrisis,
+  ownerForceStarterOverride,
+  simulateOwnerOrdinaryMatches,
+  simulateMatchesBatch,
+  settleOwnerSeasonFinance,
+  transitionToOwnerMode,
+  resolveMatchDayControlMode,
+  getPlayableClubsForSeasonRegion,
+  getClubRosterMissingRoles,
+  fillCustomClubEmergencyRoster,
+  injectPersonalCashToClub,
+  withdrawOwnerDividend,
+  setIdentityGrowthFocus,
+  attemptIdentityBreakthrough,
+  grantIdentityHonorGrowth,
+  applyCoachMatchGrowth,
+  buildEraMvuPatch,
+  hydrateGrowthStateFromMvu,
+} from '../engine/owner_engine.js';
+import {
+  createEraWorld,
+  advanceLeagueToNextUserMatch,
+  recordUserMatchResult,
+  markStorySynced,
+  acceptCoachJobOffer,
+  prepareOffseasonMarketPreview,
+  runOffseasonEvolution,
+  getRetiredLegendsForWorld,
+  unretireLegendToFreeAgency,
+  getClubImportRuleStatus,
+  backfillWorldNationalities,
+  serializeEraWorld,
+  deserializeEraWorld,
+  saveEraWorldToStorage,
+  loadEraWorldFromStorage,
+} from '../engine/era_sandbox.js';
+import {
+  swapClubStarterAndBench,
+  demoteClubStarterToBench,
+  setCoachPreMatchTraining,
+  setCoachTacticalBoard,
+  stepCoachAutoWave,
+  runCoachAutoFullGame,
+  applyLockerRoomAdjustment,
+  createCoachWatchSim,
+  resolveActiveClubCoach,
+  getIdentityPermissions,
+  promoteInterimCoachToPermanent,
+  transitionPlayerToCoach,
+  COACH_ROLE_ORIGINS,
+  COACH_EARLY_PLANS,
+  COACH_FIGHT_PLANS,
+  COACH_TRAINING_OPTIONS,
+  LOCKER_ROOM_SPEECHES,
+} from '../engine/coach_engine.js';
+import {
+  resolveClubTheme,
+  buildThemeCssVars,
+} from '../engine/club_themes.js';
+import {
+  buildAvatarIndex,
+  renderPersonAvatarHtml,
+  saveCustomAvatar,
+} from '../engine/avatar_resolver.js';
+import {
+  TerminalMusicPlayer,
+  shouldShowExtensionPhoneDock,
+  resolveActiveTerminalTheme,
+  getActiveClubAndYear,
+  renderUnifiedTerminalView,
+  renderLeagueChronicleView,
+  renderClubRosterModal,
+} from './terminal_phone.js';
+import {
+  renderCoachMatchdayView,
+  renderOffseasonModal,
+} from './coach_match_view.js';
 import {
   pickSeasonCasters,
   reactToBpMove,
@@ -98,11 +202,15 @@ import {
   readProtagonistContext,
   copyText,
   sendDirectiveToSillyTavern,
+  syncEraWorldToMvu,
   loadArchiveOverlay,
   saveArchiveOverlay,
   getRecentChatText,
   applyLiveDbExtensionPrompt,
   subscribeStLiveDbHook,
+  subscribeAiReplyRendered,
+  getCurrentChatId,
+  hasLegacyV25PhoneDom,
   detectSideFromChatText,
   detectMatchTypeFromChatText,
   generateWithMainApi,
@@ -115,20 +223,44 @@ function esc(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export class EsportsMatchApp {
-  constructor({ seasons, champions, seasonMeta = {}, highlightIndex = {}, esportsDb = { people: {}, clubs: {} }, mountRoot = document.body }) {
+  constructor({
+    seasons,
+    champions,
+    seasonMeta = {},
+    highlightIndex = {},
+    esportsDb = { people: {}, clubs: {} },
+    eraMilestones = { seasons: {} },
+    rookieClasses = { classes: {} },
+    clubThemes = { themes: {}, eraLineages: {}, aliases: {} },
+    regionalEraClubs = { seasons: {} },
+    personAvatars = { avatars: {} },
+    seasonLore = { seasons: {} },
+    mountRoot = document.body,
+  }) {
     this.seasons = seasons;
     this.champions = champions;
     this.seasonMeta = seasonMeta;
     this.highlightIndex = highlightIndex;
     this.esportsDb = esportsDb || { people: {}, clubs: {} };
+    this.eraMilestones = eraMilestones || { seasons: {} };
+    this.rookieClasses = rookieClasses || { classes: {} };
+    this.clubThemes = clubThemes || { themes: {}, eraLineages: {}, aliases: {} };
+    this.regionalEraClubs = regionalEraClubs || { seasons: {} };
+    this.personAvatars = personAvatars || { avatars: {} };
+    this.seasonLore = seasonLore || { seasons: {} };
+    this.avatarIndex = buildAvatarIndex(this.personAvatars, this.esportsDb);
+    this.pendingAvatarUploadPerson = null;
     this.liveDbIndex = buildLiveDbIndex(this.esportsDb);
     this.championsById = Object.fromEntries(champions.map((c) => [c.id, c]));
     this.championAliasIndex = buildChampionAliasIndex(champions);
     this.mountRoot = mountRoot;
+    this._cleanups = [];
+    this._asyncActionLocks = new Set();
 
     // 5 幕：SETUP -> BP (BP中显示英雄池，BP完成自动切为1:1符文整备台) -> BP_REPORT -> SIM (全景地图/特写战斗) -> MATCH_REPORT
     this.stage = 'SETUP';
@@ -169,7 +301,12 @@ export class EsportsMatchApp {
       scoreRed: 0,
       fearlessUsedIds: [],
       prevGameSummary: null,
+      gameHistory: [],
     };
+    this.viewingHistoryGameNum = null;
+    this.showSeriesSubModal = false;
+    this.seriesSubNote = '';
+    this.unifiedShotcallDefault = false;
     this.spellsByChampId = {};
     this.skirmishTimers = [];
     this.skirmishFrameIdx = 0;
@@ -181,6 +318,9 @@ export class EsportsMatchApp {
     this.dbTypeFilter = 'ALL'; // ALL | 选手 | 教练 | 解说 | 女
     this.dbSearch = '';
     this.dbSelectedKey = null;
+    this.dbListScrollTop = 0;
+    this._scrollPositions = {};
+    this.zoomedAvatar = null;
     this.lastInjectionInfo = { matchedPeople: [], matchedClubs: [], text: '' };
 
     this.ctx = readProtagonistContext();
@@ -190,21 +330,453 @@ export class EsportsMatchApp {
     this.overlay = loadArchiveOverlay(initYear);
     this.bp = null;
     this.sim = null;
+
+    // V3.0 悬浮球小手机 + 自动宽屏赛场 + 俱乐部年份换肤状态
+    this.shellMode = 'PHONE'; // PHONE (默认侧边小手机) | WIDE (比赛日/资料库自动宽屏)
+    this.activeNavTab = 'TERMINAL'; // TERMINAL | MATCH | LEAGUE
+    this.phoneSubTab = 'profile'; // profile | club | schedule | league | social | career
+    this.chronicleFilter = 'ALL'; // ALL | DYNAMIC | HISTORICAL
+    this.selectedSocialPersonIdx = null;
+    this.terminalIdentity = this.ctx.identityMode || 'player';
+    this.leagueRegionTab = this.ctx.region || 'LPL';
+    this.leagueSubTab = 'standings'; // standings | free_agents | retired | chronicle
+    this.faRoleFilter = 'ALL';
+    this.faSearch = '';
+    this.faSort = 'ovr';
+    this.retiredSearch = '';
+    this.inspectedClubTag = null;
+    this.lockedThemeCode = '';
+    try { this.lockedThemeCode = localStorage.getItem('em_v3_locked_theme_v1') || ''; } catch (_) {}
+    this.showSettingsMenu = false;
+    this.showEraWizard = false;
+    this.showOffseasonModal = false;
+    this.eraSetupDraft = null;
+    this.offseasonDraft = null;
+    this.activeCoachMatch = null;
+    this.activeEraPlayerMatch = null;
+    this.coachMatchSession = null;
+    this.coachBpMode = false;
+    this.coachWatchTimer = null;
+    this.lastAdvanceHighlights = [];
+    this.lastCoachDirective = '';
+    this.awaitingCoachStoryReply = false;
+    this.musicPlayer = new TerminalMusicPlayer();
+
+    this.currentChatId = getCurrentChatId();
+    this.eraWorld = loadEraWorldFromStorage(this.currentChatId);
+    if (this.eraWorld) backfillWorldNationalities(this.eraWorld, this.esportsDb);
+    this.batchSimCount = 3;
+    this.batchSimStopOnKey = true;
+    this.simBatchModal = null;
+    this.ownerStoryModal = null;
+    this.coachMarketRegion = 'ALL';
+    this.coachMarketTier = 'ALL';
+    this.coachMarketSort = 'avg';
+    this.academyScoutRole = 'TOP';
+    this.autoHydrateEraWorldFromOpeningOrMvu();
+    if (this.eraWorld?.meta?.mode === 'coach') {
+      this.terminalIdentity = 'coach';
+    } else if (this.eraWorld?.meta?.mode === 'owner') {
+      this.terminalIdentity = 'owner';
+    }
+  }
+
+  /**
+   * 接收角色卡开局页推送的完整建档配置，立刻创建并同步动态沙盒世界（零重复填写！）
+   */
+  syncWorldFromOpeningSetup(payload = {}) {
+    if (!payload || typeof payload !== 'object') return { ok: false, reason: 'EMPTY_PAYLOAD' };
+    const rawMode = String(payload.mode || 'player').toLowerCase();
+    const mode = rawMode === 'manager' || rawMode === 'gm' || rawMode === 'owner'
+      ? 'owner'
+      : rawMode === 'coach'
+        ? 'coach'
+        : 'player';
+    const startSeason = String(payload.season || this.ctx?.seasonId || 'S15').toUpperCase();
+    const region = String(payload.region || this.ctx?.region || 'LPL').toUpperCase() === 'LCK' ? 'LCK' : 'LPL';
+    const worldlineMode = String(payload.worldline || '').includes('锚定') || payload.worldlineMode === 'anchored' ? 'anchored' : 'free';
+    const userName = String(payload.userName || this.ctx?.ign || '主角').trim() || '主角';
+    const teamsInReg = getPlayableClubsForSeasonRegion(startSeason, region, this.seasons, this.regionalEraClubs, this.esportsDb);
+    const reqClub = String(payload.clubTag || '').trim().toUpperCase();
+    const clubTag = (reqClub && reqClub !== 'NONE' && reqClub !== '待定' && teamsInReg.some((t) => t.tag === reqClub))
+      ? reqClub
+      : (teamsInReg[0]?.tag || 'BLG');
+
+    this.eraWorld = createEraWorld({
+      startSeason,
+      mode,
+      worldlineMode,
+      userClubTag: clubTag,
+      userName,
+      coachRoleOrigin: payload.coachRoleOrigin || 'head_coach',
+      coachAttributes: payload.coachAttributes || null,
+      coachAdvantages: payload.coachAdvantages || [],
+      coachWeaknesses: payload.coachWeaknesses || [],
+      familyBackground: payload.familyBackground || 'ordinary',
+      seasons: this.seasons,
+      db: this.esportsDb,
+      milestones: this.eraMilestones,
+      rookieClasses: this.rookieClasses,
+      regionalEraClubs: this.regionalEraClubs,
+      seed: Date.now() & 0xfffffff,
+    });
+
+    if (mode === 'owner') {
+      if (payload.customClub && payload.customClub.tag) {
+        createCustomClubInWorld(this.eraWorld, {
+          name: payload.customClub.name || '星耀电竞俱乐部',
+          tag: payload.customClub.tag,
+          region,
+          city: payload.customClub.city || '上海',
+          primaryColor: payload.customClub.primaryColor || '#f59e0b',
+          secondaryColor: payload.customClub.secondaryColor || '#38bdf8',
+          crestId: payload.customClub.crestId || 'dragon',
+          entryMode: payload.customClub.entryMode === 'expand' ? 'expand' : 'replace',
+          replaceTag: payload.customClub.replaceTag || (reqClub !== 'NONE' ? reqClub : ''),
+          inheritRoster: Boolean(payload.customClub.inheritRoster),
+          db: this.esportsDb,
+        });
+      }
+      initOwnerWorldState(this.eraWorld, {
+        identityType: 'owner',
+        capitalBackground: payload.capitalBackground || 'industrial',
+        capPolicy: payload.capPolicy || 'auto',
+        ownerAttributes: payload.ownerAttributes || null,
+        ownerAdvantages: payload.ownerAdvantages || [],
+        ownerWeaknesses: payload.ownerWeaknesses || [],
+        concurrentCoach: Boolean(payload.concurrentCoach),
+        concurrentCoachAttributes: payload.concurrentCoachAttributes || null,
+        concurrentCoachAdvantages: payload.concurrentCoachAdvantages || [],
+        concurrentCoachWeaknesses: payload.concurrentCoachWeaknesses || [],
+        concurrentPlayer: Boolean(payload.concurrentPlayer),
+        concurrentPlayerRole: payload.concurrentPlayerRole || 'ADC',
+        concurrentPlayerOvr: payload.concurrentPlayerOvr ?? null,
+        concurrentPlayerTraits: payload.concurrentPlayerTraits || [],
+        concurrentPlayerChamps: payload.concurrentPlayerChamps || [],
+        db: this.esportsDb,
+      });
+    } else if (mode === 'coach' && payload.concurrentPlayer) {
+      registerUserAsPlayerOnRoster(this.eraWorld, {
+        ign: userName,
+        role: payload.concurrentPlayerRole || 'MID',
+        ovr: payload.concurrentPlayerOvr ?? null,
+        putInStarter: Boolean(payload.concurrentPlayerStarter),
+        signatures: payload.concurrentPlayerChamps || [],
+        playerTraits: payload.concurrentPlayerTraits || [],
+      });
+    }
+
+    this.terminalIdentity = mode;
+    this.leagueRegionTab = region;
+    this.phoneSubTab = 'profile';
+    this.showEraWizard = false;
+    this.activeCoachMatch = null;
+    this.activeEraPlayerMatch = null;
+    this.coachMatchSession = null;
+    this.simBatchModal = null;
+    this.persistEraWorld();
+    this.syncLegacyPhoneAvoidance();
+    this.refreshLiveDbInjection();
+    if (this.isOpen) this.render();
+    try {
+      const t = resolveActiveTerminalTheme(this);
+      this.toast(`✅ 已自动同步开局设定：${this.eraWorld.meta.currentYear}（${startSeason}）${this.eraWorld.meta.userClubTag} · 主题「${t.name}」`);
+    } catch (_) {}
+    return { ok: true, clubTag: this.eraWorld.meta.userClubTag, season: startSeason, mode };
+  }
+
+  /**
+   * 双保险自动同步：优先消费开局页写入的 pending payload，其次自动从角色卡 MVU 恢复动态世界！
+   */
+  autoHydrateEraWorldFromOpeningOrMvu(force = false) {
+    // 1) 检查开局页通过 localStorage 传递的最新建档载荷（15 分钟内有效）
+    try {
+      const key = 'em_v3_pending_opening_sync_v1';
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && (!parsed.ts || (Date.now() - Number(parsed.ts)) < 15 * 60 * 1000)) {
+          localStorage.removeItem(key);
+          return this.syncWorldFromOpeningSetup(parsed);
+        }
+        localStorage.removeItem(key);
+      }
+    } catch (_) {}
+
+    // 2) 若当前聊天尚未建立动态世界，或检测到旧世界误回退到原队而 MVU 已是自建新俱乐部，则全自动建档同步！
+    const ctx = this.ctx || readProtagonistContext();
+    if (!ctx?.fromLiveCard) return null;
+    const teamTag = String(ctx.teamTag || '').trim().toUpperCase();
+    const ign = String(ctx.ign || ctx.realName || '').trim();
+    if (!teamTag || teamTag === '待定' || !ign || ign === '待定') return null;
+
+    const oi = ctx.ownerInfo || {};
+    const ci = ctx.coachInfo || {};
+    const idMode = (ctx.identityMode === 'owner' || ctx.identityMode === 'gm')
+      ? 'owner'
+      : ctx.identityMode === 'coach'
+        ? 'coach'
+        : 'player';
+    const regionVal = ctx.region === 'LCK' ? 'LCK' : 'LPL';
+    const seasonVal = String(ctx.seasonId || 'S15').toUpperCase();
+    const teamsInReg = getPlayableClubsForSeasonRegion(seasonVal, regionVal, this.seasons, this.regionalEraClubs, this.esportsDb);
+    const isCustomFromMvu = Boolean(
+      idMode === 'owner' && (
+        oi.自建俱乐部 === true ||
+        oi.入驻方式 === 'expand' ||
+        oi.入驻方式 === 'replace' ||
+        String(ctx.clubInfo?.战队层级 || '').includes('自建') ||
+        (teamTag && teamTag !== 'NONE' && !teamsInReg.some((t) => t.tag === teamTag))
+      )
+    );
+    const needRepairCustomMismatch = Boolean(
+      this.eraWorld &&
+      isCustomFromMvu &&
+      this.eraWorld.meta?.userClubTag !== teamTag &&
+      !this.eraWorld.clubs?.[teamTag]
+    );
+    if (this.eraWorld && !force && !needRepairCustomMismatch) return null;
+
+    const parseList = (v) => String(v || '').split(/[、,，/]+/).map((s) => s.trim()).filter((s) => s && s !== '暂无');
+    const bgStr = String(oi.资本背景 || '');
+    const capBg = bgStr.includes('前职业') ? 'ex_pro' : bgStr.includes('大鳄') || bgStr.includes('财团') ? 'conglomerate' : bgStr.includes('富二代') || bgStr.includes('豪门') ? 'tycoon' : 'industrial';
+    const coachOrigStr = String(ci.原始出身 || '');
+    const coachOrigin = coachOrigStr.includes('前职业')
+      ? 'ex_pro_coach'
+      : coachOrigStr.includes('分析')
+        ? 'analyst'
+        : coachOrigStr.includes('青训')
+          ? 'youth_coach'
+          : coachOrigStr.includes('助教')
+            ? 'assistant_coach'
+            : coachOrigStr.includes('总监')
+              ? 'director'
+              : 'head_coach';
+
+    const customClub = isCustomFromMvu
+      ? {
+          name: String(oi.自建全称 || `${teamTag} 电竞俱乐部`).trim(),
+          tag: String(oi.自建简称 || teamTag).trim().toUpperCase(),
+          city: String(oi.自建主场 || ctx.location || '上海').trim(),
+          entryMode: (oi.入驻方式 === 'replace' || (oi.顶替目标 && oi.顶替目标 !== 'NONE')) ? 'replace' : 'expand',
+          replaceTag: (oi.顶替目标 && oi.顶替目标 !== 'NONE') ? String(oi.顶替目标).trim().toUpperCase() : '',
+        }
+      : null;
+
+    const rawConcRole = String(oi.兼任选手位置 || ci.兼任选手位置 || '').trim();
+    const roleMapCn = { 上单: 'TOP', 打野: 'JUG', 中单: 'MID', 射手: 'ADC', 下路: 'ADC', 辅助: 'SUP', TOP: 'TOP', JUG: 'JUG', MID: 'MID', ADC: 'ADC', SUP: 'SUP' };
+    const concRole = roleMapCn[rawConcRole] || ctx.role || 'MID';
+    const concOvrRaw = Number(oi.兼任选手评分 || ci.兼任选手评分 || ctx.playerEvalOvr) || (Object.keys(ctx.ability || {}).length ? calcOvr(ctx.ability, concRole) : null);
+
+    const syncRes = this.syncWorldFromOpeningSetup({
+      mode: idMode,
+      season: seasonVal,
+      region: regionVal,
+      clubTag: teamTag,
+      customClub,
+      capPolicy: oi.工资帽策略 || 'auto',
+      userName: ign,
+      worldlineMode: String(ctx.worldlineMode || '').includes('锚定') ? 'anchored' : 'free',
+      coachRoleOrigin: coachOrigin,
+      coachAttributes: ci.BP博弈 ? {
+        draft: Number(ci.BP博弈) || 76,
+        macro: Number(ci.战术运营) || 76,
+        adapt: Number(ci.临场应变) || 75,
+        morale: Number(ci.更衣室掌控) || 75,
+        scouting: Number(ci.眼光识才) || 74,
+        composure: Number(ci.公关抗压) || 75,
+      } : null,
+      coachAdvantages: parseList(ci.优势特质),
+      coachWeaknesses: parseList(ci.弱点词条),
+      capitalBackground: capBg,
+      ownerAttributes: oi.商业运作 ? {
+        commerce: Number(oi.商业运作) || 76,
+        negotiation: Number(oi.转会谈判) || 76,
+        scouting: Number(oi.球探眼光) || 75,
+        prestige: Number(oi.更衣室威望) || 76,
+        pr: Number(oi.公关操盘) || 75,
+        capital: Number(oi.资本手腕) || 76,
+      } : null,
+      ownerAdvantages: parseList(oi.优势特质),
+      ownerWeaknesses: parseList(oi.弱点词条),
+      concurrentCoach: Boolean(oi.兼任主教练),
+      concurrentCoachAttributes: oi.兼任主教练 && ci.BP博弈 ? {
+        draft: Number(ci.BP博弈) || 75,
+        macro: Number(ci.战术运营) || 75,
+        adapt: Number(ci.临场应变) || 75,
+        morale: Number(ci.更衣室掌控) || 75,
+        scouting: Number(ci.眼光识才) || 74,
+        composure: Number(ci.公关抗压) || 75,
+      } : null,
+      concurrentCoachAdvantages: oi.兼任主教练 ? parseList(ci.优势特质) : [],
+      concurrentCoachWeaknesses: oi.兼任主教练 ? parseList(ci.弱点词条) : [],
+      concurrentPlayer: Boolean(oi.兼任选手 || ci.兼任选手),
+      concurrentPlayerRole: concRole,
+      concurrentPlayerOvr: concOvrRaw,
+      concurrentPlayerChamps: Array.isArray(ctx.signatures) ? [...ctx.signatures] : [],
+    });
+    if (syncRes?.ok && this.eraWorld) {
+      hydrateGrowthStateFromMvu(this.eraWorld, { coachInfo: ci, ownerInfo: oi });
+      this.persistEraWorld();
+    }
+    return syncRes;
+  }
+
+  async runExclusiveAsync(lockKey, fn) {
+    if (!this._asyncActionLocks) this._asyncActionLocks = new Set();
+    if (this._asyncActionLocks.has(lockKey)) {
+      this.toast('⏳ 正在处理中，请勿重复连点…');
+      return null;
+    }
+    this._asyncActionLocks.add(lockKey);
+    try {
+      return await fn();
+    } finally {
+      this._asyncActionLocks.delete(lockKey);
+    }
+  }
+
+  persistEraWorld({ includeWorldDate = false } = {}) {
+    if (!this.eraWorld) return false;
+    this.currentChatId = getCurrentChatId();
+    const saved = saveEraWorldToStorage(this.currentChatId, this.eraWorld);
+    try {
+      const mvuPatch = buildEraMvuPatch(this.eraWorld, { includeWorldDate });
+      if (mvuPatch) syncEraWorldToMvu(mvuPatch);
+    } catch (_) {}
+    return saved;
+  }
+
+  resetEraSessionUiState() {
+    this.activeCoachMatch = null;
+    this.activeEraPlayerMatch = null;
+    this.coachMatchSession = null;
+    this.coachBpMode = false;
+    this.simBatchModal = null;
+    this.ownerStoryModal = null;
+    this.offseasonDraft = null;
+    this.inspectedClubTag = null;
+    this.showOffseasonModal = false;
+    this.showCoachHireModal = false;
+    this.showCustomClubModal = false;
+    this.awaitingCoachStoryReply = false;
+    this.lastCoachDirective = '';
+    this.stopCoachAutoWatch();
+  }
+
+  guardCanStartMatch({ checkStorySync = true } = {}) {
+    if (!this.eraWorld) return true;
+    if (checkStorySync && this.eraWorld.meta?.pendingStorySync) {
+      this.toast('📖 上一场赛后剧情尚未同步解锁，请先发战报给酒馆 AI 或点顶部黄色横幅「✅ 已读剧情 · 手动解锁」！');
+      return false;
+    }
+    const missing = getClubRosterMissingRoles(this.eraWorld);
+    if (missing.length > 0) {
+      this.toast(`⚠️ 首发 5 人尚未凑齐（缺 ${missing.map((r) => ROLE_CN[r] || r).join('、')}），请先签满 5 人再开赛！`);
+      return false;
+    }
+    const impCheck = getClubImportRuleStatus(this.eraWorld);
+    if (!impCheck.ok) {
+      this.toast(impCheck.message);
+      return false;
+    }
+    return true;
+  }
+
+  rebuildCurrentMatchDirective() {
+    if (!this.sim || !this.bp) return;
+    this.matchDirective = compileMatchDirective({
+      sim: this.sim,
+      bp: this.bp,
+      championsById: this.championsById,
+      seasonInfo: this.seasons[this.config.seasonId],
+      extraNote: this.matchExtraNote,
+      genderBendMode: this.ctx.genderBendMode || '关闭',
+      defeatGbConfig: this.defeatGbConfig,
+      isScrim: Boolean(this.isScrim),
+      seriesHistory: this.series.gameHistory,
+      seriesOver: this.isCurrentSeriesOver(),
+    });
+    const curH = (this.series.gameHistory || []).find((x) => x.gameNum === this.series.gameNum);
+    if (curH) curH.directive = this.matchDirective;
+  }
+
+  reloadEraWorldForActiveChat() {
+    const nextChatId = getCurrentChatId();
+    if (nextChatId !== this.currentChatId) {
+      this.currentChatId = nextChatId;
+      this.eraWorld = loadEraWorldFromStorage(this.currentChatId);
+      if (this.eraWorld) backfillWorldNationalities(this.eraWorld, this.esportsDb);
+      this.resetEraSessionUiState();
+    }
+  }
+
+  stopCoachAutoWatch() {
+    if (this.coachWatchTimer) {
+      clearInterval(this.coachWatchTimer);
+      this.coachWatchTimer = null;
+    }
+  }
+
+  onSillyTavernAiReplyRendered() {
+    if (this.eraWorld?.meta?.pendingStorySync && this.awaitingCoachStoryReply) {
+      markStorySynced(this.eraWorld);
+      this.awaitingCoachStoryReply = false;
+      this.persistEraWorld();
+      this.toast('✅ 检测到酒馆 AI 已完成本段赛后剧情演绎，下一比赛日自动解锁！');
+      if (this.isOpen) this.render();
+    }
+  }
+
+  syncLegacyPhoneAvoidance() {
+    if (!this.launcherEl) return;
+    const isLegacyV25 = !shouldShowExtensionPhoneDock();
+    const theme = resolveActiveTerminalTheme(this);
+    const { clubTag } = getActiveClubAndYear(this);
+    const pendingSync = Boolean(this.eraWorld?.meta?.pendingStorySync);
+    const icoEl = this.launcherEl.querySelector('#em-fab-ico');
+    const txtEl = this.launcherEl.querySelector('#em-fab-txt');
+    const badgeEl = this.launcherEl.querySelector('#em-fab-dot');
+    this.launcherEl.style.borderColor = theme.primary || '#c8aa6e';
+    if (isLegacyV25) {
+      // V2.5 老卡自带旧小手机时，只显示低调的「⚔️ 赛场」避免双手机悬浮球冲突
+      if (icoEl) icoEl.innerHTML = '⚔️';
+      if (txtEl) txtEl.textContent = '赛场';
+    } else {
+      if (icoEl) {
+        icoEl.innerHTML = theme?.icon
+          ? `<img class="em-fab-logo" src="${esc(this.emAsset('teams/' + theme.icon))}" alt="${esc(clubTag)}" />`
+          : '📱';
+      }
+      if (txtEl) txtEl.textContent = clubTag ? `${clubTag} 终端` : '电竞终端';
+    }
+    if (badgeEl) badgeEl.style.display = pendingSync ? 'block' : 'none';
   }
 
   initLiveDbAutoInjection() {
-    this.refreshLiveDbInjection();
-    subscribeStLiveDbHook(() => this.refreshLiveDbInjection());
+    this._cleanups = this._cleanups || [];
+    this.refreshLiveDbInjection(false);
+    const unsubHook = subscribeStLiveDbHook((isGenStart = false) => {
+      this.reloadEraWorldForActiveChat();
+      this.syncLegacyPhoneAvoidance();
+      this.refreshLiveDbInjection(Boolean(isGenStart));
+    });
+    if (typeof unsubHook === 'function') this._cleanups.push(unsubHook);
+    const unsubReply = subscribeAiReplyRendered(() => this.onSillyTavernAiReplyRendered());
+    if (typeof unsubReply === 'function') this._cleanups.push(unsubReply);
   }
 
-  refreshLiveDbInjection() {
+  refreshLiveDbInjection(commitTimer = false) {
     const fresh = readProtagonistContext();
     if (fresh.fromLiveCard) {
       this.ctx = fresh;
       const yr = Number(String(fresh.date || '').slice(0, 4)) || 2025;
       this.overlay = loadArchiveOverlay(yr);
+      this.autoHydrateEraWorldFromOpeningOrMvu(false);
     }
-    const curYear = Number(String(this.config.date || '').slice(0, 4)) || 2025;
+    const effectiveSeasonId = this.eraWorld?.meta?.currentSeason || this.ctx?.seasonId || this.config.seasonId;
+    const effectiveDateStr = this.ctx?.date || this.config.date;
+    const curYear = Number(this.eraWorld?.meta?.currentYear) || Number(String(effectiveDateStr || '').slice(0, 4)) || 2025;
     const bluePlayers = this.getTeamPlayers(this.config.blueTeamTag, 'BLUE');
     const redPlayers = this.getTeamPlayers(this.config.redTeamTag, 'RED');
     const recentText = getRecentChatText(2);
@@ -217,17 +789,20 @@ export class EsportsMatchApp {
       redTag: this.config.redTeamTag,
       bluePlayers,
       redPlayers,
-      seasonId: this.config.seasonId,
-      region: this.ctx.region || 'LPL',
+      seasonId: effectiveSeasonId,
+      region: this.eraWorld?.meta?.userRegion || this.ctx.region || 'LPL',
       location: this.ctx.location || '',
-      seasonObj: this.seasons[this.config.seasonId] || null,
-      dateStr: this.config.date,
+      seasonObj: this.seasons[effectiveSeasonId] || null,
+      dateStr: effectiveDateStr,
       currentYear: curYear,
       ntlMode: this.ctx.ntlMode || '自然暗流',
       genderBendMode: this.ctx.genderBendMode || '关闭',
+      eraWorld: this.eraWorld || null,
+      seasonLore: this.seasonLore || null,
     });
-    if (info.eventTimer?.shouldTrigger && this.config.date) {
-      this.overlay.lastEventDate = String(this.config.date).slice(0, 10);
+    // 仅在真正向 AI 发起生成（GENERATION_STARTED）时才推进 4 天生涯事件计时器，防止 UI 点击刷新提前把钩子吞掉！
+    if (commitTimer && info.eventTimer?.shouldTrigger && effectiveDateStr) {
+      this.overlay.lastEventDate = String(effectiveDateStr).slice(0, 10);
       saveArchiveOverlay(this.overlay);
     }
     this.lastInjectionInfo = info;
@@ -304,10 +879,17 @@ export class EsportsMatchApp {
     if (this.launcherEl) return;
     this.launcherEl = document.createElement('button');
     this.launcherEl.type = 'button';
-    this.launcherEl.className = 'em-launcher';
-    this.launcherEl.title = '点击打开赛场模拟器 · 按住可自由拖动位置';
-    this.launcherEl.innerHTML = `<span class="em-launcher-ico">⚔️</span><span class="em-launcher-txt">赛场模拟</span>`;
+    this.launcherEl.className = 'em-launcher em-phone-fab';
+    this.launcherEl.title = '点击打开电竞终端小手机 · 按住可自由拖动位置';
+    this.launcherEl.innerHTML = `
+      <span class="em-launcher-ico" id="em-fab-ico">📱</span>
+      <span class="em-launcher-txt" id="em-fab-txt">电竞终端</span>
+      <span class="em-fab-dot" id="em-fab-dot" style="display:none;" title="待同步赛后剧情"></span>
+    `;
     this.mountRoot.appendChild(this.launcherEl);
+    this.syncLegacyPhoneAvoidance();
+    setTimeout(() => this.syncLegacyPhoneAvoidance(), 1200);
+    setTimeout(() => this.syncLegacyPhoneAvoidance(), 3500);
     this.bindDraggableLauncher();
 
     this.overlayEl = document.createElement('div');
@@ -334,6 +916,49 @@ export class EsportsMatchApp {
       this.bgmInput.value = '';
     });
     this.mountRoot.appendChild(this.bgmInput);
+
+    this.eraJsonInput = document.createElement('input');
+    this.eraJsonInput.type = 'file';
+    this.eraJsonInput.accept = '.json,application/json';
+    this.eraJsonInput.style.display = 'none';
+    this.eraJsonInput.addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (f) {
+        try {
+          const text = await f.text();
+          this.importEraWorldJson(text);
+        } catch (err) {
+          this.toast(`导入存档失败：${err.message}`);
+        }
+      }
+      this.eraJsonInput.value = '';
+    });
+    this.mountRoot.appendChild(this.eraJsonInput);
+
+    this.avatarUploadInput = document.createElement('input');
+    this.avatarUploadInput.type = 'file';
+    this.avatarUploadInput.accept = 'image/*';
+    this.avatarUploadInput.style.display = 'none';
+    this.avatarUploadInput.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      const targetKey = this.pendingAvatarUploadPerson;
+      if (f && targetKey) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') {
+            saveCustomAvatar(targetKey, reader.result);
+            if (this.zoomedAvatar && this.zoomedAvatar.name === targetKey) {
+              this.zoomedAvatar = { url: reader.result, name: targetKey };
+            }
+            this.toast(`📷 已更新「${targetKey}」的自定义真实头像！`);
+            this.render();
+          }
+        };
+        reader.readAsDataURL(f);
+      }
+      this.avatarUploadInput.value = '';
+    });
+    this.mountRoot.appendChild(this.avatarUploadInput);
     this.render();
   }
 
@@ -370,8 +995,13 @@ export class EsportsMatchApp {
         }
       } catch (_) {}
     };
-    setTimeout(applySaved, 0);
+    const applyTimer = setTimeout(applySaved, 0);
     window.addEventListener('resize', applySaved);
+    this._cleanups = this._cleanups || [];
+    this._cleanups.push(() => {
+      clearTimeout(applyTimer);
+      window.removeEventListener('resize', applySaved);
+    });
 
     let drag = null;
     btn.addEventListener('pointerdown', (e) => {
@@ -416,7 +1046,8 @@ export class EsportsMatchApp {
         try { localStorage.setItem(POS_KEY, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) })); } catch (_) {}
       } else {
         soundEngine.playClick();
-        this.open();
+        const isLegacyV25 = !shouldShowExtensionPhoneDock();
+        this.open(isLegacyV25 ? 'MATCH' : 'TERMINAL');
       }
     };
     btn.addEventListener('pointerup', finishDrag);
@@ -427,11 +1058,12 @@ export class EsportsMatchApp {
     return new URL(`../assets/em/${rel}`, import.meta.url).href;
   }
 
-  getTeamLogoHtml(tag) {
-    const t = String(tag || '').toUpperCase();
-    const fn = this.highlightIndex?.teamIcons?.[t];
+  getTeamLogoHtml(tag, yearOverride = null) {
+    const yr = Number(yearOverride) || this.eraWorld?.meta?.currentYear || Number(String(this.config?.date || '').slice(0, 4)) || 2025;
+    const theme = resolveClubTheme(tag, yr, this.clubThemes);
+    const fn = theme?.icon || this.highlightIndex?.teamIcons?.[String(tag || '').toUpperCase()];
     if (!fn) return '';
-    return `<img class="em-team-logo" src="${esc(this.emAsset('teams/' + fn))}" alt="${esc(t)}" />`;
+    return `<img class="em-team-logo" src="${esc(this.emAsset('teams/' + fn))}" alt="${esc(tag)}" />`;
   }
 
   showBpRatingStamp(tier = 'perfect') {
@@ -494,10 +1126,22 @@ export class EsportsMatchApp {
 
   dispose() {
     this.clearSkirmishTimers();
+    if (this.bpAiTimer) { clearTimeout(this.bpAiTimer); this.bpAiTimer = null; }
+    for (const t of this._timers || []) clearTimeout(t);
+    this._timers = [];
+    for (const fn of this._cleanups || []) {
+      try { fn(); } catch (_) {}
+    }
+    this._cleanups = [];
+    this._mobileVpBound = false;
+    this.stopCoachAutoWatch();
+    this.musicPlayer?.dispose();
     soundEngine.dispose();
     this.launcherEl?.remove();
     this.overlayEl?.remove();
     this.bgmInput?.remove();
+    this.eraJsonInput?.remove();
+    this.avatarUploadInput?.remove();
     this.launcherEl = null;
     this.overlayEl = null;
   }
@@ -522,8 +1166,15 @@ export class EsportsMatchApp {
     }
   }
 
-  open() {
+  open(initialTab = null) {
     this.isOpen = true;
+    this.reloadEraWorldForActiveChat();
+    this.autoHydrateEraWorldFromOpeningOrMvu(false);
+    this.syncLegacyPhoneAvoidance();
+    if (initialTab && ['TERMINAL', 'MATCH', 'LEAGUE'].includes(initialTab)) {
+      this.activeNavTab = initialTab;
+      this.shellMode = initialTab === 'MATCH' ? 'WIDE' : 'PHONE';
+    }
     if (window.innerWidth <= 900 && document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
       try { document.activeElement.blur(); } catch (_) {}
     }
@@ -531,6 +1182,9 @@ export class EsportsMatchApp {
     if (fresh.fromLiveCard && this.stage === 'SETUP') {
       const recentChat = getRecentChatText(3);
       this.ctx = fresh;
+      if (!this.eraWorld && fresh.identityMode) {
+        this.terminalIdentity = fresh.identityMode;
+      }
       this.config = this.buildDefaultConfig(fresh, recentChat);
       this.series.bo = this.config.bo;
       const uTag = this.config.userSide === 'BLUE' ? this.config.blueTeamTag : this.config.redTeamTag;
@@ -552,10 +1206,16 @@ export class EsportsMatchApp {
     this.syncMobileViewport();
     if (!this._mobileVpBound) {
       this._mobileVpBound = true;
+      this._cleanups = this._cleanups || [];
       const onVp = () => { if (this.isOpen) this.syncMobileViewport(); };
       window.addEventListener('resize', onVp);
       window.visualViewport?.addEventListener?.('resize', onVp);
       window.visualViewport?.addEventListener?.('scroll', onVp);
+      this._cleanups.push(() => {
+        window.removeEventListener('resize', onVp);
+        window.visualViewport?.removeEventListener?.('resize', onVp);
+        window.visualViewport?.removeEventListener?.('scroll', onVp);
+      });
     }
     this.render();
   }
@@ -585,7 +1245,7 @@ export class EsportsMatchApp {
         el.className = 'em-danmaku-fly';
         el.textContent = text;
         const lane = (++this.danmakuSeq) % 5;
-        el.style.top = `${6 + lane * 28}px`;
+        el.style.top = `${56 + lane * 28}px`;
         el.style.color = colors[this.danmakuSeq % colors.length];
         el.style.animationDuration = `${(9.5 + (i % 3) * 1.8).toFixed(1)}s`;
         el.style.animationDelay = `${(i * 0.75).toFixed(2)}s`;
@@ -600,21 +1260,29 @@ export class EsportsMatchApp {
     const teamObj = (seasonObj?.teams || []).find((t) => t.tag.toUpperCase() === String(tag || '').toUpperCase()) || { tag, tier: '中游', roster: null };
     const isUserTeam = side === this.config.userSide;
     const tagKey = String(tag || '').toUpperCase();
+    const eraClub = this.eraWorld?.clubs?.[tagKey] || null;
     const liveTransferMap = this.ctx?.transfersByTeam?.[tagKey] || {};
     const liveOwnMap = isUserTeam ? (this.ctx?.ownLineup || {}) : {};
     const overrideKey = resolveRosterOverrideKey(side, tag, this.config.blueTeamTag, this.config.redTeamTag);
     const manualMap = this.customRosterOverrides?.[overrideKey] || {};
 
     return ROLES.map((role, idx) => {
-      const isProtag = isUserTeam && role === this.config.userRole;
+      // 教练模式 BP 严禁把主角塞进选手位置（保持真实战队首发 5 人，如 RNG Xiaohu！）
+      const isProtag = !this.coachBpMode && isUserTeam && role === this.config.userRole;
+      const eraPlayerKey = eraClub?.roster?.[role] || null;
+      const eraPlayer = eraPlayerKey ? this.eraWorld?.players?.[eraPlayerKey] : null;
       let ign = '';
       let source = 'history';
       if (isProtag) {
         ign = this.config.userIgn;
         source = 'protag';
       } else if (manualMap[role]) {
-        ign = manualMap[role];
+        const entry = manualMap[role];
+        ign = typeof entry === 'object' ? (entry.ign || '') : entry;
         source = 'manual';
+      } else if (eraPlayer?.id) {
+        ign = eraPlayer.id;
+        source = 'era';
       } else if (liveOwnMap[role]) {
         ign = liveOwnMap[role];
         source = 'live';
@@ -632,7 +1300,16 @@ export class EsportsMatchApp {
       let dbBacked = false;
       let trait = '';
       let birth = '';
-      if (isProtag && Object.keys(this.ctx.ability || {}).length) {
+      if (isProtag && eraPlayer?.isUserConcurrentPlayer && Number.isFinite(Number(eraPlayer.ovr))) {
+        const baseOvr = Math.round(Number(eraPlayer.ovr));
+        ability = {
+          对线压制: baseOvr, 团战操作: baseOvr, 极限反应: baseOvr, 英雄池深度: baseOvr - 1,
+          对线发育: baseOvr, 地图意识: baseOvr - 1, 游走支援: baseOvr - 1, 团战站位: baseOvr,
+          沟通指挥: baseOvr, 心态韧性: baseOvr + 1,
+        };
+        ovr = baseOvr;
+        signatures = (eraPlayer.signatures || []).map((s) => ({ id: s, prof: 88 }));
+      } else if (isProtag && Object.keys(this.ctx.ability || {}).length) {
         ability = this.ctx.ability;
         ovr = calcOvr(ability, role);
       } else {
@@ -647,7 +1324,15 @@ export class EsportsMatchApp {
           overlay: this.overlay,
         });
         ability = prof.ability;
-        ovr = prof.ovr;
+        const manualOvrEntry = manualMap[role];
+        const manualOvr = (manualOvrEntry && typeof manualOvrEntry === 'object' && Number.isFinite(Number(manualOvrEntry.ovr)))
+          ? Math.round(Number(manualOvrEntry.ovr))
+          : null;
+        ovr = manualOvr !== null
+          ? manualOvr
+          : (eraPlayer && String(eraPlayer.id || '').toLowerCase() === String(ign || '').toLowerCase() && Number.isFinite(Number(eraPlayer.ovr)))
+            ? Math.round(Number(eraPlayer.ovr))
+            : prof.ovr;
         signatures = prof.signatures || [];
         dbBacked = prof.foundInDb;
         trait = prof.trait || '';
@@ -662,14 +1347,14 @@ export class EsportsMatchApp {
         signatures,
         trait,
         birth,
-        age: isProtag ? (Number(this.ctx.age) || 19) : null,
+        age: isProtag ? (Number(eraPlayer?.age || this.ctx.age) || 19) : (eraPlayer?.age || null),
         advantages: isProtag ? (this.ctx.advantages || []) : [],
         weaknesses: isProtag ? (this.ctx.weaknesses || []) : [],
         fullName: formatPlayerFullName(tag, ign),
         isProtagonist: isProtag,
         ability,
         ovr,
-        condition: isProtag ? this.ctx.condition : 90,
+        condition: isProtag ? (eraPlayer?.condition ?? this.ctx.condition) : (eraPlayer?.condition ?? 90),
         proficiency: isProtag ? 85 : (signatures[0]?.prof || 84),
         signatureProfMap: isProtag ? (this.ctx.signatureProfMap || {}) : {},
         mechanicsBonus: isProtag ? (this.ctx.mechanicsBonus || {}) : {},
@@ -708,6 +1393,31 @@ export class EsportsMatchApp {
       BLUE: blueCoach,
       RED: redCoach,
     };
+    if (this.coachBpMode && this.eraWorld) {
+      const activeCoach = resolveActiveClubCoach(this.eraWorld);
+      this.bpCoaches[this.config.userSide] = {
+        id: activeCoach.name || '主教练',
+        name: activeCoach.isVipBox ? `${activeCoach.name}（专职主帅）` : `${activeCoach.name || '主教练'}（你）`,
+        coachStats: { ...activeCoach.attributes },
+      };
+    } else if (this.eraWorld?.meta?.userClubTag) {
+      const userClubTag = String(this.eraWorld.meta.userClubTag).toUpperCase();
+      const userBpSide = String(this.config.blueTeamTag || '').toUpperCase() === userClubTag
+        ? 'BLUE'
+        : String(this.config.redTeamTag || '').toUpperCase() === userClubTag
+          ? 'RED'
+          : null;
+      if (userBpSide) {
+        const activeCoach = resolveActiveClubCoach(this.eraWorld);
+        if (activeCoach.isVipBox || activeCoach.isUserCoach) {
+          this.bpCoaches[userBpSide] = {
+            id: activeCoach.name || '主教练',
+            name: activeCoach.name || '主教练',
+            coachStats: { ...activeCoach.attributes },
+          };
+        }
+      }
+    }
 
     this.bp = createBpState({
       banCountPerTeam: mech.banCountPerTeam,
@@ -775,7 +1485,9 @@ export class EsportsMatchApp {
     if (this.stage !== 'BP' || !this.bp || this.bp.finished) return;
     const step = getCurrentBpStep(this.bp);
     if (step && step.side !== this.bp.userSide) {
-      setTimeout(() => {
+      if (this.bpAiTimer) clearTimeout(this.bpAiTimer);
+      this.bpAiTimer = setTimeout(() => {
+        this.bpAiTimer = null;
         if (this.stage !== 'BP' || !this.bp || this.bp.finished) return;
         const cur = getCurrentBpStep(this.bp);
         if (cur && cur.side !== this.bp.userSide) {
@@ -810,6 +1522,7 @@ export class EsportsMatchApp {
         bo: this.config.bo,
         blueTag: this.config.blueTeamTag,
         redTag: this.config.redTeamTag,
+        unifiedShotcall: Boolean(this.unifiedShotcallDefault),
       },
       mechanics: mech,
       championsById: this.championsById,
@@ -817,6 +1530,7 @@ export class EsportsMatchApp {
       coaches: this.bpCoaches,
       extraNote: this.bpExtraNote,
       sideSelectionNote: this.sideSelectionNote || '',
+      subNote: this.seriesSubNote || '',
       isScrim: Boolean(this.isScrim),
     });
     this.stage = 'BP_REPORT';
@@ -826,6 +1540,8 @@ export class EsportsMatchApp {
 
   async startSimStage() {
     if (!this.bp?.finished) return;
+    return this.runExclusiveAsync('start-sim', async () => {
+    this.seriesSubNote = '';
     const allIds = [...this.bp.picks.BLUE, ...this.bp.picks.RED].map((s) => s.champId).filter(Boolean);
     this.toast('正在拉取本局 10 位英雄官方 Q/W/E/R 真实技能图标与中文技能名…');
     const mech = resolveSeasonMechanics(this.config.seasonId, this.config.date);
@@ -869,6 +1585,7 @@ export class EsportsMatchApp {
         bo: this.config.bo,
         blueTag: this.config.blueTeamTag,
         redTag: this.config.redTeamTag,
+        unifiedShotcall: Boolean(this.unifiedShotcallDefault),
       },
       mechanics: mech,
       bluePlayers: mapPickPlayers(this.bp.picks.BLUE),
@@ -909,10 +1626,23 @@ export class EsportsMatchApp {
       url: this.emAsset('core_videos/begin_fight.mp4'),
       label: `⚔️ ${this.config.blueTeamTag} vs ${this.config.redTeamTag} · 进入召唤师峡谷`,
     });
+    });
+  }
+
+  isCurrentSeriesOver() {
+    const isBo2 = this.config.bo === 'BO2';
+    const maxWins = this.config.bo === 'BO5' ? 3 : this.config.bo === 'BO3' ? 2 : isBo2 ? 2 : 1;
+    return isBo2
+      ? (this.series.scoreBlue + this.series.scoreRed >= 2)
+      : (this.series.scoreBlue >= maxWins || this.series.scoreRed >= maxWins);
   }
 
   enterMatchReportStage() {
     if (!this.sim?.finished) return;
+    if (!Array.isArray(this.series.gameHistory)) this.series.gameHistory = [];
+    const prevFearless = [...(this.series.fearlessUsedIds || [])];
+    const prevScoreBlue = this.series.scoreBlue;
+    const prevScoreRed = this.series.scoreRed;
     if (this.sim.winner === 'BLUE') this.series.scoreBlue += 1;
     else this.series.scoreRed += 1;
     for (const s of [...this.bp.picks.BLUE, ...this.bp.picks.RED]) {
@@ -921,10 +1651,12 @@ export class EsportsMatchApp {
       }
     }
     const loserSide = this.sim.winner === 'BLUE' ? 'RED' : 'BLUE';
+    const winnerTag = this.sim.teams[this.sim.winner]?.tag || '';
+    const loserTag = this.sim.teams[loserSide]?.tag || '';
     this.series.prevGameSummary = {
       gameNum: this.series.gameNum,
-      winnerTag: this.sim.teams[this.sim.winner]?.tag || '',
-      loserTag: this.sim.teams[loserSide]?.tag || '',
+      winnerTag,
+      loserTag,
       mvpIgn: this.sim.mvp?.ign || '',
       specialEnding: this.sim.specialEnding || null,
       goldDiffAbs: Math.abs((this.sim.teams.BLUE?.gold || 0) - (this.sim.teams.RED?.gold || 0)),
@@ -936,6 +1668,48 @@ export class EsportsMatchApp {
       targetIgn: topLoser?.ign || '',
       duration: 'temp',
     };
+    const snapPlayers = (arr) => (arr || []).map((p) => ({
+      ign: p.ign,
+      role: p.role,
+      roleCn: p.roleCn,
+      champName: p.champName,
+      k: p.k,
+      d: p.d,
+      a: p.a,
+      damage: p.damage,
+      cs: p.cs,
+      rating: p.rating,
+    }));
+    const historyEntry = {
+      gameNum: this.series.gameNum,
+      blueTag: this.config.blueTeamTag,
+      redTag: this.config.redTeamTag,
+      userSide: this.config.userSide,
+      winner: this.sim.winner,
+      winnerTag,
+      loserTag,
+      minute: this.sim.minute,
+      scoreBlueBefore: prevScoreBlue,
+      scoreRedBefore: prevScoreRed,
+      scoreBlueAfter: this.series.scoreBlue,
+      scoreRedAfter: this.series.scoreRed,
+      fearlessBefore: prevFearless,
+      fearlessAfter: [...this.series.fearlessUsedIds],
+      mvp: this.sim.mvp ? { ign: this.sim.mvp.ign, fullName: this.sim.mvp.fullName, roleCn: this.sim.mvp.roleCn, champName: this.sim.mvp.champName, kda: this.sim.mvp.kda, rating: this.sim.mvp.rating } : null,
+      svp: this.sim.svp ? { ign: this.sim.svp.ign, fullName: this.sim.svp.fullName, roleCn: this.sim.svp.roleCn, champName: this.sim.svp.champName, kda: this.sim.svp.kda, rating: this.sim.svp.rating } : null,
+      bluePlayers: snapPlayers(this.sim.teams.BLUE?.players),
+      redPlayers: snapPlayers(this.sim.teams.RED?.players),
+      bpDirective: this.bpDirective || '',
+      directive: '',
+      sent: false,
+      simRef: this.sim,
+      bpRef: this.bp,
+    };
+    const existingIdx = this.series.gameHistory.findIndex((g) => g.gameNum === historyEntry.gameNum);
+    if (existingIdx >= 0) this.series.gameHistory[existingIdx] = historyEntry;
+    else this.series.gameHistory.push(historyEntry);
+
+    const seriesOver = this.isCurrentSeriesOver();
     this.matchDirective = compileMatchDirective({
       sim: this.sim,
       bp: this.bp,
@@ -945,11 +1719,42 @@ export class EsportsMatchApp {
       genderBendMode: this.ctx.genderBendMode || '关闭',
       defeatGbConfig: this.defeatGbConfig,
       isScrim: Boolean(this.isScrim),
+      seriesHistory: this.series.gameHistory,
+      seriesOver,
     });
+    historyEntry.directive = this.matchDirective;
+    if (seriesOver && !this.isScrim && this.eraWorld && this.activeEraPlayerMatch && !this.activeEraPlayerMatch.played) {
+      const m = this.activeEraPlayerMatch;
+      // 必须按赛程表原 m.blueTag 归位局分，彻底杜绝 BO3/BO5 G2+ 换边后赛程比分与净胜分倒置！
+      const aligned = String(this.config.blueTeamTag || '').toUpperCase() === String(m.blueTag || '').toUpperCase();
+      const mBlueScore = aligned ? this.series.scoreBlue : this.series.scoreRed;
+      const mRedScore = aligned ? this.series.scoreRed : this.series.scoreBlue;
+      const isBo2Draw = this.config.bo === 'BO2' && mBlueScore === mRedScore;
+      const seriesWinnerTag = isBo2Draw
+        ? 'DRAW'
+        : mBlueScore > mRedScore
+          ? m.blueTag
+          : m.redTag;
+      const scoreText = `${mBlueScore}:${mRedScore}`;
+      recordUserMatchResult(this.eraWorld, {
+        matchId: m.id,
+        winnerTag: seriesWinnerTag,
+        scoreText,
+        mvpIgn: this.sim.mvp?.ign || '',
+        summaryNote: `${m.dateStr || this.config.date} ${m.eventName || this.config.tournament}：${m.blueTag} ${scoreText} ${m.redTag}（${isBo2Draw ? 'BO2 战平' : `${seriesWinnerTag} 胜`}，主角亲自上场手操）`,
+      });
+      this.lastCoachDirective = this.matchDirective;
+      this.activeCoachMatch = null;
+      this.activeEraPlayerMatch = null;
+      this.persistEraWorld();
+      this.refreshLiveDbInjection(false);
+    }
     soundEngine.playPhysicalImpact(true);
-    setTimeout(() => {
-      soundEngine.playAnnouncerCallout(this.sim.winner === this.sim.userSide ? 'VICTORY' : 'DEFEAT');
+    this._timers = this._timers || [];
+    const calloutTid = setTimeout(() => {
+      soundEngine.playAnnouncerCallout(this.sim?.winner === this.sim?.userSide ? 'VICTORY' : 'DEFEAT');
     }, 650);
+    this._timers.push(calloutTid);
     this.stage = 'MATCH_REPORT';
     const userWon = this.sim.winner === this.sim.userSide;
     this.activeCinematic = {
@@ -971,7 +1776,92 @@ export class EsportsMatchApp {
     return tree.keystones.find((k) => k.id === lo.keystoneId) || tree.keystones[0];
   }
 
+  renderV3TopNav() {
+    const dbCount = Object.keys(this.esportsDb?.people || {}).length;
+    const pendingSync = Boolean(this.eraWorld?.meta?.pendingStorySync);
+    const theme = resolveActiveTerminalTheme(this);
+    const { clubTag, year, seasonId } = getActiveClubAndYear(this);
+    const isPhone = this.shellMode === 'PHONE' && this.activeNavTab === 'TERMINAL' && !this.showDbPanel;
+
+    if (isPhone) {
+      return `
+        <div class="em-v3-topbar em-v3-phone-hdr">
+          <div class="em-v3-brand">
+            ${theme?.icon ? `<img class="em-v3-mini-logo" src="${esc(this.emAsset('teams/' + theme.icon))}" alt="" />` : `<span class="em-v3-logo-badge">V3.0</span>`}
+            <span class="em-v3-brand-title">${esc(clubTag ? `${clubTag} 电竞终端` : '电竞之路终端')}</span>
+            <span class="em-v3-era-chip">${year} ${esc(seasonId)}</span>
+          </div>
+          <div class="em-v3-top-actions">
+            <button class="em-btn" style="padding:3px 8px;font-size:11.5px;" data-act="toggle-shell-mode" title="展开宽屏赛场视图">⤢</button>
+            <button class="em-btn ${this.showSettingsMenu ? 'em-btn-gold' : ''}" style="padding:3px 8px;font-size:11.5px;" data-act="toggle-settings-menu" title="皮肤、音效与存档设置">⚙️</button>
+            <button class="em-btn em-btn-close-hl" style="padding:3px 8px;font-size:11.5px;" data-act="close" title="收起为悬浮球">✕</button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="em-v3-topbar">
+        <div class="em-v3-brand">
+          ${theme?.icon ? `<img class="em-v3-mini-logo" src="${esc(this.emAsset('teams/' + theme.icon))}" alt="" />` : `<span class="em-v3-logo-badge">V3.0</span>`}
+          <span class="em-v3-brand-title">电竞之路</span>
+          <span class="em-v3-era-chip">${year} ${esc(seasonId)}</span>
+        </div>
+        <div class="em-v3-nav-tabs">
+          <button class="em-v3-nav-btn ${this.activeNavTab === 'TERMINAL' && !this.showDbPanel ? 'active' : ''}" data-act="back-to-phone">
+            📱 返回小手机${pendingSync ? '<span class="em-v3-dot-warn" title="待同步赛后剧情"></span>' : ''}
+          </button>
+          <button class="em-v3-nav-btn ${this.activeNavTab === 'MATCH' && !this.showDbPanel ? 'active' : ''}" data-act="nav-tab" data-tab="MATCH">⚔️ 比赛日</button>
+          <button class="em-v3-nav-btn ${this.activeNavTab === 'LEAGUE' && !this.showDbPanel ? 'active' : ''}" data-act="nav-tab" data-tab="LEAGUE">🏆 联盟编年史</button>
+          <button class="em-v3-nav-btn ${this.showDbPanel ? 'active' : ''}" data-act="toggle-db-panel">📚 资料库 (${dbCount})</button>
+        </div>
+        <div class="em-v3-top-actions">
+          ${this.isScrim && this.activeNavTab === 'MATCH' ? `<button class="em-btn" data-act="toggle-scrim-override" style="border-color:#38bdf8;color:#7dd3fc;padding:4px 8px;" title="已自动识别为训练赛，点击切回正式赛">🧪 训练赛</button>` : ''}
+          <button class="em-btn ${this.showSettingsMenu ? 'em-btn-gold' : ''}" data-act="toggle-settings-menu">⚙️ 设置</button>
+          <button class="em-btn em-btn-close-hl" data-act="close">✕ 收起</button>
+        </div>
+      </div>
+    `;
+  }
+
+  renderSettingsDrawer() {
+    if (!this.showSettingsMenu) return '';
+    const allThemes = Object.values(this.clubThemes?.themes || {}).filter((t) => t && t.code && t.code !== 'DEFAULT');
+    return `
+      <div class="em-v3-settings-popover">
+        <div class="em-v3-settings-title">🎨 俱乐部主题皮肤（按所在战队与年份自动切换）</div>
+        <select id="em-theme-lock-select" class="em-v3-select" style="margin-bottom:10px;">
+          <option value="" ${!this.lockedThemeCode ? 'selected' : ''}>✨ 自动跟随当前战队与年代换肤（如 SKT→T1 / ROX→HLE）</option>
+          <option value="DEFAULT" ${this.lockedThemeCode === 'DEFAULT' ? 'selected' : ''}>🛡️ 锁定：经典海克斯暗金</option>
+          ${allThemes
+            .sort((a, b) => String(a.region).localeCompare(String(b.region)) || String(a.code).localeCompare(String(b.code)))
+            .map((t) => `<option value="${esc(t.code)}" ${this.lockedThemeCode === t.code ? 'selected' : ''}>[${esc(t.region)}] ${esc(t.name)}</option>`)
+            .join('')}
+        </select>
+        <div class="em-v3-settings-title">🔊 音效、弹幕与年代存档</div>
+        <div class="em-v3-settings-grid">
+          <button class="em-btn" data-act="toggle-sfx">${soundEngine.sfxEnabled ? '🔊 音效/语音：开' : '🔇 音效/语音：关'}</button>
+          <button class="em-btn" data-act="toggle-bgm">${soundEngine.bgmEnabled ? '🎵 官方 BP 曲：开' : '🎵 官方 BP 曲：关'}</button>
+          <button class="em-btn" data-act="import-bgm">📂 导入本地 BGM</button>
+          <button class="em-btn" data-act="toggle-danmaku">${this.danmakuEnabled ? '💬 抗吧弹幕：开' : '💬 抗吧弹幕：关'}</button>
+        </div>
+        <div class="em-v3-divider"></div>
+        <div class="em-v3-settings-title">💾 V3.0 年代沙盒独立存档（聊天 ID：${esc(this.currentChatId)}）</div>
+        <div class="em-v3-settings-grid">
+          <button class="em-btn em-btn-gold" data-act="era-export-json" ${this.eraWorld ? '' : 'disabled'}>📤 导出 JSON 备份</button>
+          <button class="em-btn" data-act="era-import-json-trigger">📥 导入 JSON 备份</button>
+          <button class="em-btn" data-act="era-open-wizard">🌍 重开 / 切换年代</button>
+          <button class="em-btn" data-act="toggle-settings-menu">✕ 关闭菜单</button>
+        </div>
+      </div>
+    `;
+  }
+
   renderTopBroadcast() {
+    const navHtml = this.renderV3TopNav();
+    const showMatchBroadcast = this.activeNavTab === 'MATCH' && (!this.coachMatchSession || this.coachBpMode);
+    if (!showMatchBroadcast) return navHtml;
+
     const mech = resolveSeasonMechanics(this.config.seasonId, this.config.date);
     const step = this.bp ? getCurrentBpStep(this.bp) : null;
     const renderBans = (side) => {
@@ -989,9 +1879,11 @@ export class EsportsMatchApp {
 
     const titles = {
       SETUP: '赛前备战大厅 · 自动同步角色卡赛季与阵容',
-      BP: this.bp?.finished
-        ? '最后 20 秒整备与分路 · 调整召唤师技能、当季符文与换位'
-        : `赛场 BP 对弈 · 当前：${step?.side === 'BLUE' ? '蓝方' : '红方'} ${step?.phase || ''}`,
+      BP: this.coachBpMode
+        ? (this.bp?.finished ? '📋 教练 BP 完成 · 点击下方按钮退居台下自动观战' : `📋 主教练执掌 BP · 当前：${step?.side === 'BLUE' ? '蓝方' : '红方'} ${step?.phase || ''}`)
+        : this.bp?.finished
+          ? '最后 20 秒整备与分路 · 调整召唤师技能、当季符文与换位'
+          : `赛场 BP 对弈 · 当前：${step?.side === 'BLUE' ? '蓝方' : '红方'} ${step?.phase || ''}`,
       BP_REPORT: '第 1 轮导演战报 · 发送 BP 与符文给酒馆 AI',
       SIM: this.simViewMode === 'SKIRMISH'
         ? `⚔️ 赛场高光特写镜头 · ${this.sim?.minute || 0}:00`
@@ -1000,11 +1892,12 @@ export class EsportsMatchApp {
     };
 
     return `
+      ${navHtml}
       <div class="em-top-broadcast">
         <div class="em-team-hdr">
           <div class="em-team-line">
             ${this.getTeamLogoHtml(this.config.blueTeamTag)}
-            <span class="em-team-pill blue">${esc(this.config.blueTeamTag)} · 蓝色方${this.config.userSide === 'BLUE' ? '（玩家）' : '（AI）'}</span>
+            <span class="em-team-pill blue">${esc(this.config.blueTeamTag)} · 蓝色方${this.config.userSide === 'BLUE' ? (this.coachBpMode ? '（执教）' : '（玩家）') : '（AI）'}</span>
           </div>
           <div class="em-top-bans">${renderBans('BLUE')}</div>
         </div>
@@ -1012,27 +1905,423 @@ export class EsportsMatchApp {
         <div class="em-center-hdr">
           <div class="em-meta-strip">📅 ${esc(mech.date)} · ${esc(this.config.tournament)} · ${esc(mech.seasonId)} · ${mech.banCountPerTeam * 2}-Ban</div>
           <div class="em-phase-title">${titles[this.stage] || ''}</div>
-          <div class="em-toolbar-row">
+          <div class="em-toolbar-row" style="gap:5px;flex-wrap:wrap;justify-content:center;">
             <span class="em-score-pill">${esc(this.config.bo)} · 第 ${this.series.gameNum} 局｜${esc(this.config.blueTeamTag)} ${this.series.scoreBlue} : ${this.series.scoreRed} ${esc(this.config.redTeamTag)}${this.config.bo === 'BO5' && this.series.gameNum === 5 && (parseInt(String(this.config.seasonId || 'S15').replace(/\D/g, ''), 10) || 15) >= 2 ? ' · 🔥 战歌响起' : ''}</span>
-            ${this.isScrim ? `<button class="em-btn" data-act="toggle-scrim-override" style="border-color:#38bdf8;color:#7dd3fc;background:rgba(14,165,233,0.16);" title="已根据正文自动识别为内部训练赛（禁止出虎扑/抗吧/二路），点击可手动切回正式赛">🧪 自动识别：内部训练赛</button>` : ''}
-            <button class="em-btn" data-act="toggle-db-panel">📚 联盟资料库 (${Object.keys(this.esportsDb?.people || {}).length})</button>
-            <button class="em-btn" data-act="toggle-sfx">${soundEngine.sfxEnabled ? '🔊 音效/语音' : '🔇 静音'}</button>
-            <button class="em-btn" data-act="toggle-bgm">${soundEngine.bgmEnabled ? '🎵 官方BP曲' : '🎵 音乐关'}</button>
-            <button class="em-btn" data-act="import-bgm">📂 换本地BGM</button>
-            <button class="em-btn" data-act="toggle-danmaku">${this.danmakuEnabled ? '💬 弹幕开' : '💬 弹幕关'}</button>
-            <button class="em-btn em-btn-close-hl" data-act="close">✕ 收起</button>
+            ${
+              !this.coachBpMode && (this.series.gameHistory || []).length
+                ? (this.series.gameHistory || [])
+                    .map((g) => `<button class="em-btn ${g.sent ? '' : 'em-btn-gold'}" style="padding:2px 7px;font-size:10.5px;" data-act="open-history-report" data-gnum="${g.gameNum}" title="查看、复制或补发第 ${g.gameNum} 局完整战报">📜 G${g.gameNum}${g.sent ? '✅' : '未发!'}</button>`)
+                    .join('')
+                : ''
+            }
+            ${
+              !this.coachBpMode && (this.stage === 'BP' || this.stage === 'BP_REPORT') && this.series.gameNum > 1 && (this.series.gameHistory || []).length
+                ? `<button class="em-btn" style="padding:2px 7px;font-size:10.5px;border-color:#f59e0b;color:#fde68a;" data-act="series-rollback-prev-game" title="误点进入下一局？一键安全回退到上一局结算页面（可补发战报或换人）">↩️ 回退上一局</button>`
+                : ''
+            }
+            ${
+              !this.coachBpMode && ['SETUP', 'BP', 'MATCH_REPORT'].includes(this.stage)
+                ? `<button class="em-btn" style="padding:2px 7px;font-size:10.5px;" data-act="open-series-sub-modal" title="BO3/BO5 局间换上替补或调整双方出场阵容">🔄 局间换替补</button>`
+                : ''
+            }
           </div>
         </div>
 
         <div class="em-team-hdr right">
           <div class="em-team-line">
-            <span class="em-team-pill red">${esc(this.config.redTeamTag)} · 红色方${this.config.userSide === 'RED' ? '（玩家）' : '（AI）'}</span>
+            <span class="em-team-pill red">${esc(this.config.redTeamTag)} · 红色方${this.config.userSide === 'RED' ? (this.coachBpMode ? '（执教）' : '（玩家）') : '（AI）'}</span>
             ${this.getTeamLogoHtml(this.config.redTeamTag)}
           </div>
           <div class="em-top-bans">${renderBans('RED')}</div>
         </div>
       </div>
     `;
+  }
+
+  syncPlayerMatchFromEraWorld(targetMatch = null) {
+    const world = this.eraWorld;
+    if (!world) return false;
+    const userTag = world.meta?.userClubTag;
+    const club = userTag ? world.clubs?.[userTag] : null;
+    const m = targetMatch
+      || (this.activeCoachMatch && !this.activeCoachMatch.played ? this.activeCoachMatch : null)
+      || world.schedule?.find((x) => !x.played && x.isUserMatch)
+      || null;
+
+    const userKey = world.meta?.userPlayerKey || '__user_player__';
+    const userP = world.players?.[userKey] || null;
+    const starterLane = club ? ROLES.find((r) => club.roster?.[r] === userKey) : null;
+    const userRole = starterLane || userP?.role || this.config.userRole || 'MID';
+    const userIgn = userP?.id || world.meta?.userName || this.config.userIgn || '主角';
+
+    const blueTag = m?.blueTag || userTag || this.config.blueTeamTag;
+    const fallbackOpp = Object.values(world.clubs || {}).find((c) => c.region === world.meta?.userRegion && c.tag !== userTag)?.tag || this.config.redTeamTag;
+    const redTag = m?.redTag || (blueTag === userTag ? fallbackOpp : userTag);
+    const userSide = String(blueTag || '').toUpperCase() === String(userTag || '').toUpperCase() ? 'BLUE' : 'RED';
+    const bo = m?.bo || 'BO3';
+
+    const isSameMatch = Boolean(m && this.activeEraPlayerMatch && this.activeEraPlayerMatch.id === m.id && this.stage !== 'SETUP' && !this.isCurrentSeriesOver());
+    this.activeEraPlayerMatch = m;
+    if (m) this.activeCoachMatch = m;
+
+    if (!isSameMatch) {
+      this.config.seasonId = world.meta?.currentSeason || this.config.seasonId;
+      this.config.date = m?.dateStr || `${world.meta?.currentYear || 2025}-03-15`;
+      this.config.tournament = m?.eventName || '常规赛';
+      this.config.bo = bo;
+      this.config.fearless = (world.meta?.currentSeasonNum || 15) >= 15;
+      this.config.userSide = userSide;
+      this.config.userRole = userRole;
+      this.config.userIgn = userIgn;
+      this.config.blueTeamTag = blueTag;
+      this.config.redTeamTag = redTag;
+      this.isScrim = false;
+      this.series = { bo, gameNum: 1, scoreBlue: 0, scoreRed: 0, fearlessUsedIds: [], prevGameSummary: null, gameHistory: [] };
+      this.seriesSubNote = '';
+      this.viewingHistoryGameNum = null;
+      this.stage = 'SETUP';
+
+      // 将动态沙盒双方最新首发（含自建俱乐部 STAR 与转会名单）完整写入赛场阵容！
+      this.customRosterOverrides = {};
+      for (const [side, tag] of [['BLUE', blueTag], ['RED', redTag]]) {
+        const c = world.clubs?.[tag];
+        if (!c) continue;
+        const key = resolveRosterOverrideKey(side, tag, blueTag, redTag);
+        this.customRosterOverrides[key] = {};
+        for (const r of ROLES) {
+          const p = world.players?.[c.roster?.[r]];
+          if (p?.id) this.customRosterOverrides[key][r] = p.id;
+        }
+      }
+    }
+    return true;
+  }
+
+  startCoachMatchSession(match) {
+    if (!this.eraWorld || !match) return;
+    this.stopCoachAutoWatch();
+    this.coachBpMode = false;
+    this.isScrim = false; // 教练正式联赛严禁残留正文里的训练赛误标！
+    this.coachMatchSession = {
+      match,
+      phase: 'PRE_BP', // PRE_BP | WATCH | LOCKER_ROOM | SERIES_END
+      gameNum: 1,
+      scoreBlue: 0,
+      scoreRed: 0,
+      fearlessUsedIds: [],
+      sim: null,
+      gameSummaries: [],
+      lockerRoomLogs: [],
+      coachDuelSummaries: [],
+      bpSummaries: [],
+      lockerDraft: null,
+      directive: '',
+      userWon: false,
+      warningMsg: '',
+      fired: false,
+      lastGameBrief: '',
+    };
+    this.activeNavTab = 'MATCH';
+    this.shellMode = 'WIDE';
+    this.render();
+  }
+
+  launchCoachManualBp() {
+    const cm = this.coachMatchSession;
+    const world = this.eraWorld;
+    if (!cm || !world) return;
+    const perms = getIdentityPermissions(world);
+    if (!perms.canControlCoachBp) {
+      return this.toast(`🔒 ${perms.locks?.coachBp || '当前已聘请专职主教练，老板不可亲自上台 BP！'}`);
+    }
+    const m = cm.match;
+    const userSide = m.blueTag === world.meta.userClubTag ? 'BLUE' : 'RED';
+    this.config.seasonId = world.meta.currentSeason;
+    this.config.date = m.dateStr || `${world.meta.currentYear}-03-15`;
+    this.config.tournament = m.eventName || '常规赛';
+    this.config.bo = m.bo || 'BO3';
+    this.config.fearless = world.meta.currentSeasonNum >= 15;
+    this.config.userSide = userSide;
+    this.config.blueTeamTag = m.blueTag;
+    this.config.redTeamTag = m.redTag;
+    this.series.bo = m.bo || 'BO3';
+    this.series.gameNum = cm.gameNum;
+    this.series.scoreBlue = cm.scoreBlue;
+    this.series.scoreRed = cm.scoreRed;
+    this.series.fearlessUsedIds = [...(cm.fearlessUsedIds || [])];
+
+    // 同步动态沙盒最新首发名单（含转会/替补换人）到 BP 面板
+    this.customRosterOverrides = {};
+    for (const [side, tag] of [['BLUE', m.blueTag], ['RED', m.redTag]]) {
+      const club = world.clubs[tag];
+      if (!club) continue;
+      const key = resolveRosterOverrideKey(side, tag, m.blueTag, m.redTag);
+      this.customRosterOverrides[key] = {};
+      for (const r of ROLES) {
+        const p = world.players[club.roster[r]];
+        if (p?.id) this.customRosterOverrides[key][r] = p.id;
+      }
+    }
+    this.coachBpMode = true;
+    this.activeNavTab = 'MATCH';
+    this.startBpStage();
+  }
+
+  finishCoachBpIntoWatch() {
+    const cm = this.coachMatchSession;
+    const world = this.eraWorld;
+    if (!cm || !world || !this.bp?.finished) return;
+    const blueChamps = {};
+    const redChamps = {};
+    for (const s of this.bp.picks.BLUE || []) {
+      const c = this.championsById[s.champId];
+      blueChamps[s.role] = { champId: s.champId, champName: c?.name || s.champId, archetype: c?.archetype || '' };
+    }
+    for (const s of this.bp.picks.RED || []) {
+      const c = this.championsById[s.champId];
+      redChamps[s.role] = { champId: s.champId, champName: c?.name || s.champId, archetype: c?.archetype || '' };
+    }
+    cm.fearlessUsedIds = cm.fearlessUsedIds || [];
+    for (const s of [...(this.bp.picks.BLUE || []), ...(this.bp.picks.RED || [])]) {
+      if (s.champId && !cm.fearlessUsedIds.includes(s.champId)) cm.fearlessUsedIds.push(s.champId);
+    }
+    const fmtSide = (picks) => ROLES.map((r) => `${ROLE_CN[r]}:${picks[r]?.champName || ''}`).join('/');
+    cm.bpSummaries.push(`第${cm.gameNum}局 蓝(${cm.match.blueTag})[${fmtSide(blueChamps)}] vs 红(${cm.match.redTag})[${fmtSide(redChamps)}]`);
+    const opSet = new Set((this.getActiveOpInfo()?.opChampIds || []).map((x) => String(x).toLowerCase()));
+    const countOp = (picks) => Object.values(picks).filter((p) => opSet.has(String(p?.champId || '').toLowerCase())).length;
+    const isUserBlue = cm.match.blueTag === world.meta.userClubTag;
+    const userOpHits = countOp(isUserBlue ? blueChamps : redChamps);
+    const enemyOpHits = countOp(isUserBlue ? redChamps : blueChamps);
+    this.coachBpMode = false;
+    cm.sim = createCoachWatchSim({
+      world,
+      match: cm.match,
+      db: this.esportsDb,
+      blueChamps,
+      redChamps,
+      coachPlan: world.userCoach?.nextMatchPlan,
+      gameNum: cm.gameNum,
+      userOpHits,
+      enemyOpHits,
+      seed: (world.meta.rngState || 2026) + cm.gameNum * 773,
+    });
+    cm.phase = 'WATCH';
+    this.render();
+  }
+
+  launchCoachQuickBpAndWatch() {
+    const cm = this.coachMatchSession;
+    const world = this.eraWorld;
+    if (!cm || !world) return;
+    // 严格按当前赛季过滤已上线英雄 + 同步版本信息（彻底杜绝 S1–S14 快进/VIP观战冒出未来英雄！）
+    const curSn = Number(world.meta.currentSeasonNum) || 15;
+    if (world.meta.currentSeason) this.config.seasonId = world.meta.currentSeason;
+    if (cm.match?.dateStr) this.config.date = cm.match.dateStr;
+    if (cm.match?.eventName) this.config.tournament = cm.match.eventName;
+    const eraChamps = this.champions.filter((c) => (Number(c.releaseSeason) || 1) <= curSn);
+    const basePool = eraChamps.length >= 10 ? eraChamps : this.champions;
+    const poolByRole = {};
+    for (const r of ROLES) {
+      poolByRole[r] = basePool.filter((c) => Array.isArray(c.roles) ? c.roles.includes(r) : true);
+    }
+    const isFearless = curSn >= 15;
+    cm.fearlessUsedIds = cm.fearlessUsedIds || [];
+    const used = new Set(isFearless ? cm.fearlessUsedIds : []);
+    const pickFor = (r, seedOff) => {
+      const arr = poolByRole[r].length ? poolByRole[r] : basePool;
+      const start = Math.abs((world.meta.rngState || 100) + cm.gameNum * 37 + seedOff) % arr.length;
+      for (let i = 0; i < arr.length; i++) {
+        const c = arr[(start + i) % arr.length];
+        if (!used.has(c.id)) {
+          used.add(c.id);
+          if (isFearless && !cm.fearlessUsedIds.includes(c.id)) cm.fearlessUsedIds.push(c.id);
+          return { champId: c.id, champName: c.name, archetype: c.archetype || '' };
+        }
+      }
+      return { champId: arr[0]?.id || 'Orianna', champName: arr[0]?.name || '发条魔灵', archetype: arr[0]?.archetype || '' };
+    };
+    const blueChamps = {};
+    const redChamps = {};
+    ROLES.forEach((r, idx) => {
+      blueChamps[r] = pickFor(r, idx * 13 + 3);
+      redChamps[r] = pickFor(r, idx * 17 + 11);
+    });
+    const fmtSide = (picks) => ROLES.map((r) => `${ROLE_CN[r]}:${picks[r]?.champName || ''}`).join('/');
+    const activeCoach = resolveActiveClubCoach(world);
+    const bpTag = activeCoach.isVipBox ? `主帅「${activeCoach.name}」BP` : '快速BP';
+    cm.bpSummaries.push(`第${cm.gameNum}局(${bpTag}) 蓝(${cm.match.blueTag})[${fmtSide(blueChamps)}] vs 红(${cm.match.redTag})[${fmtSide(redChamps)}]`);
+    const opSet = new Set((this.getActiveOpInfo()?.opChampIds || []).map((x) => String(x).toLowerCase()));
+    const countOp = (picks) => Object.values(picks).filter((p) => opSet.has(String(p?.champId || '').toLowerCase())).length;
+    const isUserBlue = cm.match.blueTag === world.meta.userClubTag;
+    cm.sim = createCoachWatchSim({
+      world,
+      match: cm.match,
+      db: this.esportsDb,
+      blueChamps,
+      redChamps,
+      coachPlan: world.userCoach?.nextMatchPlan,
+      gameNum: cm.gameNum,
+      userOpHits: countOp(isUserBlue ? blueChamps : redChamps),
+      enemyOpHits: countOp(isUserBlue ? redChamps : blueChamps),
+      seed: (world.meta.rngState || 2026) + cm.gameNum * 911,
+    });
+    cm.phase = 'WATCH';
+    this.render();
+  }
+
+  stepCoachWatchOneWave() {
+    const cm = this.coachMatchSession;
+    if (!cm?.sim) return;
+    if (cm.sim.finished) {
+      this.stopCoachAutoWatch();
+      return this.render();
+    }
+    stepCoachAutoWave(cm.sim, { coachPlan: this.eraWorld?.userCoach?.nextMatchPlan, spellsByChampId: this.spellsByChampId });
+    if (cm.sim.finished) this.stopCoachAutoWatch();
+    this.render();
+  }
+
+  toggleCoachAutoWatch() {
+    if (this.coachWatchTimer) {
+      this.stopCoachAutoWatch();
+      return this.render();
+    }
+    this.coachWatchTimer = setInterval(() => {
+      if (!this.coachMatchSession?.sim || this.coachMatchSession.sim.finished) {
+        this.stopCoachAutoWatch();
+        this.render();
+        return;
+      }
+      this.stepCoachWatchOneWave();
+    }, 620);
+    this.render();
+  }
+
+  skipCoachWatchToEnd() {
+    this.stopCoachAutoWatch();
+    const cm = this.coachMatchSession;
+    if (!cm?.sim) return;
+    runCoachAutoFullGame(cm.sim, { coachPlan: this.eraWorld?.userCoach?.nextMatchPlan, spellsByChampId: this.spellsByChampId });
+    this.render();
+  }
+
+  finishCurrentCoachGame() {
+    this.stopCoachAutoWatch();
+    const cm = this.coachMatchSession;
+    const world = this.eraWorld;
+    if (!cm?.sim?.finished || !world) return;
+    const winnerSide = cm.sim.winner;
+    const winnerTag = winnerSide === 'BLUE' ? cm.match.blueTag : cm.match.redTag;
+    if (winnerSide === 'BLUE') cm.scoreBlue += 1;
+    else cm.scoreRed += 1;
+    const bKills = cm.sim.teams.BLUE?.kills || 0;
+    const rKills = cm.sim.teams.RED?.kills || 0;
+    const mvpKda = cm.sim.mvp?.kda || (cm.sim.mvp && cm.sim.mvp.k != null ? `${cm.sim.mvp.k}/${cm.sim.mvp.d}/${cm.sim.mvp.a}` : '0/0/0');
+    const mvpText = cm.sim.mvp ? `${cm.sim.mvp.fullName}(${cm.sim.mvp.champName} ${mvpKda})` : '无';
+    const brief = `${winnerTag} 胜（${cm.sim.minute}分钟，人头 ${bKills}:${rKills}，MVP：${mvpText}）`;
+    cm.gameSummaries.push(brief);
+    if (cm.sim.coachDuel) {
+      const cd = cm.sim.coachDuel;
+      cm.coachDuelSummaries = cm.coachDuelSummaries || [];
+      cm.coachDuelSummaries.push(
+        `我方(${cd.userCoachName}) vs 敌方(${cd.enemyCoach.name})：${cd.bpVerdict}｜${cd.earlyVerdict}｜${cd.lateVerdict}${cd.triggers?.length ? `｜${cd.triggers.join('；')}` : ''}`
+      );
+    }
+    cm.lastGameBrief = `第 ${cm.gameNum} 局：${brief}`;
+
+    const needWins = cm.match.bo === 'BO5' ? 3 : cm.match.bo === 'BO1' ? 1 : 2;
+    if (cm.scoreBlue >= needWins || cm.scoreRed >= needWins) {
+      const seriesWinner = cm.scoreBlue > cm.scoreRed ? cm.match.blueTag : cm.match.redTag;
+      const scoreText = `${cm.scoreBlue}:${cm.scoreRed}`;
+      const plan = world.userCoach?.nextMatchPlan || { earlyPlan: 'OBJ_CONTROL', fightPlan: 'HARD_ENGAGE' };
+      const tacNote = `${COACH_EARLY_PLANS[plan.earlyPlan]?.label || '野区控图'} + ${COACH_FIGHT_PLANS[plan.fightPlan]?.label || '正面强开'}`;
+      const rec = recordUserMatchResult(world, {
+        matchId: cm.match.id,
+        winnerTag: seriesWinner,
+        scoreText,
+        mvpIgn: cm.sim.mvp?.ign || '',
+        summaryNote: `${cm.match.dateStr} ${cm.match.eventName}：${cm.match.blueTag} ${scoreText} ${cm.match.redTag}（${seriesWinner} 胜）`,
+      });
+      const perms = getIdentityPermissions(world);
+      if (world.userCoach && perms.canControlCoachBp) {
+        const duelWon = Boolean(cm.sim.coachDuel && (cm.sim.coachDuel.bpPowerDelta || 0) > 0);
+        const evTxt = `${cm.match.eventName || ''} ${cm.match.roundName || ''}`;
+        const isPlayoffs = /季后赛|淘汰赛|MSI|世界赛|先锋赛/i.test(evTxt);
+        const isFinals = /决赛|总决赛/i.test(evTxt);
+        const isTitle = rec.userWon && isFinals;
+        applyCoachMatchGrowth(world, { won: rec.userWon, isPlayoffs, isFinals, wonCoachDuel: duelWon, isTitle });
+      }
+      cm.userWon = rec.userWon;
+      cm.warningMsg = rec.warningMsg || '';
+      cm.fired = Boolean(rec.fired);
+      cm.directive = compileCoachMatchDirective({
+        world,
+        match: cm.match,
+        winnerTag: seriesWinner,
+        scoreText,
+        gameSummaries: cm.gameSummaries,
+        lockerRoomLogs: cm.lockerRoomLogs,
+        coachDuelSummaries: cm.coachDuelSummaries || [],
+        tacticalNote: tacNote,
+        bpSummary: cm.bpSummaries.join('；'),
+        warningMsg: cm.warningMsg,
+        fired: cm.fired,
+      });
+      this.lastCoachDirective = cm.directive;
+      this.activeCoachMatch = null;
+      cm.phase = 'SERIES_END';
+      this.persistEraWorld();
+      this.refreshLiveDbInjection();
+      return this.render();
+    }
+
+    // 进入 BO3 / BO5 局间休息室
+    const curPlan = world.userCoach?.nextMatchPlan || { earlyPlan: 'OBJ_CONTROL', fightPlan: 'HARD_ENGAGE' };
+    cm.lockerDraft = {
+      subBenchKey: '',
+      speechId: winnerTag === world.meta.userClubTag ? 'VOD_BREAKDOWN' : 'CALM',
+      earlyPlan: curPlan.earlyPlan,
+      fightPlan: curPlan.fightPlan,
+    };
+    cm.phase = 'LOCKER_ROOM';
+    this.render();
+  }
+
+  exportEraWorldJson() {
+    if (!this.eraWorld) return this.toast('当前暂无年代沙盒存档可导出');
+    try {
+      const json = serializeEraWorld(this.eraWorld);
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `esports_era_${this.eraWorld.meta.currentSeason}_${this.eraWorld.meta.userClubTag || 'save'}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      this.toast('✅ 年代沙盒 JSON 备份已导出！');
+    } catch (err) {
+      this.toast(`导出失败：${err.message}`);
+    }
+  }
+
+  importEraWorldJson(rawText) {
+    const world = deserializeEraWorld(rawText);
+    backfillWorldNationalities(world, this.esportsDb);
+    this.eraWorld = world;
+    this.showEraWizard = false;
+    this.resetEraSessionUiState();
+    this.terminalIdentity = world.meta.mode === 'owner' || world.meta.mode === 'gm'
+      ? 'owner'
+      : world.meta.mode === 'coach'
+        ? 'coach'
+        : 'player';
+    this.leagueRegionTab = world.meta.userRegion || 'LPL';
+    this.persistEraWorld();
+    this.refreshLiveDbInjection();
+    this.toast(`✅ 已成功导入 ${world.meta.currentYear}（${world.meta.currentSeason}）年代沙盒存档！`);
+    this.render();
   }
 
   renderDanmakuOverlay() {
@@ -1050,32 +2339,58 @@ export class EsportsMatchApp {
 
   render() {
     if (!this.shellEl) return;
+    const theme = resolveActiveTerminalTheme(this);
+    const isPhoneLayout = this.shellMode === 'PHONE' && this.activeNavTab === 'TERMINAL' && !this.showDbPanel && !this.showOffseasonModal;
+    if (this.overlayEl) {
+      this.overlayEl.classList.toggle('em-mode-phone', isPhoneLayout);
+      this.overlayEl.classList.toggle('em-mode-wide', !isPhoneLayout);
+    }
+    this.shellEl.setAttribute('style', buildThemeCssVars(theme));
+    this.syncLegacyPhoneAvoidance();
+
+    const isCoachMatchView = this.activeNavTab === 'MATCH' && Boolean(this.coachMatchSession) && !this.coachBpMode;
     let bodyHtml = '';
-    if (this.stage === 'SETUP') bodyHtml = this.renderSetup();
-    else if (this.stage === 'BP') bodyHtml = this.renderBpThreeCol();
-    else if (this.stage === 'BP_REPORT') bodyHtml = this.renderBpReport();
-    else if (this.stage === 'SIM') bodyHtml = this.renderSimStage();
-    else bodyHtml = this.renderMatchReport();
+    if (this.activeNavTab === 'TERMINAL') {
+      bodyHtml = renderUnifiedTerminalView(this);
+    } else if (this.activeNavTab === 'LEAGUE') {
+      bodyHtml = `<div class="em-v3-terminal-wrap">${renderLeagueChronicleView(this)}</div>`;
+    } else if (isCoachMatchView) {
+      bodyHtml = renderCoachMatchdayView(this);
+    } else if (this.stage === 'SETUP') {
+      bodyHtml = this.renderSetup();
+    } else if (this.stage === 'BP') {
+      bodyHtml = this.renderBpThreeCol();
+    } else if (this.stage === 'BP_REPORT') {
+      bodyHtml = this.renderBpReport();
+    } else if (this.stage === 'SIM') {
+      bodyHtml = this.renderSimStage();
+    } else {
+      bodyHtml = this.renderMatchReport();
+    }
 
     const latestCaster = this.liveComments[0];
-    const footerHtml = `
+    const isStandardMatch = this.activeNavTab === 'MATCH' && !isCoachMatchView;
+    const footerHtml = isPhoneLayout
+      ? ''
+      : `
       <div class="em-footer-bar">
         <div class="em-footer-caster" style="min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
           ${
-            latestCaster
+            latestCaster && isStandardMatch
               ? `<span style="color:#ff4d5a;font-weight:900;margin-right:6px;">● LIVE</span><strong style="color:#dfc184;">${esc(latestCaster.speaker)}：</strong><span style="color:#dce5f2;">${esc(latestCaster.text)}</span>`
-              : `<span style="color:#8d9aab;">《电竞之路 V2.5》赛场模拟客户端 · S1-S16 时代装备/地图/符文/官方语音就绪</span>`
+              : `<span style="color:#8d9aab;">《英雄联盟电竞之路 V3.0》· 主题：${esc(theme.name)}</span>`
           }
         </div>
         <div style="display:flex;gap:8px;flex-shrink:0;">
-          ${this.stage === 'SETUP' ? `<button class="em-btn em-btn-gold" style="padding:7px 20px;" data-act="start-bp">进入赛场 BP 棋盘 →</button>` : ''}
-          ${this.stage === 'BP' && this.bp?.finished ? `<button class="em-btn em-btn-gold" style="padding:7px 18px;" data-act="to-bp-report">确认最终分路 · 生成第 1 轮 BP 战报 →</button>` : ''}
-          ${this.stage === 'BP' && this.bp?.finished ? `<button class="em-btn em-btn-blue" style="padding:7px 14px;" data-act="start-sim">跳过发BP直接开打 →</button>` : ''}
+          ${isStandardMatch && this.stage === 'SETUP' ? `<button class="em-btn em-btn-gold" style="padding:7px 20px;" data-act="start-bp">进入赛场 BP 棋盘 →</button>` : ''}
+          ${isStandardMatch && this.coachBpMode && this.stage === 'BP' && this.bp?.finished ? `<button class="em-btn em-btn-gold" style="padding:7px 20px;font-weight:900;" data-act="coach-bp-done-to-watch">📋 BP 完成 · 退居台下开始自动观战 →</button>` : ''}
+          ${isStandardMatch && !this.coachBpMode && this.stage === 'BP' && this.bp?.finished ? `<button class="em-btn em-btn-gold" style="padding:7px 18px;" data-act="to-bp-report">确认最终分路 · 生成第 1 轮 BP 战报 →</button>` : ''}
+          ${isStandardMatch && !this.coachBpMode && this.stage === 'BP' && this.bp?.finished ? `<button class="em-btn em-btn-blue" style="padding:7px 14px;" data-act="start-sim">跳过发BP直接开打 →</button>` : ''}
         </div>
       </div>
     `;
 
-    const bpBgHtml = this.stage === 'BP'
+    const bpBgHtml = isStandardMatch && this.stage === 'BP'
       ? `<video class="em-bp-bg-video" src="${esc(this.emAsset('core_videos/bp_bg.mp4'))}" autoplay loop muted playsinline></video>`
       : '';
     const cinematicHtml = this.activeCinematic
@@ -1108,11 +2423,37 @@ export class EsportsMatchApp {
            </div>`
       : '';
 
+    // 全局保存所有可滚动容器（主页/自由市场/退役名宿/资料库/俱乐部弹窗/休赛期/观战战报流等）滚动位置，避免点击头像放大或按钮时弹回顶部！
+    this.shellEl.querySelectorAll('[data-scroll-id]').forEach((node) => {
+      const sid = node.getAttribute('data-scroll-id');
+      if (sid) this._scrollPositions[sid] = node.scrollTop;
+    });
+    const prevDbList = this.shellEl.querySelector('#em-db-list-pane');
+    if (prevDbList && this.showDbPanel) {
+      this.dbListScrollTop = prevDbList.scrollTop;
+    }
+
+    const settingsHtml = this.renderSettingsDrawer();
     const dbModalHtml = this.showDbPanel ? this.renderDbPanelOverlay() : '';
-    const shopModalHtml = this.stage === 'SIM' && this.showShopModal ? this.renderShopModal() : '';
-    const clashModalHtml = this.stage === 'SIM' && this.activeClashPopup ? this.renderClashPopupModal() : '';
-    const stageSendModalHtml = this.stage === 'SIM' && this.pendingStageSendModal ? this.renderStageSendModal() : '';
-    this.shellEl.innerHTML = `${bpBgHtml}${this.renderTopBroadcast()}<div class="em-body" style="z-index:1;">${bodyHtml}</div>${footerHtml}${dbModalHtml}${shopModalHtml}${clashModalHtml}${stageSendModalHtml}${cinematicHtml}`;
+    const offseasonHtml = this.showOffseasonModal ? renderOffseasonModal(this) : '';
+    const shopModalHtml = isStandardMatch && this.stage === 'SIM' && this.showShopModal ? this.renderShopModal() : '';
+    const clashModalHtml = isStandardMatch && this.stage === 'SIM' && this.activeClashPopup ? this.renderClashPopupModal() : '';
+    const stageSendModalHtml = isStandardMatch && this.stage === 'SIM' && this.pendingStageSendModal ? this.renderStageSendModal() : '';
+    const clubModalHtml = this.inspectedClubTag ? renderClubRosterModal(this) : '';
+    const historyReportModalHtml = this.renderSeriesHistoryReportModal();
+    const seriesSubModalHtml = this.renderSeriesSubModal();
+    const avatarLightboxHtml = this.renderAvatarLightbox();
+    this.shellEl.innerHTML = `${bpBgHtml}${this.renderTopBroadcast()}${settingsHtml}<div class="em-body" data-scroll-id="main-body">${bodyHtml}</div>${footerHtml}${dbModalHtml}${offseasonHtml}${shopModalHtml}${clashModalHtml}${stageSendModalHtml}${cinematicHtml}${clubModalHtml}${historyReportModalHtml}${seriesSubModalHtml}${avatarLightboxHtml}`;
+    this.shellEl.querySelectorAll('[data-scroll-id]').forEach((node) => {
+      const sid = node.getAttribute('data-scroll-id');
+      if (sid && this._scrollPositions[sid] > 0) {
+        node.scrollTop = this._scrollPositions[sid];
+      }
+    });
+    const nextDbList = this.shellEl.querySelector('#em-db-list-pane');
+    if (nextDbList && this.dbListScrollTop > 0) {
+      nextDbList.scrollTop = this.dbListScrollTop;
+    }
     const cVid = this.shellEl.querySelector('#em-cinematic-vid');
     if (cVid) {
       cVid.addEventListener('ended', () => this.closeCinematic());
@@ -1259,12 +2600,32 @@ export class EsportsMatchApp {
                 <div style="color:#e2e8f0;margin-top:2px;">${esc(postCareerEraInfo.note)}（AI 剧情中将自动以退役主播/解说/幕后身份出场；旧赛季存档仍自动还原为现役选手）</div>
               </div>`
             : '') + mgmtCardHtml;
+        const coachSixDimHtml = sel.coachStats
+          ? `<div style="margin-bottom:8px;padding:8px 10px;background:rgba(200,170,110,0.12);border:1px solid rgba(200,170,110,0.45);border-radius:6px;font-size:11.5px;color:#f0e6d2;">
+              <strong style="color:#ffd875;">📋 教练六维执教评估（${esc(sel.coachStats.style || '职业教练')}）</strong>
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;margin-top:5px;">
+                <span>BP 博弈：<strong>${sel.coachStats.draft ?? 78}</strong></span>
+                <span>战术运营：<strong>${sel.coachStats.macro ?? 78}</strong></span>
+                <span>临场应变：<strong>${sel.coachStats.adapt ?? 76}</strong></span>
+                <span>更衣室掌控：<strong>${sel.coachStats.morale ?? 76}</strong></span>
+                <span>眼光识才：<strong style="color:#7ce6ff;">${sel.coachStats.scouting ?? 76}</strong></span>
+                <span>公关抗压：<strong style="color:#6ee7b7;">${sel.coachStats.composure ?? 76}</strong></span>
+              </div>
+            </div>`
+          : '';
         detailHtml = `
           ${coachCardHtml}
+          ${coachSixDimHtml}
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
-            <div>
-              <strong style="font-size:18px;color:#ffd875;">${esc(sel.id)}</strong>
-              <span style="color:#b2bfd0;margin-left:8px;">${esc(sel.name || '')} · ${esc((sel.types || []).join('/'))} · ${esc(sel.birth || '')}</span>
+            <div style="display:flex;align-items:center;gap:10px;">
+              ${renderPersonAvatarHtml({ name: sel.id, aliases: [sel.name, ...(sel.aliases || [])], avatarIndex: this.avatarIndex, size: 52, accentColor: '#ffd875' })}
+              <div>
+                <div>
+                  <strong style="font-size:18px;color:#ffd875;">${esc(sel.id)}</strong>
+                  <button class="em-btn" style="padding:2px 6px;font-size:10.5px;margin-left:6px;" data-act="upload-person-avatar" data-person="${esc(sel.id)}" title="为该人物上传自定义本地头像">📷 换头像</button>
+                </div>
+                <div style="color:#b2bfd0;font-size:12px;margin-top:2px;">${esc(sel.name || '')} · ${esc((sel.types || []).join('/'))} · ${esc(sel.birth || '')}</div>
+              </div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               ${sel.isCustom ? `<button class="em-btn" style="padding:3px 10px;font-size:11.5px;border-color:#ef4444;color:#fca5a5;background:rgba(239,68,68,0.14);" data-act="db-delete-custom" data-key="${esc(this.dbSelectedKey)}">🗑️ 删除自定义人物</button>` : ''}
@@ -1277,7 +2638,7 @@ export class EsportsMatchApp {
               ? `<div style="margin-bottom:8px;padding:8px;background:rgba(10,200,249,0.08);border:1px solid rgba(10,200,249,0.28);border-radius:4px;font-size:11.5px;">
                   <div style="color:#7ce6ff;font-weight:800;margin-bottom:4px;">当季十维属性（读取自原卡逐赛季十维表）：</div>
                   <div class="em-db-stats-grid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;color:#e6d5b2;">
-                    ${Object.entries(prof.ability).map(([k, v]) => `<span>${k} <strong>${v}</strong></span>`).join('')}
+                    ${Object.entries(prof.ability).map(([k, v]) => `<span>${esc(k)} <strong>${esc(v)}</strong></span>`).join('')}
                   </div>
                   <div style="margin-top:6px;color:#dfc184;">绝活英雄：${esc(sigText)}</div>
                   <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -1347,8 +2708,27 @@ export class EsportsMatchApp {
         </div>
 
         <div class="em-db-split" style="display:grid;grid-template-columns:250px 1fr;gap:12px;flex:1;min-height:0;">
-          <div style="border:1px solid rgba(200,170,110,0.3);border-radius:4px;overflow-y:auto;background:rgba(6,14,28,0.85);">${listHtml}</div>
-          <div style="border:1px solid rgba(200,170,110,0.3);border-radius:4px;padding:12px;overflow-y:auto;background:rgba(6,14,28,0.85);">${this.dbCreateOpen ? this.renderCreatePersonForm() : detailHtml}</div>
+          <div id="em-db-list-pane" data-scroll-id="db-list" style="border:1px solid rgba(200,170,110,0.3);border-radius:4px;overflow-y:auto;background:rgba(6,14,28,0.85);">${listHtml}</div>
+          <div id="em-db-detail-pane" data-scroll-id="db-detail" style="border:1px solid rgba(200,170,110,0.3);border-radius:4px;padding:12px;overflow-y:auto;background:rgba(6,14,28,0.85);">${this.dbCreateOpen ? this.renderCreatePersonForm() : detailHtml}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  renderAvatarLightbox() {
+    if (!this.zoomedAvatar?.url) return '';
+    const { url, name } = this.zoomedAvatar;
+    return `
+      <div class="em-avatar-lightbox" data-act="close-avatar-zoom">
+        <div class="em-avatar-lightbox-card" onclick="event.stopPropagation()">
+          <img class="em-avatar-lightbox-img" src="${esc(url)}" alt="${esc(name || '人物头像')}" referrerpolicy="no-referrer" />
+          <div class="em-avatar-lightbox-bar">
+            <span class="em-avatar-lightbox-name">${esc(name || '人物头像')}</span>
+            <div style="display:flex;gap:6px;">
+              ${name ? `<button class="em-btn" style="padding:4px 9px;font-size:11.5px;" data-act="upload-person-avatar" data-person="${esc(name)}">📷 换头像</button>` : ''}
+              <button class="em-btn em-btn-gold" style="padding:4px 12px;font-size:11.5px;" data-act="close-avatar-zoom">关闭</button>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -1424,8 +2804,12 @@ export class EsportsMatchApp {
     const seasonOpts = Object.keys(this.seasons)
       .map((s) => `<option value="${s}" ${s === this.config.seasonId ? 'selected' : ''}>${s} (${this.seasons[s].year} · ${esc(this.seasons[s].identity || this.seasons[s].name)})</option>`)
       .join('');
+    const eraExtraTeams = Object.values(this.eraWorld?.clubs || {})
+      .filter((c) => c?.tag && !teams.some((t) => String(t.tag).toUpperCase() === String(c.tag).toUpperCase()))
+      .map((c) => ({ tag: c.tag, tier: c.tier || '动态俱乐部' }));
+    const allTeams = [...eraExtraTeams, ...teams];
     const teamOpts = (sel) =>
-      teams.map((t) => `<option value="${esc(t.tag)}" ${t.tag === sel ? 'selected' : ''}>${esc(t.tag)}（${esc(t.tier)}）</option>`).join('');
+      allTeams.map((t) => `<option value="${esc(t.tag)}" ${t.tag === sel ? 'selected' : ''}>${esc(t.tag)}（${esc(t.tier)}）</option>`).join('');
 
     const renderRosterRow = (p, side) => {
       const tagColor = side === 'BLUE' ? '#6fe3ff' : '#ff8c9b';
@@ -1514,9 +2898,9 @@ export class EsportsMatchApp {
       const picks = bp.picks[side];
       const coach = this.bpCoaches?.[side];
       const coachHtml = coach
-        ? `<div style="padding:4px 8px;margin-bottom:4px;border-radius:4px;border:1px solid ${isRed ? 'rgba(232,64,87,0.45)' : 'rgba(10,200,249,0.45)'};background:rgba(5,12,24,0.82);font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:4px;">
-             <span style="color:${isRed ? '#ff99a8' : '#7ce6ff'};font-weight:800;">👔 ${esc(coach.name)}</span>
-             <span style="color:#dfc184;font-size:10.5px;">BP ${coach.coachStats?.draft ?? 82} · 运营 ${coach.coachStats?.macro ?? 82}</span>
+        ? `<div style="padding:4px 8px;margin-bottom:4px;border-radius:4px;border:1px solid ${isRed ? 'rgba(232,64,87,0.45)' : 'rgba(10,200,249,0.45)'};background:rgba(5,12,24,0.82);font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+             <span style="display:inline-flex;align-items:center;gap:6px;color:${isRed ? '#ff99a8' : '#7ce6ff'};font-weight:800;min-width:0;">${renderPersonAvatarHtml({ name: coach.id || coach.name, aliases: [coach.name], avatarIndex: this.avatarIndex, size: 24, accentColor: isRed ? '#e84057' : '#0ac8f9' })}<span>${esc(coach.name)}</span></span>
+             <span style="color:#dfc184;font-size:10.5px;flex-shrink:0;">BP ${coach.coachStats?.draft ?? 82} · 运营 ${coach.coachStats?.macro ?? 82}</span>
            </div>`
         : '';
       return `
@@ -1531,11 +2915,23 @@ export class EsportsMatchApp {
               const isSelected = side === bp.userSide && this.activeLoadoutRole === slot.role && bp.finished;
               const isSwapSrc = this.swapSelection && this.swapSelection.side === side && this.swapSelection.role === slot.role;
               const bgStyle = c ? `background-image:url('${SPLASH_CDN}${encodeURIComponent(c.id)}_0.jpg')` : '';
+              const playerAv = renderPersonAvatarHtml({
+                name: slot.player.ign,
+                aliases: [slot.player.fullName],
+                avatarIndex: this.avatarIndex,
+                size: 38,
+                accentColor: isRed ? '#e84057' : '#0ac8f9',
+                extraClass: 'em-bp-player-av',
+                title: slot.player.fullName,
+              });
               return `
                 <div class="em-player-card ${isRed ? 'red' : ''} ${isTurn ? 'active-turn' : ''} ${isSelected ? 'selected' : ''} ${isSwapSrc ? 'swap-src' : ''}" style="${bgStyle}" data-act="select-prep-role" data-side="${side}" data-role="${slot.role}">
-                  <div class="em-hero-circle">${c ? `<img src="${esc(c.icon)}" />` : ROLE_CN[slot.role]}</div>
+                  <div class="em-hero-circle">${c ? `<img src="${esc(c.icon)}" />` : playerAv}</div>
                   <div class="em-card-info">
-                    <div class="em-card-champ">${c ? esc(c.name) : '等待选用'}</div>
+                    <div class="em-card-champ" style="display:flex;align-items:center;gap:6px;">
+                      ${c ? renderPersonAvatarHtml({ name: slot.player.ign, avatarIndex: this.avatarIndex, size: 20, accentColor: isRed ? '#e84057' : '#0ac8f9' }) : ''}
+                      <span>${c ? esc(c.name) : '等待选用'}</span>
+                    </div>
                     <div class="em-card-ign">[${ROLE_CN[slot.role]}] ${esc(slot.player.fullName)} (${slot.player.ovr})${slot.player.isProtagonist ? ' ★' : ''}</div>
                     ${
                       lo
@@ -1598,7 +2994,7 @@ export class EsportsMatchApp {
       </div>
       <input type="text" id="em-champ-search" class="em-textarea" style="padding:6px 10px;margin-bottom:8px;" value="${esc(this.searchQuery)}" placeholder="搜索英雄名或绰号（如：青钢影、沙皇、小炮、瞎子）" />
       ${myCombos.length ? `<div style="margin-bottom:7px;font-size:11.5px;color:#ffd875;padding:4px 8px;background:rgba(200,170,110,0.16);border:1px solid #dfc184;">✨ 已激活经典赛场羁绊：${myCombos.map((cb) => `<strong>${esc(cb.name)}</strong>（${esc(cb.desc)} +${cb.bonus}）`).join(' ｜ ')}</div>` : ''}
-      <div class="em-champ-grid">
+      <div class="em-champ-grid" data-scroll-id="bp-champ-grid">
         ${filtered
           .map((c) => {
             const isUsed = used.has(c.id);
@@ -2029,7 +3425,7 @@ export class EsportsMatchApp {
             <span style="font-size:20px;font-weight:900;color:#7ce6ff;">${b.kills}</span>
             <span style="color:#dfc184;margin:0 8px;font-weight:900;">${sim.minute}:00</span>
             <span style="font-size:20px;font-weight:900;color:#ff8c9b;">${r.kills}</span>
-            <span style="font-size:11px;color:#ffd875;margin-left:10px;">${goldDiff >= 0 ? b.tag : r.tag} +${(Math.abs(goldDiff) / 1000).toFixed(1)}k</span>
+            <span style="font-size:11px;color:#ffd875;margin-left:10px;">${esc(goldDiff >= 0 ? b.tag : r.tag)} +${(Math.abs(goldDiff) / 1000).toFixed(1)}k</span>
           </div>
           <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;font-size:12px;">
             <span style="color:#b2bfd0;">${(r.gold / 1000).toFixed(1)}k · 大龙 ${r.barons}${sim.mechanics.hasGrubs ? ` · 虫 ${r.grubs}` : ''} · 龙 ${r.dragons} · 塔 ${r.towers}</span>
@@ -2138,7 +3534,7 @@ export class EsportsMatchApp {
             ${myTeam.players
               .map((p) => {
                 const mMeta = getMoraleMeta(p.morale);
-                return `<div class="em-my5-cell ${p.isProtagonist ? 'protag' : ''}" title="${esc(p.fullName)} · ${esc(p.champName)} · 特性:${esc(p.traitProfile?.name || '均衡')} · 心态:${esc(mMeta.label)} · ${(p.items || []).map((x) => x.name).join('+') || '散件'}">
+                return `<div class="em-my5-cell ${p.isProtagonist ? 'protag' : ''}" title="${esc(p.fullName)} · ${esc(p.champName)} · 特性:${esc(p.traitProfile?.name || '均衡')} · 心态:${esc(mMeta.label)} · ${esc((p.items || []).map((x) => x.name).join('+') || '散件')}">
                   <div style="position:relative;display:inline-block;">
                     <img src="${esc(p.champIcon)}" />
                     ${mMeta.icon ? `<span class="em-morale-dot" title="${esc(mMeta.label)}">${mMeta.icon}</span>` : ''}
@@ -2193,6 +3589,88 @@ export class EsportsMatchApp {
             <button class="em-btn" style="padding:5px 10px;font-size:11.5px;" data-act="toggle-stats">
               📊 ${this.showStatsDrawer ? '收起数据' : '详细KDA/装备'}
             </button>
+            <button class="em-btn ${sim.unifiedShotcall ? 'em-btn-blue' : ''}" style="padding:4px 8px;font-size:10.5px;" data-act="toggle-unified-shotcall" title="已在正文与队友统一战术？开启后全队默认服从指挥，不强行触发随机指挥分歧">
+              🎯 ${sim.unifiedShotcall ? '战术已统一：开' : '战术统一：关'}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  renderSeriesHistoryReportModal() {
+    if (!this.viewingHistoryGameNum) return '';
+    const g = (this.series.gameHistory || []).find((x) => x.gameNum === this.viewingHistoryGameNum);
+    if (!g) return '';
+    return `
+      <div class="em-v3-social-popup-backdrop" data-act="close-history-report">
+        <div class="em-v3-club-modal" style="max-width:680px;" onclick="event.stopPropagation()">
+          <div class="em-v3-card-hdr" style="margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:8px;">
+            <strong style="font-size:14.5px;color:#ffd875;">📜 第 ${g.gameNum} 局战报存档（${esc(g.winnerTag)} 胜 · ${g.minute}m · ${g.sent ? '✅ 已发' : '⚠️ 尚未发送'}）</strong>
+            <button class="em-btn em-btn-red" style="padding:3px 10px;" data-act="close-history-report">✕</button>
+          </div>
+          <textarea id="em-history-report-box" rows="12" style="width:100%;box-sizing:border-box;font-size:11.5px;line-height:1.5;padding:8px;border-radius:6px;background:#071122;color:#e2e8f0;border:1px solid rgba(148,163,184,0.3);margin-bottom:8px;">${esc(g.directive || '')}</textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="em-btn em-btn-gold" style="flex:2;padding:8px;font-weight:900;" data-act="send-history-report" data-gnum="${g.gameNum}">📤 补发第 ${g.gameNum} 局战报给正文 AI</button>
+            <button class="em-btn em-btn-blue" style="flex:1;padding:8px;" data-act="copy-history-report" data-gnum="${g.gameNum}">📋 一键复制</button>
+            <button class="em-btn" style="padding:8px;" data-act="close-history-report">关闭</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  renderSeriesSubModal() {
+    if (!this.showSeriesSubModal) return '';
+    const renderSideEditor = (side, tag) => {
+      const players = this.getTeamPlayers(tag, side);
+      const eraClub = this.eraWorld?.clubs?.[String(tag || '').toUpperCase()] || null;
+      const benchList = eraClub
+        ? (eraClub.bench || []).map((k) => this.eraWorld.players?.[k]).filter(Boolean)
+        : [];
+      return `
+        <div class="em-v3-subbox" style="margin-bottom:8px;">
+          <div style="font-size:12.5px;font-weight:900;color:${side === 'BLUE' ? '#7ce6ff' : '#fca5a5'};margin-bottom:6px;">
+            ${side === 'BLUE' ? '🟦 蓝方' : '🟥 红方'} ${esc(tag)} 出场名单${benchList.length ? `（替补席 ${benchList.length} 人可选）` : ''}
+          </div>
+          ${players.map((p) => {
+            if (p.isProtagonist) {
+              return `<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:12px;">
+                <span class="em-v3-role-tag">${esc(ROLE_CN[p.role])}</span>
+                <strong style="color:#ffd875;">${esc(p.ign)}（主角本人 · OVR ${p.ovr}）</strong>
+              </div>`;
+            }
+            const roleBench = benchList.filter((b) => b.role === p.role || true);
+            return `<div style="display:flex;align-items:center;gap:5px;margin-bottom:5px;flex-wrap:wrap;">
+              <span class="em-v3-role-tag">${esc(ROLE_CN[p.role])}</span>
+              <input type="text" data-sub-side="${side}" data-sub-role="${p.role}" data-sub-field="ign" value="${esc(p.ign)}" style="flex:1;min-width:90px;padding:4px 7px;border-radius:5px;background:#071122;color:#f0e6d2;border:1px solid rgba(148,163,184,0.35);font-size:12px;" placeholder="替补选手 ID" />
+              <input type="number" min="55" max="99" data-sub-side="${side}" data-sub-role="${p.role}" data-sub-field="ovr" value="${Math.round(p.ovr || 78)}" style="width:54px;padding:4px 6px;border-radius:5px;background:#071122;color:#ffd875;border:1px solid rgba(148,163,184,0.35);font-size:12px;" title="战力 OVR" />
+              ${
+                roleBench.length
+                  ? `<select data-sub-quick-side="${side}" data-sub-quick-role="${p.role}" style="padding:4px 6px;border-radius:5px;background:#071122;color:#7ce6ff;border:1px solid rgba(56,189,248,0.35);font-size:11px;">
+                       <option value="">选替补...</option>
+                       ${roleBench.map((b) => `<option value="${esc(b.id || b.ign)}|${Math.round(b.ovr || 78)}">[${ROLE_CN[b.role] || b.role}] ${esc(b.id || b.ign)} (${Math.round(b.ovr || 78)})</option>`).join('')}
+                     </select>`
+                  : ''
+              }
+            </div>`;
+          }).join('')}
+        </div>
+      `;
+    };
+    return `
+      <div class="em-v3-social-popup-backdrop" data-act="close-series-sub-modal">
+        <div class="em-v3-club-modal" style="max-width:600px;" onclick="event.stopPropagation()">
+          <div class="em-v3-card-hdr" style="margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:8px;">
+            <strong style="font-size:14.5px;color:#ffd875;">🔄 局间换替补 / 调整出场阵容</strong>
+            <button class="em-btn em-btn-red" style="padding:3px 10px;" data-act="close-series-sub-modal">✕</button>
+          </div>
+          <div class="em-v3-muted" style="font-size:11.5px;margin-bottom:8px;">可在 BO3/BO5 局间把任一位置换成替补选手（支持从替补席下拉快选，或直接填任意替补 ID 与战力），下一局 BP 战报会自动官宣本次轮换！</div>
+          ${renderSideEditor('BLUE', this.config.blueTeamTag)}
+          ${renderSideEditor('RED', this.config.redTeamTag)}
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <button class="em-btn em-btn-gold" style="flex:1;padding:8px;font-weight:900;" data-act="apply-series-sub">✅ 确认局间换人并生效</button>
+            <button class="em-btn" style="padding:8px;" data-act="close-series-sub-modal">取消</button>
           </div>
         </div>
       </div>
@@ -2365,7 +3843,7 @@ export class EsportsMatchApp {
             ${SHOP_STAT_FILTERS.map((f) => `<button class="em-stat-pill ${this.shopStatFilter === f.id ? 'active' : ''}" data-act="shop-stat" data-stat="${esc(f.id)}">${esc(f.label)}</button>`).join('')}
           </div>
 
-          <div class="em-shop-catalog-scroll">
+          <div class="em-shop-catalog-scroll" data-scroll-id="shop-catalog">
             ${groupedHtml}
           </div>
 
@@ -2515,13 +3993,14 @@ export class EsportsMatchApp {
 
     return `
       <div style="position:relative;padding:18px 20px;border:1.5px solid #dfc184;background-size:cover;background-position:center 20%;margin-bottom:10px;${mvpSplash}">
-        <div style="position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;background:rgba(5,11,22,0.78);padding:12px 16px;">
+        <div style="position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:rgba(5,11,22,0.78);padding:12px 16px;">
           <div>
             <div style="font-size:20px;font-weight:900;color:#fff5dc;">🏆 ${esc(winTag)} 赢得第 ${this.series.gameNum} 局胜利！（${this.series.scoreBlue} : ${this.series.scoreRed}）${isBo2Draw ? ' · 🤝 BO2 战平（各积1分）' : ''}</div>
             ${mvp ? `<div style="font-size:13px;color:#ffd875;margin-top:4px;font-weight:700;">👑 本局 MVP：${esc(mvp.fullName)}（${esc(mvp.roleCn)} · ${esc(mvp.champName)}）｜KDA ${esc(mvp.kda)}｜伤占 ${mvp.dmgShare ?? 0}%｜视野 ${mvp.vision ?? 0}｜官方分 ${mvp.rating}</div>` : ''}
             ${sim.svp ? `<div style="font-size:12px;color:#93c5fd;margin-top:2px;font-weight:600;">🛡️ 败方 SVP：${esc(sim.svp.fullName)}（${esc(sim.svp.roleCn)} · ${esc(sim.svp.champName)}）｜KDA ${esc(sim.svp.kda)}｜视野 ${sim.svp.vision ?? 0}｜官方分 ${sim.svp.rating}</div>` : ''}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            ${!seriesOver ? `<button class="em-btn" style="border-color:#38bdf8;color:#7ce6ff;" data-act="open-series-sub-modal">🔄 局间换替补</button>` : ''}
             ${!seriesOver
               ? (sim.winner !== this.config.userSide
                 ? `<span style="font-size:11.5px;color:#7ce6ff;font-weight:700;">败方选边权：</span>
@@ -2569,13 +4048,16 @@ export class EsportsMatchApp {
   bindEvents() {
     const shopSearch = this.shellEl.querySelector('#em-shop-search');
     if (shopSearch) {
-      shopSearch.addEventListener('input', (e) => {
+      const applyShopSearch = (e) => {
+        if (e.isComposing) return;
         this.shopSearchQuery = e.target.value;
         const pos = e.target.selectionStart;
         this.render();
         const el = this.shellEl.querySelector('#em-shop-search');
         if (el) { el.focus(); el.setSelectionRange(pos, pos); }
-      });
+      };
+      shopSearch.addEventListener('input', applyShopSearch);
+      shopSearch.addEventListener('compositionend', applyShopSearch);
     }
 
     const gbChk = this.shellEl.querySelector('#em-defeat-gb-chk');
@@ -2584,7 +4066,7 @@ export class EsportsMatchApp {
         if (!this.defeatGbConfig) return;
         this.defeatGbConfig.enabled = Boolean(e.target.checked);
         this.matchExtraNote = this.shellEl.querySelector('#em-match-extra')?.value || this.matchExtraNote;
-        this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig, isScrim: Boolean(this.isScrim) });
+        this.rebuildCurrentMatchDirective();
         this.render();
       });
     }
@@ -2593,7 +4075,7 @@ export class EsportsMatchApp {
       gbTarget.addEventListener('change', (e) => {
         if (!this.defeatGbConfig) return;
         this.defeatGbConfig.targetIgn = e.target.value;
-        this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig, isScrim: Boolean(this.isScrim) });
+        this.rebuildCurrentMatchDirective();
         this.render();
       });
     }
@@ -2602,7 +4084,7 @@ export class EsportsMatchApp {
       gbDur.addEventListener('change', (e) => {
         if (!this.defeatGbConfig) return;
         this.defeatGbConfig.duration = e.target.value;
-        this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig, isScrim: Boolean(this.isScrim) });
+        this.rebuildCurrentMatchDirective();
         this.render();
       });
     }
@@ -2620,6 +4102,9 @@ export class EsportsMatchApp {
           swapSideRosterOverrides(this.customRosterOverrides);
         }
         this.config[key] = val;
+        if (key === 'blueTeamTag' || key === 'redTeamTag' || key === 'seasonId') {
+          this.activeEraPlayerMatch = null;
+        }
         if (key === 'bo') this.series.bo = val;
         if (key === 'blueTeamTag') delete this.customRosterOverrides['SIDE:BLUE'];
         if (key === 'redTeamTag') delete this.customRosterOverrides['SIDE:RED'];
@@ -2689,31 +4174,1449 @@ export class EsportsMatchApp {
 
     const searchInput = this.shellEl.querySelector('#em-champ-search');
     if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
+      const applyChampSearch = (e) => {
+        if (e.isComposing) return;
         this.searchQuery = e.target.value;
         const pos = e.target.selectionStart;
         this.render();
         const nextInput = this.shellEl.querySelector('#em-champ-search');
         if (nextInput) { nextInput.focus(); nextInput.setSelectionRange(pos, pos); }
-      });
+      };
+      searchInput.addEventListener('input', applyChampSearch);
+      searchInput.addEventListener('compositionend', applyChampSearch);
     }
 
     const dbSearchInput = this.shellEl.querySelector('#em-db-search');
     if (dbSearchInput) {
-      dbSearchInput.addEventListener('input', (e) => {
+      const applyDbSearch = (e) => {
+        if (e.isComposing) return;
         this.dbSearch = e.target.value;
+        this.dbListScrollTop = 0;
+        this._scrollPositions['db-list'] = 0;
         const pos = e.target.selectionStart;
         this.render();
         const nextDb = this.shellEl.querySelector('#em-db-search');
         if (nextDb) { nextDb.focus(); nextDb.setSelectionRange(pos, pos); }
+      };
+      dbSearchInput.addEventListener('input', applyDbSearch);
+      dbSearchInput.addEventListener('compositionend', applyDbSearch);
+    }
+
+    // 点击任意带真实照片的人物头像 -> 打开高清放大灯箱
+    this.shellEl.querySelectorAll('[data-avatar-zoom-url]').forEach((avEl) => {
+      avEl.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const url = avEl.getAttribute('data-avatar-zoom-url');
+        const name = avEl.getAttribute('data-avatar-zoom-name') || '';
+        if (url) {
+          this.zoomedAvatar = { url, name };
+          soundEngine.playClick();
+          this.render();
+        }
+      });
+    });
+
+    // V3.0 年代沙盒开档表单 + 休赛期搜索 + 局间休息室表单绑定
+    this.shellEl.querySelectorAll('[data-era-draft]').forEach((el) => {
+      const evName = el.tagName === 'INPUT' ? 'input' : 'change';
+      el.addEventListener(evName, (e) => {
+        const field = el.getAttribute('data-era-draft');
+        if (!this.eraSetupDraft) {
+          this.eraSetupDraft = {
+            mode: this.terminalIdentity === 'coach' ? 'coach' : 'player',
+            startSeason: this.config?.seasonId || 'S15',
+            worldlineMode: 'free',
+            clubTag: this.config?.blueTeamTag || 'BLG',
+            userName: this.ctx?.ign || '主教练',
+          };
+        }
+        this.eraSetupDraft[field] = e.target.value;
+        if (field === 'startSeason' || field === 'region') {
+          const sVal = this.eraSetupDraft.startSeason || 'S15';
+          const rVal = this.eraSetupDraft.region === 'LCK' ? 'LCK' : 'LPL';
+          const teams = getPlayableClubsForSeasonRegion(sVal, rVal, this.seasons, this.regionalEraClubs, this.esportsDb);
+          this.eraSetupDraft.clubTag = teams[0]?.tag || '';
+          this.render();
+        } else if (field === 'mode' || field === 'coachRoleOrigin' || field === 'capitalBackground') {
+          this.render();
+        }
+      });
+    });
+
+    this.shellEl.querySelectorAll('[data-era-draft-bool]').forEach((el) => {
+      el.addEventListener('change', (e) => {
+        const field = el.getAttribute('data-era-draft-bool');
+        if (!this.eraSetupDraft) this.eraSetupDraft = {};
+        this.eraSetupDraft[field] = Boolean(e.target.checked);
+      });
+    });
+
+    this.shellEl.querySelectorAll('[data-cc-draft]').forEach((el) => {
+      const handler = (e) => {
+        const field = el.getAttribute('data-cc-draft');
+        if (!this.customClubDraft) {
+          this.customClubDraft = {
+            name: '星耀电竞俱乐部', tag: 'STAR', region: this.eraWorld?.meta?.userRegion || 'LPL',
+            city: '上海', primaryColor: '#f59e0b', secondaryColor: '#38bdf8', crestId: 'dragon',
+            entryMode: 'replace', replaceTag: '', inheritRoster: false,
+          };
+        }
+        this.customClubDraft[field] = field === 'inheritRoster' ? e.target.value === '1' : e.target.value;
+        if (field === 'entryMode' || field === 'region') this.render();
+      };
+      el.addEventListener(el.tagName === 'INPUT' && el.type === 'text' ? 'input' : 'change', handler);
+    });
+
+    const batchCountSel = this.shellEl.querySelector('#em-batch-sim-count');
+    if (batchCountSel) {
+      batchCountSel.addEventListener('change', (e) => {
+        this.batchSimCount = Number(e.target.value) || 3;
       });
     }
+    const batchStopChk = this.shellEl.querySelector('#em-batch-sim-stop-key');
+    if (batchStopChk) {
+      batchStopChk.addEventListener('change', (e) => {
+        this.batchSimStopOnKey = Boolean(e.target.checked);
+      });
+    }
+
+    this.shellEl.querySelectorAll('[data-growth-focus]').forEach((el) => {
+      el.addEventListener('change', (e) => {
+        if (!this.eraWorld) return;
+        const target = el.getAttribute('data-growth-focus');
+        const res = setIdentityGrowthFocus(this.eraWorld, { target, focusAttr: e.target.value });
+        if (res.ok) {
+          this.persistEraWorld();
+          this.toast(`🎯 已切换周专注打磨方向为「${res.label}」（连续递减已重置）`);
+          this.render();
+        }
+      });
+    });
+
+    const academyRoleSel = this.shellEl.querySelector('#em-academy-scout-role');
+    if (academyRoleSel) {
+      academyRoleSel.addEventListener('change', (e) => {
+        this.academyScoutRole = e.target.value || 'TOP';
+      });
+    }
+
+    const coachMarketSearch = this.shellEl.querySelector('#em-coach-market-search');
+    if (coachMarketSearch) {
+      const applyCoachSearch = (e) => {
+        if (e.isComposing) return;
+        this.coachMarketQuery = e.target.value;
+        const pos = e.target.selectionStart;
+        this.render();
+        const nextEl = this.shellEl.querySelector('#em-coach-market-search');
+        if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(pos, pos); }
+      };
+      coachMarketSearch.addEventListener('input', applyCoachSearch);
+      coachMarketSearch.addEventListener('compositionend', applyCoachSearch);
+    }
+
+    this.shellEl.querySelectorAll('[data-locker-field]').forEach((el) => {
+      el.addEventListener('change', (e) => {
+        if (!this.coachMatchSession?.lockerDraft) return;
+        this.coachMatchSession.lockerDraft[el.getAttribute('data-locker-field')] = e.target.value;
+      });
+    });
+
+    const themeSel = this.shellEl.querySelector('#em-theme-lock-select');
+    if (themeSel) {
+      themeSel.addEventListener('change', (e) => {
+        this.lockedThemeCode = e.target.value || '';
+        try { localStorage.setItem('em_v3_locked_theme_v1', this.lockedThemeCode); } catch (_) {}
+        const t = resolveActiveTerminalTheme(this);
+        this.toast(`🎨 终端皮肤已切换为：${t.name}`);
+        this.render();
+      });
+    }
+
+    const offSearch = this.shellEl.querySelector('#em-offseason-search');
+    if (offSearch) {
+      const applyOffSearch = (e) => {
+        if (e.isComposing) return;
+        if (!this.offseasonDraft) this.offseasonDraft = { signKeys: [], releaseKeys: [], search: '', result: null, directive: '' };
+        this.offseasonDraft.search = e.target.value;
+        const pos = e.target.selectionStart;
+        this.render();
+        const nextEl = this.shellEl.querySelector('#em-offseason-search');
+        if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(pos, pos); }
+      };
+      offSearch.addEventListener('input', applyOffSearch);
+      offSearch.addEventListener('compositionend', applyOffSearch);
+    }
+
+    const faSearch = this.shellEl.querySelector('#em-fa-search');
+    if (faSearch) {
+      const applyFaSearch = (e) => {
+        if (e.isComposing) return;
+        this.faSearch = e.target.value;
+        this._scrollPositions['fa-list'] = 0;
+        const pos = e.target.selectionStart;
+        this.render();
+        const nextEl = this.shellEl.querySelector('#em-fa-search');
+        if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(pos, pos); }
+      };
+      faSearch.addEventListener('input', applyFaSearch);
+      faSearch.addEventListener('compositionend', applyFaSearch);
+    }
+
+    const retSearch = this.shellEl.querySelector('#em-ret-search');
+    if (retSearch) {
+      const applyRetSearch = (e) => {
+        if (e.isComposing) return;
+        this.retiredSearch = e.target.value;
+        this._scrollPositions['ret-list'] = 0;
+        const pos = e.target.selectionStart;
+        this.render();
+        const nextEl = this.shellEl.querySelector('#em-ret-search');
+        if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(pos, pos); }
+      };
+      retSearch.addEventListener('input', applyRetSearch);
+      retSearch.addEventListener('compositionend', applyRetSearch);
+    }
+
+    this.shellEl.querySelectorAll('[data-sub-quick-side]').forEach((sel) => {
+      sel.addEventListener('change', (e) => {
+        const val = String(e.target.value || '');
+        if (!val) return;
+        const [subIgn, subOvr] = val.split('|');
+        const side = sel.getAttribute('data-sub-quick-side');
+        const role = sel.getAttribute('data-sub-quick-role');
+        const ignEl = this.shellEl.querySelector(`[data-sub-side="${side}"][data-sub-role="${role}"][data-sub-field="ign"]`);
+        const ovrEl = this.shellEl.querySelector(`[data-sub-side="${side}"][data-sub-role="${role}"][data-sub-field="ovr"]`);
+        if (ignEl && subIgn) ignEl.value = subIgn;
+        if (ovrEl && subOvr) ovrEl.value = subOvr;
+      });
+    });
 
     this.shellEl.querySelectorAll('[data-act]').forEach((el) => {
       el.addEventListener('click', async (ev) => {
         ev.stopPropagation();
         const act = el.getAttribute('data-act');
+        try {
         if (act === 'close') return this.close();
+        if (act === 'phone-tab') {
+          this.phoneSubTab = el.getAttribute('data-sub') || 'profile';
+          this.selectedSocialPersonIdx = null;
+          this.activeNavTab = 'TERMINAL';
+          this._scrollPositions['main-body'] = 0;
+          this._scrollPositions['phone-scroll'] = 0;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'close-avatar-zoom') {
+          this.zoomedAvatar = null;
+          return this.render();
+        }
+        if (act === 'upload-person-avatar') {
+          this.pendingAvatarUploadPerson = el.getAttribute('data-person') || '';
+          if (this.pendingAvatarUploadPerson) this.avatarUploadInput?.click();
+          return;
+        }
+        if (act === 'social-open-detail') {
+          this.selectedSocialPersonIdx = Number(el.getAttribute('data-idx'));
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'social-close-detail') {
+          this.selectedSocialPersonIdx = null;
+          return this.render();
+        }
+        if (act === 'chron-filter') {
+          this.chronicleFilter = el.getAttribute('data-f') || 'ALL';
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'coach-send-single-game-report' && this.coachMatchSession && this.eraWorld) {
+          const cm = this.coachMatchSession;
+          const activeCoach = resolveActiveClubCoach(this.eraWorld);
+          const d = cm.lockerDraft || {};
+          const spObj = LOCKER_ROOM_SPEECHES?.[d.speechId];
+          const lockerPreview = activeCoach.isVipBox
+            ? `在任主教练「${activeCoach.name}」正在休息室复盘并布置第 ${cm.gameNum + 1} 局 BP 与战术调整`
+            : [
+                d.subBenchKey ? `局间换人：派上替补 ${this.eraWorld.players?.[d.subBenchKey]?.id || ''}` : '维持原首发五虎',
+                spObj ? `复盘喊话：${spObj.label}（${spObj.quote}）` : '',
+                `下局战术：${COACH_EARLY_PLANS[d.earlyPlan]?.label || ''} + ${COACH_FIGHT_PLANS[d.fightPlan]?.label || ''}`,
+              ].filter(Boolean).join('；');
+          const singleDir = compileCoachSingleGameDirective({
+            world: this.eraWorld,
+            match: cm.match,
+            gameNum: cm.gameNum,
+            scoreBlue: cm.scoreBlue,
+            scoreRed: cm.scoreRed,
+            gameBrief: cm.lastGameBrief || '',
+            bpSummary: cm.bpSummaries[cm.bpSummaries.length - 1] || '',
+            coachDuelSummary: (cm.coachDuelSummaries || [])[cm.coachDuelSummaries.length - 1] || '',
+            lockerActionText: lockerPreview,
+          });
+          const res = await sendDirectiveToSillyTavern(singleDir, null);
+          this.toast(res.ok ? `📤 已发送第 ${cm.gameNum} 局与局间休息室战报给酒馆 AI！` : res.message);
+          if (res.ok) this.close();
+          return;
+        }
+        if (act === 'toggle-shell-mode') {
+          this.shellMode = this.shellMode === 'PHONE' ? 'WIDE' : 'PHONE';
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'back-to-phone') {
+          this.coachBpMode = false;
+          this.activeNavTab = 'TERMINAL';
+          this.shellMode = 'PHONE';
+          this.showDbPanel = false;
+          this.showSettingsMenu = false;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'open-match-wide') {
+          this.coachBpMode = false;
+          this.coachMatchSession = null;
+          if (this.eraWorld) {
+            if (!this.guardCanStartMatch({ checkStorySync: true })) return;
+            this.syncPlayerMatchFromEraWorld();
+          }
+          this.activeNavTab = 'MATCH';
+          this.shellMode = 'WIDE';
+          this.showDbPanel = false;
+          this.showSettingsMenu = false;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'open-db-wide') {
+          this.shellMode = 'WIDE';
+          this.showDbPanel = true;
+          this.showSettingsMenu = false;
+          this.refreshLiveDbInjection();
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'nav-tab') {
+          const nextTab = el.getAttribute('data-tab') || 'TERMINAL';
+          if (nextTab !== 'MATCH') this.coachBpMode = false;
+          if (nextTab === 'MATCH' && this.eraWorld && !this.coachMatchSession) {
+            if (!this.guardCanStartMatch({ checkStorySync: true })) return;
+            if (resolveMatchDayControlMode(this.eraWorld) !== 'player_micro') {
+              const nextM = this.activeCoachMatch || this.eraWorld.schedule?.find((m) => !m.played && m.isUserMatch);
+              if (nextM) {
+                this.activeCoachMatch = nextM;
+                this.showSettingsMenu = false;
+                this.showDbPanel = false;
+                soundEngine.playClick();
+                return this.startCoachMatchSession(nextM);
+              }
+            } else {
+              this.syncPlayerMatchFromEraWorld();
+            }
+          }
+          this.activeNavTab = nextTab;
+          if (nextTab === 'MATCH' || nextTab === 'LEAGUE') this.shellMode = 'WIDE';
+          this.showSettingsMenu = false;
+          this.showDbPanel = false;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'coach-promote-interim' && this.eraWorld) {
+          const pr = promoteInterimCoachToPermanent(this.eraWorld);
+          if (!pr.ok) {
+            this.toast(`🔒 ${pr.message || '尚未达到转正条件'}`);
+            return this.render();
+          }
+          grantIdentityHonorGrowth(this.eraWorld, { target: 'coach', honorType: 'interim_promoted' });
+          this.persistEraWorld();
+          this.refreshLiveDbInjection();
+          const dir = compileCareerTransitionDirective({
+            world: this.eraWorld,
+            transitionType: 'INTERIM_PROMOTED',
+            detail: `${this.eraWorld.meta.userName} 通过代理考核，正式转正出任 ${pr.clubTag} 主教练！`,
+          });
+          const sendRes = await sendDirectiveToSillyTavern(dir, {
+            identityLabel: '战队主教练',
+            personalWealth: this.eraWorld.userCareer?.personalWealth,
+            coachPatch: {
+              岗位职级: '正式主教练',
+              是否代理: false,
+              执教声望: this.eraWorld.userCoach.reputation,
+              管理层信任: this.eraWorld.userCoach.boardTrust,
+            },
+          });
+          this.toast(sendRes.ok ? '🎉 正式转正！已同步 MVU 并发送转正官宣剧情给酒馆 AI！' : '🎉 已正式转正为正式主教练（获得 40 万奖金并解锁休赛期引援心愿单）！');
+          return this.render();
+        }
+        if (act === 'career-retire-to-coach') {
+          const targetOrigin = this.shellEl.querySelector('#em-retire-origin')?.value || 'assistant_coach';
+          const clubTag = this.shellEl.querySelector('#em-retire-club')?.value || this.eraWorld?.meta?.userClubTag || this.ctx?.teamTag || 'BLG';
+          if (!this.eraWorld) {
+            this.eraWorld = createEraWorld({
+              startSeason: this.ctx?.seasonId || this.config?.seasonId || 'S15',
+              mode: 'player',
+              worldlineMode: 'free',
+              userClubTag: this.ctx?.teamTag || clubTag,
+              userName: this.ctx?.ign || 'Starlight',
+              seasons: this.seasons,
+              db: this.esportsDb,
+              milestones: this.eraMilestones,
+              rookieClasses: this.rookieClasses,
+              regionalEraClubs: this.regionalEraClubs,
+              seed: Date.now() & 0xfffffff,
+            });
+          }
+          const tr = transitionPlayerToCoach(this.eraWorld, {
+            targetOrigin,
+            clubTag,
+            playerAbility: this.ctx?.ability || null,
+          });
+          if (tr.ok) {
+            this.terminalIdentity = 'coach';
+            this.phoneSubTab = 'profile';
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            const dir = compileCareerTransitionDirective({
+              world: this.eraWorld,
+              transitionType: 'RETIRE_TO_COACH',
+              detail: `正式退役转型加盟 ${tr.clubTag} 出任 ${tr.jobTitle}！`,
+            });
+            const ca = tr.attributes || {};
+            const sendRes = await sendDirectiveToSillyTavern(dir, {
+              identityLabel: '战队主教练',
+              personalWealth: this.eraWorld.userCareer?.personalWealth,
+              coachPatch: {
+                岗位职级: tr.jobTitle,
+                是否代理: Boolean(this.eraWorld.userCoach?.isInterim),
+                BP博弈: ca.draft,
+                战术运营: ca.macro,
+                临场应变: ca.adapt,
+                更衣室掌控: ca.morale,
+                眼光识才: ca.scouting,
+                公关抗压: ca.composure,
+                执教声望: this.eraWorld.userCoach.reputation,
+                管理层信任: this.eraWorld.userCoach.boardTrust,
+              },
+            });
+            this.toast(sendRes.ok ? `🔄 退役转型成功！已就任 ${tr.clubTag} ${tr.jobTitle} 并同步剧情给 AI！` : `🔄 已完成退役转型：就任 ${tr.clubTag} ${tr.jobTitle}！`);
+          }
+          return this.render();
+        }
+        if (act === 'toggle-settings-menu') {
+          this.showSettingsMenu = !this.showSettingsMenu;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'league-region') {
+          this.leagueRegionTab = el.getAttribute('data-region') || 'LPL';
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'league-sub') {
+          this.leagueSubTab = el.getAttribute('data-sub') || 'standings';
+          this._scrollPositions['main-body'] = 0;
+          this._scrollPositions['phone-scroll'] = 0;
+          this._scrollPositions['fa-list'] = 0;
+          this._scrollPositions['ret-list'] = 0;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'fa-role') {
+          this.faRoleFilter = el.getAttribute('data-role') || 'ALL';
+          this._scrollPositions['fa-list'] = 0;
+          this._scrollPositions['ret-list'] = 0;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'fa-nat') {
+          this.faNatFilter = el.getAttribute('data-nat') || 'ALL';
+          this._scrollPositions['fa-list'] = 0;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'club-demote-starter' && this.eraWorld) {
+          const lane = el.getAttribute('data-lane');
+          const perms = getIdentityPermissions(this.eraWorld);
+          const club = this.eraWorld.clubs?.[this.eraWorld.meta.userClubTag];
+          const targetP = club ? this.eraWorld.players?.[club.roster?.[lane]] : null;
+          if (!perms.canManageRosterAndTactics && !targetP?.isUserConcurrentPlayer) {
+            return this.toast(`🔒 ${perms.locks?.rosterEdit || '无权调整首发阵容'}`);
+          }
+          const res = demoteClubStarterToBench(this.eraWorld, this.eraWorld.meta.userClubTag, lane);
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            soundEngine.playClick();
+            this.toast(`🪑 已将 ${res.demoted} 下放替补席，空出 ${ROLE_CN[lane] || lane} 首发位！`);
+          }
+          return this.render();
+        }
+        if (act === 'fa-sort') {
+          this.faSort = el.getAttribute('data-sort') || 'ovr';
+          this._scrollPositions['fa-list'] = 0;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'inspect-club') {
+          const tag = el.getAttribute('data-club') || '';
+          if (tag && this.eraWorld?.clubs?.[tag]) {
+            this.inspectedClubTag = tag;
+            this._scrollPositions['club-modal'] = 0;
+            soundEngine.playClick();
+            return this.render();
+          }
+          return;
+        }
+        if (act === 'close-club-modal') {
+          this.inspectedClubTag = null;
+          return this.render();
+        }
+        if (act === 'wishlist-quick-add') {
+          if (this.eraWorld && !getIdentityPermissions(this.eraWorld).canSubmitWishlist) {
+            return this.toast(`🔒 ${getIdentityPermissions(this.eraWorld).locks?.wishlist || '仅正式主教练可递交休赛期引援心愿单'}`);
+          }
+          const k = el.getAttribute('data-key');
+          if (!k) return;
+          if (!this.offseasonDraft) this.offseasonDraft = { signKeys: [], releaseKeys: [], search: '', result: null, directive: '' };
+          const arr = this.offseasonDraft.signKeys;
+          const idx = arr.indexOf(k);
+          if (idx >= 0) {
+            arr.splice(idx, 1);
+            this.toast('已从休赛期引援心愿单移出');
+          } else if (arr.length < 3) {
+            arr.push(k);
+            this.toast(`⭐ 已加入休赛期引援心愿单（${arr.length}/3）`);
+          } else {
+            this.toast('休赛期引援心愿单最多同时放 3 人，可先取消 1 人再加');
+          }
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'legend-invite-comeback' && this.eraWorld) {
+          const k = el.getAttribute('data-key');
+          const legends = getRetiredLegendsForWorld(this.eraWorld, this.esportsDb);
+          const lg = legends.find((x) => x.key === k);
+          if (!lg) return;
+          const dir = compileLegendComebackDirective({ world: this.eraWorld, legend: lg });
+          const res = await sendDirectiveToSillyTavern(dir, null);
+          this.toast(res.ok ? `💬 已发送「劝说 ${lg.id} 复出试训」剧情给酒馆 AI！谈成后可点「🔄 确认复出进自由市场」` : res.message);
+          if (res.ok) this.close();
+          return;
+        }
+        if (act === 'legend-confirm-comeback' && this.eraWorld) {
+          const k = el.getAttribute('data-key');
+          const legends = getRetiredLegendsForWorld(this.eraWorld, this.esportsDb);
+          const lg = legends.find((x) => x.key === k);
+          if (!lg) return;
+          const res = unretireLegendToFreeAgency(this.eraWorld, lg);
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            this.leagueSubTab = 'free_agents';
+            this.faSearch = lg.id;
+            soundEngine.playClick();
+            this.toast(`🔥 ${lg.id} 已正式宣布复出（初始 OVR ${res.player.ovr}），已进入自由市场！`);
+            return this.render();
+          }
+          return;
+        }
+        if (act === 'refresh-live-ctx') {
+          this.ctx = readProtagonistContext();
+          const needForce = !this.eraWorld || (
+            this.ctx?.fromLiveCard &&
+            String(this.ctx.clubInfo?.战队层级 || '').includes('自建') &&
+            this.eraWorld.meta?.userClubTag !== String(this.ctx.teamTag || '').toUpperCase()
+          );
+          const synced = this.autoHydrateEraWorldFromOpeningOrMvu(needForce);
+          this.refreshLiveDbInjection();
+          this.toast(synced?.ok ? `✅ 已从角色卡同步动态世界：${synced.season} ${synced.clubTag}！` : '✅ 已同步角色卡最新 MVU 变量！');
+          return this.render();
+        }
+        if (act === 'music-toggle') { this.musicPlayer.toggle(() => this.render()); return this.render(); }
+        if (act === 'music-prev') { this.musicPlayer.prev(() => this.render()); return this.render(); }
+        if (act === 'music-next') { this.musicPlayer.next(() => this.render()); return this.render(); }
+        if (act === 'music-loop') { this.musicPlayer.cycleLoopMode(); return this.render(); }
+        if (act === 'music-pick') { this.musicPlayer.playIndex(Number(el.getAttribute('data-idx')) || 0, () => this.render()); return this.render(); }
+
+        // V3.0 年代沙盒与存档
+        if (act === 'era-open-wizard') {
+          this.showSettingsMenu = false;
+          this.activeNavTab = 'TERMINAL';
+          if (this.terminalIdentity === 'manager') this.terminalIdentity = 'coach';
+          this.showEraWizard = true;
+          this.eraSetupDraft = this.eraSetupDraft || {
+            mode: this.terminalIdentity === 'coach' ? 'coach' : 'player',
+            startSeason: this.eraWorld?.meta?.currentSeason || this.config?.seasonId || 'S15',
+            worldlineMode: this.eraWorld?.meta?.worldlineMode || 'free',
+            clubTag: this.eraWorld?.meta?.userClubTag || this.config?.blueTeamTag || 'BLG',
+            userName: this.ctx?.ign || '主教练',
+          };
+          return this.render();
+        }
+        if (act === 'era-close-wizard') { this.showEraWizard = false; return this.render(); }
+        if (act === 'era-create-world') {
+          const modeVal = this.shellEl.querySelector('#em-era-mode')?.value || this.eraSetupDraft?.mode || 'coach';
+          const coachRoleOrigin = this.shellEl.querySelector('#em-era-coach-origin')?.value || this.eraSetupDraft?.coachRoleOrigin || 'analyst';
+          const familyBackground = this.shellEl.querySelector('#em-era-family')?.value || this.eraSetupDraft?.familyBackground || 'ordinary';
+          const capitalBackground = this.shellEl.querySelector('#em-era-capital')?.value || this.eraSetupDraft?.capitalBackground || 'industrial';
+          const capPolicy = this.shellEl.querySelector('#em-era-cappolicy')?.value || this.eraSetupDraft?.capPolicy || 'auto';
+          const concurrentCoach = Boolean(this.eraSetupDraft?.concurrentCoach);
+          const concurrentPlayer = Boolean(this.eraSetupDraft?.concurrentPlayer);
+          const startSeason = this.shellEl.querySelector('#em-era-season')?.value || this.eraSetupDraft?.startSeason || 'S15';
+          const clubTag = this.shellEl.querySelector('#em-era-club')?.value || this.eraSetupDraft?.clubTag || 'BLG';
+          const worldlineMode = this.shellEl.querySelector('#em-era-worldline')?.value || this.eraSetupDraft?.worldlineMode || 'free';
+          const userName = (this.shellEl.querySelector('#em-era-name')?.value || this.eraSetupDraft?.userName || '主教练').trim();
+          const originDef = COACH_ROLE_ORIGINS[coachRoleOrigin] || COACH_ROLE_ORIGINS.head_coach;
+          const liveCi = this.ctx?.coachInfo || {};
+          const parseList = (v) => String(v || '').split(/[、,，/]+/).map((s) => s.trim()).filter((s) => s && s !== '暂无');
+          const coachAttributes = {
+            draft: Number(liveCi.BP博弈) || (74 + (originDef.bonuses.draft || 0)),
+            macro: Number(liveCi.战术运营) || (74 + (originDef.bonuses.macro || 0)),
+            adapt: Number(liveCi.临场应变) || (73 + (originDef.bonuses.adapt || 0)),
+            morale: Number(liveCi.更衣室掌控) || (73 + (originDef.bonuses.morale || 0)),
+            scouting: Number(liveCi.眼光识才) || (72 + (originDef.bonuses.scouting || 0)),
+            composure: Number(liveCi.公关抗压) || (73 + (originDef.bonuses.composure || 0)),
+          };
+          const coachAdvantages = parseList(liveCi.优势特质);
+          const coachWeaknesses = parseList(liveCi.弱点词条);
+          this.eraWorld = createEraWorld({
+            startSeason,
+            mode: modeVal,
+            worldlineMode,
+            userClubTag: clubTag,
+            userName,
+            coachRoleOrigin,
+            coachAttributes,
+            coachAdvantages,
+            coachWeaknesses,
+            familyBackground,
+            seasons: this.seasons,
+            db: this.esportsDb,
+            milestones: this.eraMilestones,
+            rookieClasses: this.rookieClasses,
+            regionalEraClubs: this.regionalEraClubs,
+            seed: Date.now() & 0xfffffff,
+          });
+          if (modeVal === 'owner' || modeVal === 'gm') {
+            initOwnerWorldState(this.eraWorld, {
+              identityType: modeVal,
+              capitalBackground,
+              capPolicy,
+              concurrentCoach,
+              concurrentPlayer,
+              db: this.esportsDb,
+            });
+          } else if (modeVal === 'coach' && concurrentPlayer) {
+            toggleUserHat(this.eraWorld, 'player', true, { ign: userName, role: 'MID', ovr: 83, putInStarter: false });
+          }
+          this.terminalIdentity = modeVal === 'coach' ? 'coach' : (modeVal === 'owner' || modeVal === 'gm') ? modeVal : 'player';
+          this.phoneSubTab = 'profile';
+          this.showEraWizard = false;
+          this.resetEraSessionUiState();
+          this.lastAdvanceHighlights = [];
+          this.persistEraWorld();
+          this.refreshLiveDbInjection();
+          const t = resolveActiveTerminalTheme(this);
+          this.toast(`🚀 已载入 ${this.eraWorld.meta.currentYear}（${startSeason}）· ${clubTag}，皮肤切换为「${t.name}」！`);
+          return this.render();
+        }
+        if (act === 'era-export-json') return this.exportEraWorldJson();
+        if (act === 'era-import-json-trigger') { this.eraJsonInput?.click(); return; }
+
+        // ====== V3.0 完全体：老板 / 经理模式 + 多帽兼任 + 30 秒建队全部交互 ======
+        if (act === 'owner-toggle-hat' && this.eraWorld) {
+          const hat = el.getAttribute('data-hat');
+          const val = el.getAttribute('data-val') === '1';
+          const res = toggleUserHat(this.eraWorld, hat, val, {
+            ign: this.eraWorld.meta.userName,
+            role: this.eraWorld.meta.userProfile?.concurrentPlayerRole || this.ctx?.role || 'MID',
+            ovr: this.eraWorld.meta.userProfile?.concurrentPlayerOvr || this.ctx?.playerEvalOvr || 83,
+          });
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            soundEngine.playClick();
+            this.toast(
+              hat === 'coach'
+                ? (val ? '📋 已开启兼任主教练！BP、战术板与局间休息室已解锁' : '👔 已卸任兼任主教练，切回 VIP 包厢观战')
+                : (val ? '🎮 已注册兼任职业选手！排入首发 5 人后可亲自登台手操' : '已退出兼任选手名单')
+            );
+          } else {
+            this.toast(`⚠️ ${res.message || '操作失败'}`);
+          }
+          return this.render();
+        }
+        if (act === 'owner-update-concurrent-player' && this.eraWorld) {
+          const userP = this.eraWorld.players?.[this.eraWorld.meta.userPlayerKey || '__user_player__'];
+          const club = this.eraWorld.clubs?.[this.eraWorld.meta.userClubTag];
+          const curStarterLane = club ? ROLES.find((r) => club.roster?.[r] === (this.eraWorld.meta.userPlayerKey || '__user_player__')) : null;
+          const role = curStarterLane || userP?.role || this.ctx?.role || 'MID';
+          const ovr = userP?.ovr ?? this.ctx?.playerEvalOvr ?? null;
+          const putInStarter = el.getAttribute('data-starter') === '1';
+          const res = registerUserAsPlayerOnRoster(this.eraWorld, {
+            ign: userP?.id || this.eraWorld.meta.userName,
+            role,
+            ovr,
+            putInStarter,
+          });
+          if (res.ok) {
+            if (!putInStarter) this.activeEraPlayerMatch = null;
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            soundEngine.playClick();
+            const emptyTip = res.vacatedLaneEmpty ? `（注意：${ROLE_CN[role]}暂无替补顶替，请到战队页补人）` : '';
+            this.toast(putInStarter ? `⚔️ 已将自己排入 [${ROLE_CN[role]}] 首发！下场将亲自上台打操作` : `🪑 已退回替补席，下场切回台下观战${emptyTip}`);
+          }
+          return this.render();
+        }
+        if (act === 'owner-go-free-market') {
+          this.phoneSubTab = 'league';
+          this.leagueSubTab = 'free_agents';
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'owner-go-standings') {
+          this.phoneSubTab = 'league';
+          this.leagueSubTab = 'standings';
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'owner-emergency-fill-roster' && this.eraWorld) {
+          const perms = getIdentityPermissions(this.eraWorld);
+          if (!perms.isBossOrGm) return this.toast('🔒 仅俱乐部老板/决策层可执行一键应急签约补阵');
+          const res = fillCustomClubEmergencyRoster(this.eraWorld);
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            soundEngine.playClick();
+            this.toast(res.filled.length ? `⚡ 已应急签下 ${res.filled.length} 名球员凑齐 5 人首发！` : res.message);
+          }
+          return this.render();
+        }
+        if (act === 'owner-inject-cash' && this.eraWorld) {
+          const res = injectPersonalCashToClub(this.eraWorld);
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            soundEngine.playClick();
+            this.toast(`💸 已从老板私账免息注资 +${res.amount} 万进俱乐部公账（私账余 ${res.personalWealth} 万）！`);
+          } else {
+            this.toast(`⚠️ ${res.message || '注资失败'}`);
+          }
+          return this.render();
+        }
+        if (act === 'owner-withdraw-dividend' && this.eraWorld) {
+          const res = withdrawOwnerDividend(this.eraWorld);
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            soundEngine.playClick();
+            this.toast(`💰 已提取股东分红 +${res.amount} 万至老板私账（私账现为 ${res.personalWealth} 万）！`);
+          } else {
+            this.toast(`⚠️ ${res.message || '暂不满足分红条件'}`);
+          }
+          return this.render();
+        }
+        if (act === 'owner-story-send') {
+          return this.runExclusiveAsync('owner-story-send', async () => {
+            const text = this.shellEl.querySelector('#em-owner-story-directive')?.value || this.ownerStoryModal?.directive || '';
+            const r = await sendDirectiveToSillyTavern(text, {
+              worldSeasonId: this.eraWorld?.meta?.currentSeason || '',
+            });
+            this.toast(r.ok ? '📤 已发送俱乐部基建变动剧情给酒馆正文 AI！' : r.message);
+            if (r.ok) {
+              this.ownerStoryModal = null;
+              this.close();
+            }
+          });
+        }
+        if (act === 'owner-story-copy') {
+          const text = this.shellEl.querySelector('#em-owner-story-directive')?.value || this.ownerStoryModal?.directive || '';
+          const r = await copyText(text);
+          return this.toast(r.ok ? '✅ 剧情指令已复制！' : '复制失败');
+        }
+        if (act === 'owner-story-close') {
+          this.ownerStoryModal = null;
+          return this.render();
+        }
+        if (act === 'owner-send-hat-story' && this.eraWorld) {
+          const hat = el.getAttribute('data-hat') || 'player';
+          const up = this.eraWorld.players?.[this.eraWorld.meta.userPlayerKey || '__user_player__'];
+          const dir = compileOwnerBusinessDirective({
+            world: this.eraWorld,
+            actionType: 'CONCURRENT_HAT_EVENT',
+            payload: {
+              hat,
+              ign: up?.id || this.eraWorld.meta.userName,
+              role: up?.role || 'MID',
+              ovr: up?.ovr || 83,
+              isStarter: resolveMatchDayControlMode(this.eraWorld) === 'player_micro',
+            },
+          });
+          const r = await sendDirectiveToSillyTavern(dir, null);
+          this.toast(r.ok ? '💬 已发送多身份兼任震动官宣给酒馆 AI！' : r.message);
+          if (r.ok) this.close();
+          return;
+        }
+        if (act === 'owner-set-invest' && this.eraWorld) {
+          const kind = el.getAttribute('data-kind');
+          const tier = el.getAttribute('data-tier');
+          const payload = kind === 'facility' ? { facilityTier: tier } : kind === 'academy' ? { academyTier: tier } : { arenaTier: tier };
+          const res = updateClubInvestments(this.eraWorld, payload);
+          if (res.ok && res.changed) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            soundEngine.playClick();
+            const dir = compileOwnerBusinessDirective({
+              world: this.eraWorld,
+              actionType: 'INFRA_UPGRADE',
+              payload: res,
+            });
+            this.ownerStoryModal = {
+              title: '🏗️ 基建投资已调整 · 同步酒馆剧情',
+              summary: `已由「${res.prevLabel}」切换为「${res.nextLabel}」${res.upfrontCost > 0 ? `，立即支出首付/建馆费 -${res.upfrontCost} 万` : ''}，每季运维变为 ${res.nextSeasonalUpkeep} 万/季（俱乐部公账余 ${res.cash} 万）。`,
+              directive: dir,
+            };
+          } else if (res.ok) {
+            this.toast('当前已处于该档次');
+          }
+          return this.render();
+        }
+        if (act === 'owner-sponsor-story' && this.eraWorld) {
+          const id = el.getAttribute('data-id');
+          const offer = (this.eraWorld.ownerState?.sponsorOffers || []).find((o) => o.id === id);
+          if (!offer) return;
+          const years = Number(this.shellEl.querySelector(`#em-sp-years-${CSS.escape(id)}`)?.value) || 1;
+          const dir = compileOwnerBusinessDirective({ world: this.eraWorld, actionType: 'SPONSOR_NEGOTIATION', payload: { offer, years } });
+          const r = await sendDirectiveToSillyTavern(dir, null);
+          this.toast(r.ok ? `💬 已将「${offer.brand}（${years}年期）」酒桌谈判发给酒馆 AI！谈妥后可回来点「谈成+15%」签约` : r.message);
+          if (r.ok) this.close();
+          return;
+        }
+        if (act === 'owner-sponsor-sign' && this.eraWorld) {
+          const id = el.getAttribute('data-id');
+          const bonus = Number(el.getAttribute('data-bonus')) || 0;
+          const years = Number(this.shellEl.querySelector(`#em-sp-years-${CSS.escape(id)}`)?.value) || 1;
+          const res = signSponsorDeal(this.eraWorld, id, { years, storyNegotiatedBonusPct: bonus });
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            soundEngine.playClick();
+            this.toast(`✅ 成功与「${res.sponsor.brand}」签下 ${res.totalYears} 年长约！首年预付 +${res.upfront} 万已到账！`);
+          } else {
+            this.toast(`⚠️ ${res.message || '签约失败'}`);
+          }
+          return this.render();
+        }
+        if (act === 'owner-bridge-loan' && this.eraWorld) {
+          const res = takeBridgeLoan(this.eraWorld);
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            this.toast(`🏦 应急过桥贷到账 +${res.loanAmt} 万（年息 ${Math.round(res.rate * 100)}%，2 季还清）`);
+          } else this.toast(`⚠️ ${res.message || '不可借贷'}`);
+          return this.render();
+        }
+        if (act === 'owner-equity-raise' && this.eraWorld) {
+          const res = raiseEquityFinancing(this.eraWorld);
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            this.toast(`🤝 完成战略股权融资 +${res.raised} 万（当前持股 ${res.equityPct}%）`);
+          } else this.toast(`⚠️ ${res.message || '无法继续融资'}`);
+          return this.render();
+        }
+        if (act === 'owner-crisis-resolve' && this.eraWorld) {
+          const id = el.getAttribute('data-id');
+          const how = el.getAttribute('data-how') || 'suppress';
+          const res = resolvePrCrisis(this.eraWorld, id, how);
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            if (how === 'story') {
+              const dir = compileOwnerBusinessDirective({ world: this.eraWorld, actionType: 'PR_CRISIS', payload: { crisis: res.crisis } });
+              const sr = await sendDirectiveToSillyTavern(dir, null);
+              this.toast(sr.ok ? '💬 已将突发公关危机发给酒馆 AI，请亲自上演公关逆转！' : sr.message);
+              if (sr.ok) this.close();
+              return;
+            }
+            this.toast(how === 'suppress' ? `💸 已花 ${res.cost} 万公关撤热搜，舆情回暖` : '📝 已发官博致歉，省下公关费但口碑略降');
+          }
+          return this.render();
+        }
+        if (act === 'owner-offday-hook' && this.eraWorld) {
+          const scene = el.getAttribute('data-scene') || '休赛日商务酒局';
+          const dir = compileOwnerBusinessDirective({ world: this.eraWorld, actionType: 'OFFDAY_SOCIAL', payload: { sceneLabel: scene } });
+          const r = await sendDirectiveToSillyTavern(dir, null);
+          this.toast(r.ok ? `🥂 已发送「${scene}」场外剧情钩子给酒馆 AI！` : r.message);
+          if (r.ok) this.close();
+          return;
+        }
+        if (act === 'era-open-next-match' && this.eraWorld) {
+          if (!this.guardCanStartMatch({ checkStorySync: true })) return;
+          const nextM = this.activeCoachMatch || this.eraWorld.schedule?.find((m) => !m.played && m.isUserMatch);
+          if (nextM) {
+            this.activeCoachMatch = nextM;
+            return this.startCoachMatchSession(nextM);
+          }
+          return this.toast('本赛段已无待打比赛，请进入休赛期或推进赛程');
+        }
+        if (act === 'era-sim-matches' || act === 'era-sim-matches-batch') {
+          if (!this.eraWorld) return this.toast('请先开启年代动态世界');
+          if (!this.guardCanStartMatch({ checkStorySync: true })) return;
+          const count = act === 'era-sim-matches'
+            ? (Number(el.getAttribute('data-count')) || 1)
+            : (Number(this.shellEl.querySelector('#em-batch-sim-count')?.value) || this.batchSimCount || 3);
+          const stopOnKey = act === 'era-sim-matches-batch'
+            ? Boolean(this.shellEl.querySelector('#em-batch-sim-stop-key')?.checked ?? this.batchSimStopOnKey)
+            : false;
+          const res = simulateMatchesBatch(this.eraWorld, { count, stopOnKeyMatch: stopOnKey });
+          if (!res.ok) return this.toast(`⚠️ ${res.message || '无法模拟比赛'}`);
+          if (!res.playedMatches.length) {
+            return this.toast(res.stopReason === 'KEY_MATCH_AHEAD' ? '🔥 下一场就是重磅关键战（已为你自动暂停，取消勾选或点「模拟下 1 场」可强行模拟）！' : '本赛段暂无待模拟比赛');
+          }
+          this.activeCoachMatch = null;
+          this.persistEraWorld();
+          this.refreshLiveDbInjection();
+          const directive = compileBatchSimDigestDirective({ world: this.eraWorld, batchResult: res });
+          this.simBatchModal = { result: res, directive };
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'batch-sim-copy') {
+          const text = this.shellEl.querySelector('#em-batch-sim-directive')?.value || this.simBatchModal?.directive || '';
+          const r = await copyText(text);
+          return this.toast(r.ok ? '✅ 阶段模拟战报已复制！' : '复制失败');
+        }
+        if (act === 'batch-sim-send') {
+          return this.runExclusiveAsync('batch-sim-send', async () => {
+            const text = this.shellEl.querySelector('#em-batch-sim-directive')?.value || this.simBatchModal?.directive || '';
+            const r = await sendDirectiveToSillyTavern(text, {
+              worldSeasonId: this.eraWorld?.meta?.currentSeason || '',
+            });
+            this.toast(r.ok ? '📤 已将阶段模拟战报与收支/成长结算发送给酒馆正文 AI！' : r.message);
+            if (r.ok) {
+              this.simBatchModal = null;
+              this.close();
+            }
+          });
+        }
+        if (act === 'batch-sim-close') {
+          this.simBatchModal = null;
+          return this.render();
+        }
+        if (act === 'owner-skip-ordinary' && this.eraWorld) {
+          if (!this.guardCanStartMatch({ checkStorySync: true })) return;
+          const res = simulateMatchesBatch(this.eraWorld, { count: 3, stopOnKeyMatch: true });
+          if (!res.ok) return this.toast(`⚠️ ${res.message || '无法快进'}`);
+          if (!res.playedMatches.length) {
+            return this.toast('🔥 下一场就是关键战，请进 VIP 包厢观战或点「模拟下 1 场」！');
+          }
+          this.activeCoachMatch = null;
+          this.persistEraWorld();
+          this.refreshLiveDbInjection();
+          const directive = compileBatchSimDigestDirective({ world: this.eraWorld, batchResult: res });
+          this.simBatchModal = { result: res, directive };
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'owner-open-coach-market') {
+          this.showCoachHireModal = true;
+          this.coachMarketQuery = '';
+          this.coachMarketRegion = this.coachMarketRegion || 'ALL';
+          this.coachMarketTier = this.coachMarketTier || 'ALL';
+          this.coachMarketSort = this.coachMarketSort || 'avg';
+          return this.render();
+        }
+        if (act === 'owner-close-coach-market') { this.showCoachHireModal = false; return this.render(); }
+        if (act === 'coach-market-region') {
+          this.coachMarketRegion = el.getAttribute('data-val') || 'ALL';
+          this._scrollPositions['coach-market-list'] = 0;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'coach-market-tier') {
+          this.coachMarketTier = el.getAttribute('data-val') || 'ALL';
+          this._scrollPositions['coach-market-list'] = 0;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'coach-market-status') {
+          this.coachMarketStatus = el.getAttribute('data-val') || 'ALL';
+          this._scrollPositions['coach-market-list'] = 0;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'coach-market-sort') {
+          this.coachMarketSort = el.getAttribute('data-val') || 'avg';
+          this._scrollPositions['coach-market-list'] = 0;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'identity-try-breakthrough' && this.eraWorld) {
+          const target = el.getAttribute('data-target') || (this.eraWorld.ownerState ? 'owner' : 'coach');
+          const res = attemptIdentityBreakthrough(this.eraWorld, { target });
+          if (!res.ok) {
+            this.toast(`🔒 ${res.message || '暂未满足瓶颈突破条件'}`);
+            return this.render();
+          }
+          this.persistEraWorld();
+          this.refreshLiveDbInjection();
+          soundEngine.playClick();
+          if (res.succeeded) {
+            const dir = compileOwnerBusinessDirective({
+              world: this.eraWorld,
+              actionType: 'IDENTITY_GROWTH',
+              payload: res,
+            });
+            this.ownerStoryModal = {
+              title: '🌟 瓶颈顿悟突破 · 同步酒馆剧情',
+              summary: res.logText,
+              directive: dir,
+            };
+          } else {
+            this.toast(res.logText);
+          }
+          return this.render();
+        }
+        if (act === 'owner-coach-story' && this.eraWorld) {
+          const k = el.getAttribute('data-key');
+          const c = getAvailableCoachesForHire(this.eraWorld, this.esportsDb).find((x) => x.key === k);
+          if (!c) return;
+          const dir = compileOwnerBusinessDirective({ world: this.eraWorld, actionType: 'COACH_HIRE_FIRE', payload: { subAction: 'hire', coachName: c.name, salary: c.salary, avgRating: c.avgRating } });
+          const r = await sendDirectiveToSillyTavern(dir, null);
+          this.toast(r.ok ? `💬 已发送「约见名帅 ${c.name} 谈判」剧情到酒馆！` : r.message);
+          if (r.ok) { this.showCoachHireModal = false; this.close(); }
+          return;
+        }
+        if (act === 'owner-coach-hire' && this.eraWorld) {
+          const k = el.getAttribute('data-key');
+          const c = getAvailableCoachesForHire(this.eraWorld, this.esportsDb).find((x) => x.key === k);
+          if (!c) return;
+          const res = hireHeadCoach(this.eraWorld, c);
+          if (res.ok) {
+            this.showCoachHireModal = false;
+            this.coachBpMode = false;
+            this.coachMatchSession = null;
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            const handoffNote = res.wasConcurrentCoach ? '，已自动卸下您的兼任主教练职务并移交 BP 权限' : '';
+            this.toast(`✍️ 成功签下名帅 ${c.name}（年薪 ${res.coach.salary}万${res.severance ? `，解约前任赔 ${res.severance}万` : ''}）${handoffNote}！`);
+          }
+          return this.render();
+        }
+        if (act === 'owner-fire-coach' && this.eraWorld) {
+          const takeOver = el.getAttribute('data-takeover') === '1';
+          const res = fireHeadCoach(this.eraWorld, { takeOverConcurrent: takeOver });
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            const dir = compileOwnerBusinessDirective({ world: this.eraWorld, actionType: 'COACH_HIRE_FIRE', payload: { subAction: 'fire', coachName: res.firedName, severance: res.severance, takeOverConcurrent: takeOver } });
+            await sendDirectiveToSillyTavern(dir, null);
+            this.toast(`🔥 已解雇 ${res.firedName}（赔偿 ${res.severance}万）并同步更衣室震动剧情！`);
+          }
+          return this.render();
+        }
+        if (act === 'owner-force-starter' && this.eraWorld) {
+          const k = el.getAttribute('data-key');
+          const res = ownerForceStarterOverride(this.eraWorld, k);
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            const dir = compileOwnerBusinessDirective({ world: this.eraWorld, actionType: 'VIP_OVERRIDE', payload: res });
+            const sr = await sendDirectiveToSillyTavern(dir, null);
+            this.toast(sr.ok ? `👑 已强行钦点 ${res.starterIgn} 首发（主帅信任 -${res.trustDrop}），冲突已发酒馆！` : `👑 已钦点 ${res.starterIgn} 首发`);
+            if (sr.ok) { this.close(); return; }
+          } else {
+            this.toast(res.message || '⚠️ 无法钦点该选手首发');
+          }
+          return this.render();
+        }
+        if (act === 'owner-scout-academy' && this.eraWorld) {
+          const selRole = this.shellEl.querySelector('#em-academy-scout-role')?.value || this.academyScoutRole || 'TOP';
+          this.academyScoutRole = selRole;
+          const res = scoutAcademyProspects(this.eraWorld, this.rookieClasses, { role: selRole, db: this.esportsDb });
+          if (res.ok) {
+            this.persistEraWorld();
+            soundEngine.playClick();
+            this.toast(`🔍 试训结束！为「${selRole === 'ANY' ? '全位置' : (ROLE_CN[selRole] || selRole)}」考察到 ${res.prospects.length} 名无主候选人（本季剩余 ${res.quota.remaining}/${res.quota.max} 次）！`);
+          } else this.toast(`⚠️ ${res.message || '请先开启青训预算'}`);
+          return this.render();
+        }
+        if (act === 'owner-sign-academy' && this.eraWorld) {
+          const res = signAcademyProspect(this.eraWorld, el.getAttribute('data-id'));
+          if (res.ok) {
+            this.persistEraWorld();
+            this.toast(`✍️ 已将 ${res.prospect.ign}（潜力 ${res.prospect.potential}）签入二队青训营！`);
+          } else this.toast(`⚠️ ${res.message || '签约失败'}`);
+          return this.render();
+        }
+        if (act === 'owner-promote-academy' && this.eraWorld) {
+          const res = promoteAcademyPlayer(this.eraWorld, el.getAttribute('data-id'));
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            this.toast(res.importWarning || `⬆️ 已将自家青训 ${res.player.id}（${res.player.nationality}）提拔至一队大名单（享青训工资帽减免）！`);
+          } else {
+            this.toast(res.message || '⚠️ 无法提拔该青训生');
+          }
+          return this.render();
+        }
+        if (act === 'owner-sell-academy' && this.eraWorld) {
+          const res = sellAcademyPlayer(this.eraWorld, el.getAttribute('data-id'));
+          if (res.ok) {
+            this.persistEraWorld();
+            this.toast(`💰 青训变现！成功售出 ${res.soldName}，回笼资金 +${res.salePrice} 万！`);
+          }
+          return this.render();
+        }
+        if (act === 'owner-poach-story' && this.eraWorld) {
+          const k = el.getAttribute('data-key');
+          const p = this.eraWorld.players?.[k];
+          if (!p) return;
+          const dir = compileOwnerBusinessDirective({
+            world: this.eraWorld,
+            actionType: 'POACH_PLAYER',
+            payload: { player: p, buyoutFee: estimateBuyoutFee(this.eraWorld, k), estSalary: p.salary || 200 },
+          });
+          const r = await sendDirectiveToSillyTavern(dir, null);
+          this.toast(r.ok ? `💬 已发送「挖角 ${p.id || p.ign} 谈判」给酒馆 AI！谈成后可点买断落锤` : r.message);
+          if (r.ok) { this.inspectedClubTag = null; this.close(); }
+          return;
+        }
+        if (act === 'owner-poach-sign' && this.eraWorld) {
+          const k = el.getAttribute('data-key');
+          const res = poachOrSignPlayerAsOwner(this.eraWorld, k);
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            this.toast(res.importWarning || `💰 签约完成！${res.player.id || res.player.ign} 正式加盟（买断 ${res.buyoutFee}万 / 年薪 ${res.annualSalary}万）！`);
+          } else this.toast(`⚠️ ${res.message || res.reason || '签约失败'}`);
+          return this.render();
+        }
+        if (act === 'owner-open-custom-club') {
+          this.customClubDraft = this.customClubDraft || {
+            name: '星耀电竞俱乐部', tag: 'STAR', region: this.eraWorld?.meta?.userRegion || 'LPL',
+            city: '上海', primaryColor: '#f59e0b', secondaryColor: '#38bdf8', crestId: 'dragon',
+            entryMode: 'replace', replaceTag: '', inheritRoster: false,
+          };
+          this.showCustomClubModal = true;
+          return this.render();
+        }
+        if (act === 'owner-close-custom-club') { this.showCustomClubModal = false; return this.render(); }
+        if (act === 'owner-confirm-custom-club' && this.eraWorld) {
+          const d = this.customClubDraft || {};
+          const payload = {
+            name: this.shellEl.querySelector('#em-cc-name')?.value || d.name || '星耀电竞',
+            tag: this.shellEl.querySelector('#em-cc-tag')?.value || d.tag || 'STAR',
+            region: this.shellEl.querySelector('#em-cc-region')?.value || d.region || 'LPL',
+            city: this.shellEl.querySelector('#em-cc-city')?.value || d.city || '上海',
+            primaryColor: this.shellEl.querySelector('#em-cc-primary')?.value || d.primaryColor || '#f59e0b',
+            secondaryColor: this.shellEl.querySelector('#em-cc-secondary')?.value || d.secondaryColor || '#38bdf8',
+            crestId: this.shellEl.querySelector('#em-cc-crest')?.value || d.crestId || 'dragon',
+            entryMode: this.shellEl.querySelector('#em-cc-entry')?.value || d.entryMode || 'replace',
+            replaceTag: this.shellEl.querySelector('#em-cc-replace')?.value || d.replaceTag || '',
+            inheritRoster: (this.shellEl.querySelector('#em-cc-inherit')?.value || '0') === '1',
+          };
+          const res = this.eraWorld.ownerState
+            ? createCustomClubInWorld(this.eraWorld, { ...payload, db: this.esportsDb })
+            : transitionToOwnerMode(this.eraWorld, { action: 'found', customClubPayload: payload, db: this.esportsDb });
+          if (res.ok) {
+            this.terminalIdentity = 'owner';
+            this.showCustomClubModal = false;
+            this.phoneSubTab = 'profile';
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            const dir = compileOwnerBusinessDirective({ world: this.eraWorld, actionType: 'CUSTOM_CLUB_LAUNCH' });
+            await sendDirectiveToSillyTavern(dir, null);
+            this.toast(`✨ 全新俱乐部「${payload.name}（${payload.tag.toUpperCase()}）」正式创立，专属皮肤已生效！`);
+          } else {
+            this.toast(`⚠️ ${res.message || res.reason || '建队失败'}`);
+          }
+          return this.render();
+        }
+        if (act === 'career-acquire-club' && this.eraWorld) {
+          const res = transitionToOwnerMode(this.eraWorld, {
+            action: 'acquire',
+            targetClubTag: this.eraWorld.meta.userClubTag,
+            allowFinanceGap: true,
+            db: this.esportsDb,
+          });
+          if (res.ok) {
+            this.terminalIdentity = 'owner';
+            this.phoneSubTab = 'profile';
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            this.toast(`🏢 恭喜！你已正式收购 ${res.clubTag} 转型俱乐部老板${res.financedGap > 0 ? `（差额 ${res.financedGap} 万已办理分期席位贷）` : ''}！`);
+          } else this.toast(`⚠️ ${res.message || '收购失败'}`);
+          return this.render();
+        }
+
+        // V3.0 教练模式：阵容 / 赛训 / 战术板 / 赛程推进 / 比赛日 / 休赛期
+        if (act === 'coach-swap-bench' && this.eraWorld) {
+          const perms = getIdentityPermissions(this.eraWorld);
+          if (!perms.canControlCoachBp) return this.toast(`🔒 ${perms.locks?.coachBp || '当前由专职主教练负责首发轮换'}`);
+          const res = swapClubStarterAndBench(this.eraWorld, this.eraWorld.meta.userClubTag, el.getAttribute('data-key'));
+          if (res.ok) {
+            this.persistEraWorld();
+            this.toast(`🔄 已提拔 ${res.inPlayer} 出任 ${ROLE_CN[res.role] || res.role} 首发！`);
+          } else {
+            this.toast(res.message || '⚠️ 换人失败');
+          }
+          return this.render();
+        }
+        if (act === 'coach-set-training' && this.eraWorld) {
+          const perms = getIdentityPermissions(this.eraWorld);
+          if (!perms.canControlCoachBp) return this.toast(`🔒 ${perms.locks?.coachBp || '当前由专职主教练负责赛训与战术板'}`);
+          const r = setCoachPreMatchTraining(this.eraWorld, el.getAttribute('data-id'));
+          if (r.ok) {
+            this.persistEraWorld();
+            this.toast(`✅ 已布置本场赛前赛训：${r.training.label}`);
+          }
+          return this.render();
+        }
+        if (act === 'coach-set-early' && this.eraWorld) {
+          const perms = getIdentityPermissions(this.eraWorld);
+          if (!perms.canControlCoachBp) return this.toast(`🔒 ${perms.locks?.coachBp || '当前由专职主教练负责战术板'}`);
+          const cur = this.eraWorld.userCoach?.nextMatchPlan || { earlyPlan: 'OBJ_CONTROL', fightPlan: 'HARD_ENGAGE' };
+          setCoachTacticalBoard(this.eraWorld, { earlyPlan: el.getAttribute('data-id'), fightPlan: cur.fightPlan });
+          this.persistEraWorld();
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'coach-set-fight' && this.eraWorld) {
+          const perms = getIdentityPermissions(this.eraWorld);
+          if (!perms.canControlCoachBp) return this.toast(`🔒 ${perms.locks?.coachBp || '当前由专职主教练负责战术板'}`);
+          const cur = this.eraWorld.userCoach?.nextMatchPlan || { earlyPlan: 'OBJ_CONTROL', fightPlan: 'HARD_ENGAGE' };
+          setCoachTacticalBoard(this.eraWorld, { earlyPlan: cur.earlyPlan, fightPlan: el.getAttribute('data-id') });
+          this.persistEraWorld();
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'coach-accept-offer' && this.eraWorld) {
+          const r = acceptCoachJobOffer(this.eraWorld, el.getAttribute('data-club'));
+          if (r.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            this.toast(`✍️ 重新出山！你已正式签约出任 ${r.clubTag} 主教练！`);
+          }
+          return this.render();
+        }
+        if (act === 'coach-advance-day' && this.eraWorld) {
+          const res = advanceLeagueToNextUserMatch(this.eraWorld);
+          if (!res.ok) {
+            this.toast(`🔒 ${res.message || '无法推进'}`);
+            return this.render();
+          }
+          this.lastAdvanceHighlights = res.simulatedHighlights || [];
+          this.persistEraWorld();
+          if (res.enteredOffseason) {
+            this.toast(`❄️ ${res.splitSummary}`);
+            this.offseasonDraft = { signKeys: [], releaseKeys: [], search: '', result: null, directive: '' };
+            this.showOffseasonModal = true;
+          } else if (res.splitEnded) {
+            this.toast(`🏆 ${res.splitSummary}`);
+          } else if (res.nextMatch) {
+            this.activeCoachMatch = res.nextMatch;
+            this.toast(`⏩ 已后台结算 ${res.simulatedCount} 场 AI 比赛，下一战：${res.nextMatch.blueTag} vs ${res.nextMatch.redTag}！`);
+          }
+          return this.render();
+        }
+        if (act === 'coach-enter-matchday') {
+          if (this.eraWorld && !this.guardCanStartMatch({ checkStorySync: true })) return;
+          const targetMatch = (this.activeCoachMatch && !this.activeCoachMatch.played)
+            ? this.activeCoachMatch
+            : this.eraWorld?.schedule?.find((m) => !m.played && m.isUserMatch);
+          if (!targetMatch) {
+            return this.toast('本赛段已无待打比赛，请进入休赛期或推进赛程');
+          }
+          this.activeCoachMatch = targetMatch;
+          return this.startCoachMatchSession(targetMatch);
+        }
+        if (act === 'coach-start-manual-bp') return this.launchCoachManualBp();
+        if (act === 'coach-bp-done-to-watch') return this.finishCoachBpIntoWatch();
+        if (act === 'coach-quick-bp-and-watch') return this.launchCoachQuickBpAndWatch();
+        if (act === 'coach-watch-step') return this.stepCoachWatchOneWave();
+        if (act === 'coach-watch-autoplay') return this.toggleCoachAutoWatch();
+        if (act === 'coach-watch-skip') return this.skipCoachWatchToEnd();
+        if (act === 'coach-finish-game') return this.finishCurrentCoachGame();
+        if (act === 'coach-locker-speech' && this.coachMatchSession?.lockerDraft) {
+          this.coachMatchSession.lockerDraft.speechId = el.getAttribute('data-id');
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'coach-confirm-locker' && this.coachMatchSession && this.eraWorld) {
+          const activeCoach = resolveActiveClubCoach(this.eraWorld);
+          const d = this.coachMatchSession.lockerDraft || {};
+          const lastLost = !String(this.coachMatchSession.lastGameBrief || '').startsWith(this.eraWorld.meta.userClubTag);
+          const adj = applyLockerRoomAdjustment({
+            world: this.eraWorld,
+            subBenchKey: activeCoach.isVipBox ? null : (d.subBenchKey || null),
+            speechId: activeCoach.isVipBox ? (lastLost ? 'CALM' : 'VOD_BREAKDOWN') : (d.speechId || 'CALM'),
+            nextPlan: activeCoach.isVipBox ? null : { earlyPlan: d.earlyPlan, fightPlan: d.fightPlan },
+            lastGameLost: lastLost,
+          });
+          if (adj.ok) {
+            this.coachMatchSession.lockerRoomLogs.push(adj.logText);
+          }
+          this.coachMatchSession.gameNum += 1;
+          this.coachMatchSession.sim = null;
+          this.coachMatchSession.phase = 'PRE_BP';
+          this.persistEraWorld();
+          this.toast(
+            activeCoach.isVipBox
+              ? `👑 主帅「${activeCoach.name}」完成局间调整，准备进入第 ${this.coachMatchSession.gameNum} 局观战！`
+              : `🚪 休息室布置完成，准备进入第 ${this.coachMatchSession.gameNum} 局 BP！`
+          );
+          return this.render();
+        }
+        if (act === 'coach-copy-match-directive') {
+          const text = this.shellEl.querySelector('#em-coach-directive-box')?.value || this.coachMatchSession?.directive || this.lastCoachDirective;
+          const r = await copyText(text);
+          return this.toast(r.ok ? '✅ 教练赛后战报已复制到剪贴板！' : '复制失败');
+        }
+        if (act === 'coach-send-match-directive' || act === 'coach-resend-directive') {
+          return this.runExclusiveAsync('coach-send-match-directive', async () => {
+            const text = this.shellEl.querySelector('#em-coach-directive-box')?.value || this.coachMatchSession?.directive || this.lastCoachDirective;
+            const coachPatch = this.eraWorld?.userCoach
+              ? {
+                  执教声望: this.eraWorld.userCoach.reputation,
+                  管理层信任: this.eraWorld.userCoach.boardTrust,
+                  执教战绩: `${this.eraWorld.userCoach.careerWins}胜${this.eraWorld.userCoach.careerLosses}负`,
+                  本季目标: this.eraWorld.userCoach.seasonTarget,
+                }
+              : null;
+            const r = await sendDirectiveToSillyTavern(text, {
+              coachPatch,
+              worldDate: this.coachMatchSession?.match?.dateStr || '',
+              worldSeasonId: this.eraWorld?.meta?.currentSeason || '',
+            });
+            this.toast(r.message);
+            if (r.ok) {
+              this.awaitingCoachStoryReply = true;
+              this.close();
+            }
+          });
+        }
+        if (act === 'coach-manual-unlock-story' && this.eraWorld) {
+          markStorySynced(this.eraWorld);
+          this.awaitingCoachStoryReply = false;
+          this.coachMatchSession = null;
+          this.showOffseasonModal = false;
+          this.activeNavTab = 'TERMINAL';
+          this.persistEraWorld();
+          this.toast('🔓 剧情同步已确认，下一比赛日已解锁！');
+          return this.render();
+        }
+        if (act === 'coach-open-offseason') {
+          this.shellMode = 'WIDE';
+          // 若已有未结算的转会期草稿（例如刚发去正文演完拉扯回来落锤！），完整保留已选心愿单与正文状态！
+          if (!this.offseasonDraft || this.offseasonDraft.result) {
+            this.offseasonDraft = { signKeys: [], releaseKeys: [], storyOutcomes: {}, search: '', result: null, directive: '' };
+          }
+          this.showOffseasonModal = true;
+          return this.render();
+        }
+        if (act === 'coach-close-offseason') { this.showOffseasonModal = false; return this.render(); }
+        if (act === 'offseason-toggle-release' && this.offseasonDraft) {
+          const perms = this.eraWorld ? getIdentityPermissions(this.eraWorld) : null;
+          if (perms && !perms.canManageOffseasonTransfers) return this.toast('🔒 当前身份无权勾选休赛期清洗名单');
+          const k = el.getAttribute('data-key');
+          const arr = this.offseasonDraft.releaseKeys;
+          const idx = arr.indexOf(k);
+          if (idx >= 0) arr.splice(idx, 1);
+          else if (arr.length < 3) arr.push(k);
+          else this.toast('最多同时建议清洗 3 名选手');
+          return this.render();
+        }
+        if (act === 'offseason-toggle-sign' && this.offseasonDraft) {
+          const perms = this.eraWorld ? getIdentityPermissions(this.eraWorld) : null;
+          if (perms && !perms.canManageOffseasonTransfers) return this.toast('🔒 当前身份无权勾选休赛期引援目标');
+          const k = el.getAttribute('data-key');
+          const arr = this.offseasonDraft.signKeys;
+          const idx = arr.indexOf(k);
+          if (idx >= 0) {
+            arr.splice(idx, 1);
+            if (this.offseasonDraft.storyOutcomes) delete this.offseasonDraft.storyOutcomes[k];
+          } else if (arr.length < 3) arr.push(k);
+          else this.toast('最多同时点名 3 名引援目标');
+          return this.render();
+        }
+        if (act === 'offseason-cycle-outcome' && this.offseasonDraft) {
+          const perms = this.eraWorld ? getIdentityPermissions(this.eraWorld) : null;
+          if (perms && !perms.canManageOffseasonTransfers) return this.toast('🔒 当前身份无权修改转会落锤结果');
+          const k = el.getAttribute('data-key');
+          if (!this.offseasonDraft.storyOutcomes) this.offseasonDraft.storyOutcomes = {};
+          const cur = this.offseasonDraft.storyOutcomes[k] || 'AUTO';
+          const next = cur === 'AUTO' ? 'SIGNED' : cur === 'SIGNED' ? 'FAILED' : 'AUTO';
+          this.offseasonDraft.storyOutcomes[k] = next;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'coach-send-offseason-negotiation' && this.eraWorld && this.offseasonDraft) {
+          return this.runExclusiveAsync('coach-send-offseason-negotiation', async () => {
+            const preview = prepareOffseasonMarketPreview(this.eraWorld, {
+              db: this.esportsDb,
+              rookieClasses: this.rookieClasses,
+              signKeys: this.offseasonDraft.signKeys || [],
+              releaseKeys: this.offseasonDraft.releaseKeys || [],
+            });
+            const dir = compileOffseasonNegotiationDirective({
+              world: this.eraWorld,
+              preview,
+              signKeys: this.offseasonDraft.signKeys || [],
+              releaseKeys: this.offseasonDraft.releaseKeys || [],
+            });
+            const r = await sendDirectiveToSillyTavern(dir, {
+              worldDate: `${this.eraWorld?.meta?.currentYear || 2025}-11-18`,
+              worldSeasonId: this.eraWorld?.meta?.currentSeason || '',
+            });
+            this.toast(r.ok ? '💬 已向经理递交方案并发送转会期竞价局势到酒馆！演完谈判回来勾选结果落锤官宣！' : r.message);
+            if (r.ok) {
+              this.showOffseasonModal = false;
+              this.close();
+            }
+          });
+        }
+        if (act === 'coach-run-offseason' && this.eraWorld && this.offseasonDraft) {
+          if (this.eraWorld.ownerState) {
+            settleOwnerSeasonFinance(this.eraWorld);
+          }
+          const res = runOffseasonEvolution(this.eraWorld, {
+            db: this.esportsDb,
+            seasons: this.seasons,
+            milestones: this.eraMilestones,
+            rookieClasses: this.rookieClasses,
+            coachWishlist: {
+              signKeys: this.offseasonDraft.signKeys,
+              releaseKeys: this.offseasonDraft.releaseKeys,
+              storyOutcomes: this.offseasonDraft.storyOutcomes || {},
+            },
+          });
+          this.offseasonDraft.result = res;
+          this.offseasonDraft.directive = compileCoachOffseasonDirective({ world: this.eraWorld, offseasonResult: res });
+          this.lastCoachDirective = this.offseasonDraft.directive;
+          this.persistEraWorld({ includeWorldDate: true });
+          this.refreshLiveDbInjection();
+          this.toast(`🎉 已跨入 ${res.nextYear}（${res.nextSeason}）新赛季！`);
+          return this.render();
+        }
+        if (act === 'coach-copy-offseason-directive') {
+          const text = this.shellEl.querySelector('#em-offseason-directive-box')?.value || this.offseasonDraft?.directive || '';
+          const r = await copyText(text);
+          return this.toast(r.ok ? '✅ 休赛期转会战报已复制！' : '复制失败');
+        }
+        if (act === 'coach-send-offseason-directive') {
+          const text = this.shellEl.querySelector('#em-offseason-directive-box')?.value || this.offseasonDraft?.directive || '';
+          const r = await sendDirectiveToSillyTavern(text, {
+            worldDate: `${this.eraWorld?.meta?.currentYear || 2026}-01-10`,
+            worldSeasonId: this.eraWorld?.meta?.currentSeason || '',
+          });
+          this.toast(r.message);
+          if (r.ok) {
+            this.awaitingCoachStoryReply = true;
+            this.showOffseasonModal = false;
+            this.close();
+          }
+          return;
+        }
         if (act === 'skip-cinematic') return this.closeCinematic();
         if (act === 'toggle-stats') { this.showStatsDrawer = !this.showStatsDrawer; soundEngine.playClick(); return this.render(); }
         if (act === 'toggle-db-panel') {
@@ -2722,9 +5625,9 @@ export class EsportsMatchApp {
           soundEngine.playClick();
           return this.render();
         }
-        if (act === 'db-tab') { this.dbTab = el.getAttribute('data-tab'); this.dbSelectedKey = null; return this.render(); }
-        if (act === 'db-type') { this.dbTypeFilter = el.getAttribute('data-type'); this.dbSelectedKey = null; return this.render(); }
-        if (act === 'db-select') { this.dbCreateOpen = false; this.dbSelectedKey = el.getAttribute('data-key'); return this.render(); }
+        if (act === 'db-tab') { this.dbTab = el.getAttribute('data-tab'); this.dbSelectedKey = null; this.dbListScrollTop = 0; this._scrollPositions['db-list'] = 0; this._scrollPositions['db-detail'] = 0; return this.render(); }
+        if (act === 'db-type') { this.dbTypeFilter = el.getAttribute('data-type'); this.dbSelectedKey = null; this.dbListScrollTop = 0; this._scrollPositions['db-list'] = 0; this._scrollPositions['db-detail'] = 0; return this.render(); }
+        if (act === 'db-select') { this.dbCreateOpen = false; this.dbSelectedKey = el.getAttribute('data-key'); this._scrollPositions['db-detail'] = 0; return this.render(); }
         if (act === 'db-open-create') {
           this.dbTab = 'PEOPLE';
           this.dbCreateOpen = true;
@@ -3014,6 +5917,7 @@ export class EsportsMatchApp {
 
         if (act === 'toggle-scrim-override') {
           this.isScrim = !this.isScrim;
+          if (this.isScrim) this.activeEraPlayerMatch = null;
           this.toast(this.isScrim ? '已切换为内部训练赛模式（禁出虎扑/抗吧）' : '已手动切回正式公开赛模式');
           return this.render();
         }
@@ -3025,8 +5929,10 @@ export class EsportsMatchApp {
           return this.toast(r.ok ? '第 1 轮 BP 战报已复制！' : '复制失败');
         }
         if (act === 'send-bp-report') {
-          const r = await sendDirectiveToSillyTavern(this.shellEl.querySelector('#em-bp-directive-box')?.value || this.bpDirective, null);
-          return this.toast(r.message);
+          return this.runExclusiveAsync('send-bp-report', async () => {
+            const r = await sendDirectiveToSillyTavern(this.shellEl.querySelector('#em-bp-directive-box')?.value || this.bpDirective, null);
+            this.toast(r.message);
+          });
         }
         if (act === 'start-sim') return this.startSimStage();
         if (act === 'sim-choice') {
@@ -3132,11 +6038,6 @@ export class EsportsMatchApp {
           }
           return this.render();
         }
-        if (act === 'shop-auto-buy') {
-          const r = protagonistAutoBuy(this.sim);
-          this.toast(r.ok ? `⚡ 已一键购入：${r.bought.join('、')}` : '当前金币暂不足以购买下一件推荐装备');
-          return this.render();
-        }
         if (act === 'sim-special-choice') {
           const optId = el.getAttribute('data-special-opt');
           const r = resolveSpecialChoice(this.sim, optId);
@@ -3182,10 +6083,125 @@ export class EsportsMatchApp {
           soundEngine.playClick();
           return this.render();
         }
+        if (act === 'toggle-unified-shotcall' && this.sim) {
+          this.sim.unifiedShotcall = !this.sim.unifiedShotcall;
+          this.unifiedShotcallDefault = this.sim.unifiedShotcall;
+          if (this.sim.unifiedShotcall) this.sim.activeVoiceCall = null;
+          soundEngine.playClick();
+          this.toast(this.sim.unifiedShotcall ? '🎯 已开启「队内战术已统一」：全队服从指挥，不强行触发指挥分歧！' : '🎙️ 已恢复队友随机临场语音建议');
+          return this.render();
+        }
+        if (act === 'open-history-report') {
+          this.viewingHistoryGameNum = Number(el.getAttribute('data-gnum')) || null;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'close-history-report') {
+          this.viewingHistoryGameNum = null;
+          return this.render();
+        }
+        if (act === 'copy-history-report') {
+          const txt = this.shellEl.querySelector('#em-history-report-box')?.value || '';
+          const r = await copyText(txt);
+          return this.toast(r.ok ? '历史局战报已复制！' : '复制失败');
+        }
+        if (act === 'send-history-report') {
+          return this.runExclusiveAsync('send-history-report', async () => {
+            const gNum = Number(el.getAttribute('data-gnum'));
+            const g = (this.series.gameHistory || []).find((x) => x.gameNum === gNum);
+            const txt = this.shellEl.querySelector('#em-history-report-box')?.value || g?.directive || '';
+            const r = await sendDirectiveToSillyTavern(txt, g?.simRef ? buildMvuSyncPatch(g.simRef) : null);
+            if (r.ok && g) {
+              g.sent = true;
+              if (this.eraWorld?.meta?.pendingStorySync) this.awaitingCoachStoryReply = true;
+              this.viewingHistoryGameNum = null;
+            }
+            this.toast(r.message);
+            this.render();
+          });
+        }
+        if (act === 'series-rollback-prev-game') {
+          const hist = this.series.gameHistory || [];
+          const prev = hist[hist.length - 1];
+          if (!prev) return this.toast('当前没有可回退的上一局记录');
+          if (this.bpAiTimer) { clearTimeout(this.bpAiTimer); this.bpAiTimer = null; }
+          if (prev.userSide && prev.userSide !== this.config.userSide) {
+            swapSideRosterOverrides(this.customRosterOverrides);
+          }
+          this.sideSelectionNote = '';
+          this.bpSnapshotBeforeAuto = null;
+          this.bpAutoPendingConfirm = false;
+          this.series.gameNum = prev.gameNum;
+          this.series.scoreBlue = prev.scoreBlueAfter;
+          this.series.scoreRed = prev.scoreRedAfter;
+          this.series.fearlessUsedIds = [...(prev.fearlessAfter || [])];
+          this.config.blueTeamTag = prev.blueTag;
+          this.config.redTeamTag = prev.redTag;
+          this.config.userSide = prev.userSide;
+          if (prev.simRef) this.sim = prev.simRef;
+          if (prev.bpRef) this.bp = prev.bpRef;
+          this.matchDirective = prev.directive || this.matchDirective;
+          this.bpDirective = prev.bpDirective || this.bpDirective;
+          this.stage = 'MATCH_REPORT';
+          soundEngine.playClick();
+          this.toast(`↩️ 已安全回退到第 ${prev.gameNum} 局结算页面（可补发战报或局间换人）！`);
+          return this.render();
+        }
+        if (act === 'open-series-sub-modal') {
+          this.showSeriesSubModal = true;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'close-series-sub-modal') {
+          this.showSeriesSubModal = false;
+          return this.render();
+        }
+        if (act === 'apply-series-sub') {
+          const changes = [];
+          for (const side of ['BLUE', 'RED']) {
+            const tag = side === 'BLUE' ? this.config.blueTeamTag : this.config.redTeamTag;
+            const curPlayers = this.getTeamPlayers(tag, side);
+            const overrideKey = resolveRosterOverrideKey(side, tag, this.config.blueTeamTag, this.config.redTeamTag);
+            for (const p of curPlayers) {
+              if (p.isProtagonist) continue;
+              const ignEl = this.shellEl.querySelector(`[data-sub-side="${side}"][data-sub-role="${p.role}"][data-sub-field="ign"]`);
+              const ovrEl = this.shellEl.querySelector(`[data-sub-side="${side}"][data-sub-role="${p.role}"][data-sub-field="ovr"]`);
+              const nextIgn = String(ignEl?.value || '').trim();
+              const nextOvr = Math.max(55, Math.min(99, Number(ovrEl?.value) || p.ovr || 78));
+              if (nextIgn && (nextIgn !== p.ign || Math.round(nextOvr) !== Math.round(p.ovr || 78))) {
+                if (!this.customRosterOverrides[overrideKey]) this.customRosterOverrides[overrideKey] = {};
+                this.customRosterOverrides[overrideKey][p.role] = { ign: nextIgn, ovr: nextOvr };
+                if (nextIgn !== p.ign) {
+                  changes.push(`${tag} ${ROLE_CN[p.role]} 换上替补 ${nextIgn}（替换 ${p.ign}）`);
+                }
+              }
+            }
+          }
+          if (changes.length) {
+            this.seriesSubNote = changes.join('；');
+            if (this.stage === 'BP' && this.bp) {
+              // 若已在 BP 阶段，同步更新 BP 阵容里的选手显示名与战力
+              for (const side of ['BLUE', 'RED']) {
+                const tag = side === 'BLUE' ? this.config.blueTeamTag : this.config.redTeamTag;
+                const updated = this.getTeamPlayers(tag, side);
+                for (const slot of this.bp.picks?.[side] || []) {
+                  const hit = updated.find((x) => x.role === slot.role);
+                  if (hit) slot.player = hit;
+                }
+              }
+            }
+            this.toast(`🔄 局间换人已生效：${this.seriesSubNote}`);
+          } else {
+            this.toast('阵容无变动');
+          }
+          this.showSeriesSubModal = false;
+          soundEngine.playClick();
+          return this.render();
+        }
         if (act === 'to-match-report') return this.enterMatchReportStage();
         if (act === 'rebuild-match-report') {
           this.matchExtraNote = this.shellEl.querySelector('#em-match-extra')?.value || '';
-          this.matchDirective = compileMatchDirective({ sim: this.sim, bp: this.bp, championsById: this.championsById, seasonInfo: this.seasons[this.config.seasonId], extraNote: this.matchExtraNote, genderBendMode: this.ctx.genderBendMode || '关闭', defeatGbConfig: this.defeatGbConfig, isScrim: Boolean(this.isScrim) });
+          this.rebuildCurrentMatchDirective();
           return this.render();
         }
         if (act === 'copy-match-report') {
@@ -3193,20 +6209,30 @@ export class EsportsMatchApp {
           return this.toast(r.ok ? '第 2 轮赛后战报已复制！' : '复制失败');
         }
         if (act === 'send-match-report') {
-          if (this.defeatGbConfig?.enabled && this.defeatGbConfig.duration === 'permanent' && this.defeatGbConfig.targetIgn) {
-            const hit = findPersonInDb(this.esportsDb, this.liveDbIndex, this.defeatGbConfig.targetIgn, this.overlay);
-            if (hit?.key) {
-              togglePersonGenderBend(this.overlay, hit.key, true);
-              saveArchiveOverlay(this.overlay);
-              this.refreshLiveDbInjection();
+          return this.runExclusiveAsync('send-match-report', async () => {
+            if (this.defeatGbConfig?.enabled && this.defeatGbConfig.duration === 'permanent' && this.defeatGbConfig.targetIgn) {
+              const hit = findPersonInDb(this.esportsDb, this.liveDbIndex, this.defeatGbConfig.targetIgn, this.overlay);
+              if (hit?.key) {
+                togglePersonGenderBend(this.overlay, hit.key, true);
+                saveArchiveOverlay(this.overlay);
+                this.refreshLiveDbInjection();
+              }
             }
-          }
-          const r = await sendDirectiveToSillyTavern(this.shellEl.querySelector('#em-match-directive-box')?.value || this.matchDirective, buildMvuSyncPatch(this.sim));
-          this.toast(r.message);
-          if (r.ok) this.close();
-          return;
+            const r = await sendDirectiveToSillyTavern(this.shellEl.querySelector('#em-match-directive-box')?.value || this.matchDirective, buildMvuSyncPatch(this.sim));
+            if (r.ok) {
+              const curH = (this.series.gameHistory || []).find((x) => x.gameNum === this.series.gameNum);
+              if (curH) curH.sent = true;
+              if (this.eraWorld?.meta?.pendingStorySync && this.isCurrentSeriesOver()) {
+                this.awaitingCoachStoryReply = true;
+              }
+            }
+            this.toast(r.message);
+            if (r.ok) this.close();
+          });
         }
         if (act === 'next-game' || act === 'next-game-side') {
+          const prevEntry = (this.series.gameHistory || []).find((x) => x.gameNum === this.series.gameNum);
+          const unsentWarn = prevEntry && !prevEntry.sent ? `（提示：第 ${prevEntry.gameNum} 局战报未发，随时可在顶部点「📜 G${prevEntry.gameNum}」补发或「↩️ 回退上一局」）` : '';
           this.series.gameNum += 1;
           this.bpExtraNote = '';
           this.matchExtraNote = '';
@@ -3232,10 +6258,20 @@ export class EsportsMatchApp {
           this.config.userSide = nextUserSide;
           this.config.blueTeamTag = nextUserSide === 'BLUE' ? userTeamTag : enemyTeamTag;
           this.config.redTeamTag = nextUserSide === 'BLUE' ? enemyTeamTag : userTeamTag;
-          this.toast(`🔄 ${this.sideSelectionNote}`);
+          this.toast(`🔄 ${this.sideSelectionNote}${unsentWarn}`);
           return this.startBpStage();
         }
-        if (act === 'new-series') { this.series = { bo: this.config.bo, gameNum: 1, scoreBlue: 0, scoreRed: 0, fearlessUsedIds: [], prevGameSummary: null }; this.stage = 'SETUP'; return this.render(); }
+        if (act === 'new-series') {
+          this.series = { bo: this.config.bo, gameNum: 1, scoreBlue: 0, scoreRed: 0, fearlessUsedIds: [], prevGameSummary: null, gameHistory: [] };
+          this.seriesSubNote = '';
+          this.viewingHistoryGameNum = null;
+          this.stage = 'SETUP';
+          return this.render();
+        }
+        } catch (err) {
+          console.error('[EsportsMatch] click handler error:', act, err);
+          this.toast(`⚠️ 操作异常（${act}）：${err?.message || err}`);
+        }
       });
     });
   }

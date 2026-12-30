@@ -109,6 +109,7 @@ class SoundEngine {
   }
 
   playWelcomeToRift() {
+    if (!this.voiceEnabled) return;
     this.playUrl(ANNOUNCER_LOCAL('welcome'), 0.95);
   }
 
@@ -150,11 +151,11 @@ class SoundEngine {
   playAnnouncerCallout(calloutType) {
     // 胜利 / 失败使用国服客户端原版水晶爆炸 + 女声播报合辑
     if (calloutType === 'VICTORY') {
-      this.playUrl(ANNOUNCER_WAV('victory_cn_nexus'), 1.0);
+      if (this.voiceEnabled) this.playUrl(ANNOUNCER_WAV('victory_cn_nexus'), 1.0);
       return;
     }
     if (calloutType === 'DEFEAT') {
-      this.playUrl(ANNOUNCER_WAV('defeat_cn_nexus'), 1.0);
+      if (this.voiceEnabled) this.playUrl(ANNOUNCER_WAV('defeat_cn_nexus'), 1.0);
       return;
     }
     // 严格 1 对 1 匹配已核验的官方女声播报，绝不拿“五杀/双杀”去顶替大龙/小龙/推塔/团灭
@@ -167,7 +168,7 @@ class SoundEngine {
     };
     const key = exactVoiceMap[calloutType];
     if (key) {
-      this.playUrl(ANNOUNCER_LOCAL(key), 1.0);
+      if (this.voiceEnabled) this.playUrl(ANNOUNCER_LOCAL(key), 1.0);
       return;
     }
     // 大龙/小龙/推塔/团灭/超神等使用干净的惩戒/重击资源音效，避免语音与事件对不上号
@@ -179,17 +180,26 @@ class SoundEngine {
     }
   }
 
+  ensureAudioEl() {
+    if (!this.audioEl) {
+      this.audioEl = new Audio();
+      this.audioEl.addEventListener('ended', () => {
+        if (!this.audioEl?.loop && this.bgmTracks.length) {
+          this.playBgm(this.bgmIndex + 1);
+        }
+      });
+    }
+    return this.audioEl;
+  }
+
   playOfficialBpMusic(phaseKey = 'bpPick') {
     if (!this.bgmEnabled || this.bgmTracks.length > 0 || typeof Audio === 'undefined') return;
     if (this.curOfficialKey === phaseKey && this.audioEl && !this.audioEl.paused) return;
     try { window.dispatchEvent(new CustomEvent('esportsMatchBgmStart')); } catch (_) {}
     this.curOfficialKey = phaseKey;
-    if (!this.audioEl) {
-      this.audioEl = new Audio();
-      this.audioEl.loop = true;
-    }
-    this.audioEl.loop = true;
-    this.audioEl.volume = this.bgmVolume;
+    const el = this.ensureAudioEl();
+    el.loop = true;
+    el.volume = this.bgmVolume;
 
     if (phaseKey === 'silverScrapes') {
       const candidates = [SILVER_SCRAPES_LOCAL];
@@ -200,20 +210,27 @@ class SoundEngine {
       candidates.push(OFFICIAL_BGM.bpFinal);
       let idx = 0;
       const tryPlay = () => {
-        if (idx >= candidates.length) return;
-        const u = candidates[idx++];
-        this.audioEl.onerror = tryPlay;
-        this.audioEl.src = u;
-        this.audioEl.play().then(() => { this.bgmPlaying = true; }).catch(tryPlay);
+        if (idx >= candidates.length || !this.audioEl) return;
+        const curIdx = idx++;
+        const u = candidates[curIdx];
+        let advanced = false;
+        const advanceOnce = () => {
+          if (advanced) return;
+          advanced = true;
+          tryPlay();
+        };
+        el.onerror = advanceOnce;
+        el.src = u;
+        el.play().then(() => { this.bgmPlaying = true; }).catch(advanceOnce);
       };
       tryPlay();
       return;
     }
 
     const url = OFFICIAL_BGM[phaseKey] || OFFICIAL_BGM.bpPick;
-    this.audioEl.onerror = null;
-    this.audioEl.src = url;
-    this.audioEl.play().then(() => { this.bgmPlaying = true; }).catch(() => {});
+    el.onerror = null;
+    el.src = url;
+    el.play().then(() => { this.bgmPlaying = true; }).catch(() => {});
   }
 
   importFiles(fileList) {
@@ -229,19 +246,15 @@ class SoundEngine {
   }
 
   playBgm(idx = this.bgmIndex) {
-    if (!this.bgmTracks.length) return false;
+    if (!this.bgmEnabled || !this.bgmTracks.length) return false;
     this.curOfficialKey = null;
     this.bgmIndex = ((idx % this.bgmTracks.length) + this.bgmTracks.length) % this.bgmTracks.length;
-    if (!this.audioEl) {
-      this.audioEl = new Audio();
-      this.audioEl.addEventListener('ended', () => {
-        if (this.bgmTracks.length) this.playBgm(this.bgmIndex + 1);
-      });
-    }
-    this.audioEl.loop = false;
-    this.audioEl.src = this.bgmTracks[this.bgmIndex].url;
-    this.audioEl.volume = this.bgmVolume;
-    this.audioEl.play().then(() => { this.bgmPlaying = true; }).catch(() => {});
+    const el = this.ensureAudioEl();
+    el.onerror = null;
+    el.loop = false;
+    el.src = this.bgmTracks[this.bgmIndex].url;
+    el.volume = this.bgmVolume;
+    el.play().then(() => { this.bgmPlaying = true; }).catch(() => {});
     return true;
   }
 
@@ -260,7 +273,12 @@ class SoundEngine {
   dispose() {
     if (this.audioEl) {
       this.audioEl.pause();
+      this.audioEl.onerror = null;
       this.audioEl = null;
+    }
+    if (this.ctx && typeof this.ctx.close === 'function') {
+      try { this.ctx.close(); } catch (_) {}
+      this.ctx = null;
     }
     this.bgmTracks.forEach((t) => URL.revokeObjectURL(t.url));
     this.bgmTracks = [];

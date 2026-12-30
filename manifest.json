@@ -1,9 +1,9 @@
 {
-  "display_name": "电竞之路 V2.5 · 赛场 BP 与半自动比赛模拟器 (S1–S16)",
+  "display_name": "电竞之路 V3.0 · 三身份终端 / 年代沙盒 / 教练模式与赛场模拟器 (S1–S16)",
   "loading_order": 100,
   "js": "index.js",
   "css": "style.css",
   "author": "电竞之路 · Antigravity",
-  "version": "2.5.0",
+  "version": "3.0.1",
   "auto_update": false
 }

@@ -111,7 +111,12 @@ export const CHAMPION_SIGNATURE_MECHANICS = {
   ],
   Neeko: [
     {
-      fromS: 8, toS: 16, phase: 'teamfight', objectiveBonus: 0, fightBonus: 6.8,
+      fromS: 8, toS: 12, phase: 'teamfight', objectiveBonus: 0, fightBonus: 6.4,
+      name: '伪装队友闪现怒放开四人',
+      callout: '伪装成残血队友迷惑视野，突然闪现怒放禁锢敌方四人打开团战缺口！',
+    },
+    {
+      fromS: 13, toS: 16, phase: 'teamfight', objectiveBonus: 0, fightBonus: 6.8,
       name: '伪装小兵闪现绽放开五人',
       callout: '伪装成跑车小兵悄无声息摸进阵中，突然闪现怒放禁锢敌方四人！',
     },
@@ -127,7 +132,7 @@ export const CHAMPION_SIGNATURE_MECHANICS = {
     {
       fromS: 1, toS: 16, phase: 'teamfight', objectiveBonus: 0, fightBonus: 7.0,
       name: '天雷降世闪现进场电五人',
-      callout: '绕后视野盲区火箭腰带接闪现秘奥义！万雷天牢引覆盖敌方全队打出毁灭伤害！',
+      callout: '绕后视野盲区雷铠加速接闪现秘奥义！万雷天牢引覆盖敌方全队打出毁灭伤害！',
     },
   ],
   Rumble: [
@@ -174,7 +179,7 @@ export const CHAMPION_SIGNATURE_MECHANICS = {
   ],
   Fiora: [
     {
-      fromS: 5, toS: 16, phase: 'lane', objectiveBonus: 0, fightBonus: 6.2,
+      fromS: 6, toS: 16, phase: 'lane', objectiveBonus: 0, fightBonus: 6.2,
       name: '一秒四破无双挑战单带打穿',
       callout: '劳伦特心眼刀完美格挡关键控制反晕对手，行云流水一秒四破完成单杀！',
     },
@@ -325,12 +330,13 @@ export const CHAMPION_SIGNATURE_MECHANICS = {
  * 在指定赛季与阶段检查场上 10 位英雄是否有触发「时代专属特色机制」
  */
 export function rollChampionMechanicsForPhase({ bluePlayers = [], redPlayers = [], seasonNum = 15, phaseType = 'teamfight', rng = Math.random }) {
+  const effS = Math.min(16, Math.max(1, Number(seasonNum) || 15));
   const triggered = [];
   const checkTeam = (players, side) => {
     for (const p of players) {
       const list = CHAMPION_SIGNATURE_MECHANICS[p.champId];
       if (!list) continue;
-      const active = list.find((m) => seasonNum >= m.fromS && seasonNum <= m.toS);
+      const active = list.find((m) => effS >= m.fromS && effS <= m.toS);
       if (!active) continue;
       const phaseMatch = active.phase === phaseType || (phaseType === 'teamfight' && active.phase === 'objective');
       // 主角与高 OVR 明星选手有更高概率触发绝活名场面

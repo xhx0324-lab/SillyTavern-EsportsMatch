@@ -384,7 +384,8 @@ test('S1-S16 全面防时空错乱校验：英雄上线年份 + 节点机制文�
 test('V2.0 全联盟活数据库：逐赛季真实十维、双轨历史分歧点隔离与正文 AI 静默注入', () => {
   const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
   const idx = buildLiveDbIndex(db);
-  assert.equal(db.peopleCount, 1299);
+  assert.equal(db.peopleCount, Object.keys(db.people).length);
+  assert.equal(db.peopleCount, 1290);
   assert.equal(db.clubCount, 108);
   assert.ok(db.people['炫神'] && db.people['炫神'].name === '许昊龙', 'XuanShen must exist in DB');
   assert.ok(!db.people['戚蓝伊'] && !db.people['徐蜜乐'] && !db.people['lena'], 'Duplicate non-player entries must be merged');
@@ -719,7 +720,7 @@ test('V2.2 玩家反馈专项回归：无敌流统治力 + 败方低分曲线 + 
   const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
   const idx = buildLiveDbIndex(db);
   assert.ok(findPartnerKeysForPerson(db, 'peyz').includes('peyz妈妈') && findPartnerKeysForPerson(db, 'peyz').includes('peyz姐姐'));
-  assert.ok(findPartnerKeysForPerson(db, 'chovy').includes('chovy妈妈'));
+  assert.ok(findPartnerKeysForPerson(db, 'lwx').includes('lwx姐姐') && findPartnerKeysForPerson(db, 'lwx').includes('lwx二姐'));
   const ovGbPeyz = { startYear: 2025, playerChanges: {}, customPeople: {}, archiveEvents: [], genderBentPeople: { peyz: true, uzi: true } };
   const injYuriRel = buildAiContextInjection({
     db, index: idx, overlay: ovGbPeyz,
@@ -1570,8 +1571,9 @@ test('V2.5.4–V2.5.5 全联盟100位真管理层入库 + 8位女性专属模板
   const db = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/esports_db.json'), 'utf8'));
   const idx = buildLiveDbIndex(db);
 
-  // 1. 总量与女性管理层专属模板校验（V2.5.5 纠错：移除误标为早期女领队的笑笑前妻潘慧，保留 100 位真管理层 + 8 位真女性管理层）
-  assert.equal(db.peopleCount, 1299, 'Expected 1210 + 89 = 1299 total people in esports_db.json');
+  // 1. 总量与女性管理层专属模板校验（当前精简去重后实有 1290 人，含 100 位真管理层 + 8 位真女性管理层）
+  assert.equal(db.peopleCount, Object.keys(db.people).length, 'peopleCount header must equal actual people length');
+  assert.equal(db.peopleCount, 1290, 'Expected 1290 total people in esports_db.json');
   const mgmtEntries = Object.entries(db.people).filter(([, p]) => (p.types || []).includes('管理层'));
   assert.equal(mgmtEntries.length, 100, 'Must have exact 100 genuine management profiles (89 new + 11 upgrades)');
 

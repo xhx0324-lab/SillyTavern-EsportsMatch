@@ -9,6 +9,7 @@ import { formatPlayerFullName } from './sim_engine.js';
 import { SUMMONER_SPELLS, formatLoadoutSummary } from './loadout_data.js';
 import { detectTeamCombos } from './tactics_engine.js';
 import { pickDailyBroadcastTeam } from './live_db.js';
+import { resolveActiveClubCoach } from './coach_engine.js';
 
 function resolveSpellName(id) {
   return SUMMONER_SPELLS.find((s) => s.id === id)?.name || id || '闪现';
@@ -27,6 +28,7 @@ export function compileBpDirective({
   coaches = null,
   extraNote = '',
   sideSelectionNote = '',
+  subNote = '',
   isScrim = false,
 }) {
   const champName = (id) => championsById?.[id]?.name || id || '未选';
@@ -46,7 +48,7 @@ export function compileBpDirective({
       })
       .join('\n');
 
-  const dailyCast = pickDailyBroadcastTeam(seasonInfo, (typeof mechanics !== 'undefined' ? mechanics : sim?.mechanics)?.date || '');
+  const dailyCast = pickDailyBroadcastTeam(seasonInfo, mechanics?.date || '');
   const castHint = dailyCast.casters.join('、') + (dailyCast.host ? ` ｜ 赛后采访主持：${dailyCast.host}` : '');
 
   const lines = [
@@ -58,6 +60,7 @@ export function compileBpDirective({
     `### 一、赛事与版本红线`,
     `- **赛事**：${isScrim ? '内部训练赛（Scrims · 保密）' : (matchMeta.tournament || 'LPL 常规赛')}｜${matchMeta.round || '第 1 局'}（${matchMeta.bo || 'BO3'}）｜**蓝方 ${blueTag} vs 红方 ${redTag}**`,
     sideSelectionNote ? `- **选边换边说明**：${sideSelectionNote}（请在赛前休息室/BP 开场自然描写双方选边博弈）` : '',
+    subNote ? `- **🔄 局间换人/替补轮换**：${subNote}（请务必在赛前休息室与解说登场介绍中重点渲染本次换人调整！）` : '',
     `- **赛季与规则**：${mechanics.seasonId}（${mechanics.date}）｜${mechanics.summaryTags.join(' / ')}${bp.fearless ? '（全局无畏征召已生效）' : ''}`,
     ``,
     `### 二、禁用与最终阵容（含基石符文与召唤师技能）`,
@@ -88,9 +91,98 @@ export function compileBpDirective({
 }
 
 /**
+ * 汇总整场 BO2 / BO3 / BO5 系列赛总数据（各局战果、全员累计 KDA / 总伤害 / 均分 / 使用英雄池 / 系列赛 FMVP）
+ */
+export function compileSeriesSummarySection({
+  seriesHistory = [],
+  boLabel = 'BO3',
+  blueTag = '',
+  redTag = '',
+} = {}) {
+  if (!Array.isArray(seriesHistory) || seriesHistory.length < 2) return '';
+  const winByTag = {};
+  for (const g of seriesHistory) {
+    if (g.winnerTag) winByTag[g.winnerTag] = (winByTag[g.winnerTag] || 0) + 1;
+  }
+  const allTags = [...new Set([blueTag, redTag, ...Object.keys(winByTag)].filter(Boolean))];
+  const tA = allTags[0] || blueTag || 'BLUE';
+  const tB = allTags[1] || redTag || 'RED';
+  const wA = winByTag[tA] || 0;
+  const wB = winByTag[tB] || 0;
+  const seriesWinnerTag = wA > wB ? tA : wB > wA ? tB : '';
+
+  const perGameStr = seriesHistory
+    .map((g) => `G${g.gameNum}：${g.winnerTag} 胜（${g.minute}m｜MVP: ${g.mvp?.ign || '—'}）`)
+    .join(' ｜ ');
+
+  const byPlayer = new Map();
+  for (const g of seriesHistory) {
+    const collect = (arr, tag) => {
+      for (const p of arr || []) {
+        const key = `${tag}::${p.ign}`;
+        if (!byPlayer.has(key)) {
+          byPlayer.set(key, {
+            teamTag: tag,
+            ign: p.ign,
+            roleCn: p.roleCn || p.role,
+            games: 0,
+            k: 0,
+            d: 0,
+            a: 0,
+            damage: 0,
+            cs: 0,
+            ratingSum: 0,
+            mvpCount: 0,
+            champs: [],
+          });
+        }
+        const rec = byPlayer.get(key);
+        rec.games += 1;
+        rec.k += Number(p.k) || 0;
+        rec.d += Number(p.d) || 0;
+        rec.a += Number(p.a) || 0;
+        rec.damage += Number(p.damage) || 0;
+        rec.cs += Number(p.cs) || 0;
+        rec.ratingSum += Number(p.rating) || 7.0;
+        if (g.mvp?.ign === p.ign && g.winnerTag === tag) rec.mvpCount += 1;
+        if (p.champName && !rec.champs.includes(p.champName)) rec.champs.push(p.champName);
+      }
+    };
+    collect(g.bluePlayers, g.blueTag);
+    collect(g.redPlayers, g.redTag);
+  }
+
+  const allStats = [...byPlayer.values()].map((r) => ({
+    ...r,
+    avgRating: Number((r.ratingSum / Math.max(1, r.games)).toFixed(1)),
+    kdaRatio: Number(((r.k + r.a) / Math.max(1, r.d)).toFixed(1)),
+  }));
+  const fmvpCand = allStats
+    .filter((r) => !seriesWinnerTag || r.teamTag === seriesWinnerTag)
+    .sort((a, b) => (b.avgRating + b.mvpCount * 0.4) - (a.avgRating + a.mvpCount * 0.4) || b.kdaRatio - a.kdaRatio)[0];
+
+  const fmtTeamBlock = (tag) => allStats
+    .filter((r) => r.teamTag === tag)
+    .map((r) => `  - [${r.roleCn}] **${r.ign}**（出战 ${r.games} 局｜英雄：${r.champs.join('/')}）：总 KDA **${r.k}/${r.d}/${r.a}**（${r.kdaRatio}）｜总伤 ${(r.damage / 1000).toFixed(1)}k｜均分 **${r.avgRating}**${r.mvpCount ? `｜MVP×${r.mvpCount}` : ''}`)
+    .join('\n');
+
+  const lines = [
+    ``,
+    `### 🏆 ${boLabel} 整场系列赛总数据汇总（收官决胜）`,
+    `- **系列赛总比分**：**${tA} ${wA} : ${wB} ${tB}**${seriesWinnerTag ? `（**${seriesWinnerTag} 赢得整轮 ${boLabel} 胜利！**）` : '（BO2 战平）'}`,
+    `- **逐局回顾**：${perGameStr}`,
+    fmvpCand ? `- **🏅 系列赛 FMVP**：**${fmvpCand.teamTag} ${fmvpCand.ign}**（${fmvpCand.roleCn}｜总 KDA ${fmvpCand.k}/${fmvpCand.d}/${fmvpCand.a}｜场均评分 ${fmvpCand.avgRating}｜单局 MVP×${fmvpCand.mvpCount}）` : '',
+    `- **${tA} 全员系列赛总数据**：\n${fmtTeamBlock(tA)}`,
+    `- **${tB} 全员系列赛总数据**：\n${fmtTeamBlock(tB)}`,
+    `- **叙事提示**：本局为整轮 ${boLabel} 收官战，请结合上方系列赛总比分、逐局走势与 FMVP 累计数据完整描写赛后握手、群访与总评！`,
+  ];
+  return lines.filter(Boolean).join('\n');
+}
+
+/**
  * 第 2 轮：比赛进程与赛后结算导演指令
  */
-export function compileMatchDirective({ sim, bp, championsById, seasonInfo = null, extraNote = '', genderBendMode = '关闭', defeatGbConfig = null, isScrim = false }) {
+export function compileMatchDirective({ sim, bp, championsById, seasonInfo = null, extraNote = '', genderBendMode = '关闭', defeatGbConfig = null, isScrim = false, seriesHistory = null, seriesOver = false }) {
   const m = sim.matchMeta;
   const mech = sim.mechanics;
   const blue = sim.teams.BLUE;
@@ -172,7 +264,7 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     ? `- **特殊终局标签**：${specialEndingMap[sim.specialEnding]}`
     : '';
 
-  const dailyCast = pickDailyBroadcastTeam(seasonInfo, (typeof mechanics !== 'undefined' ? mechanics : sim?.mechanics)?.date || '');
+  const dailyCast = pickDailyBroadcastTeam(seasonInfo, sim?.mechanics?.date || '');
   const castHint = dailyCast.casters.join('、') + (dailyCast.host ? ` ｜ 赛后采访主持：${dailyCast.host}` : '');
 
   const lines = [
@@ -233,6 +325,16 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
       ? '【长期契约】持续保持性转状态（后续可在活资料库随时手动恢复），并在 世界.蝴蝶效应 或 关系 中留档'
       : '【限时惩罚契约】仅持续赛后 7 天或直至对方下次复仇获胜即自动解除（避免全联盟泛滥成全员性转）';
     lines.push(`- **⚡ 战败性转惩罚已触发（指定目标：${targetIgn}）**：本局 **${loserTag}** 落败（主角方${userWon ? '获胜' : '落败'}）！请按【战败性转惩罚】规则，仅针对 **${targetIgn}** 触发战败性转转化与赛后战败惩罚桥段（其余未点名选手保持原性别）；${durText}。`);
+  }
+
+  if (seriesOver && Array.isArray(seriesHistory) && seriesHistory.length >= 2) {
+    const summaryBlock = compileSeriesSummarySection({
+      seriesHistory,
+      boLabel: m.bo || 'BO3',
+      blueTag: blue.tag,
+      redTag: red.tag,
+    });
+    if (summaryBlock) lines.push(summaryBlock);
   }
 
   if (extraNote && extraNote.trim()) {
@@ -365,4 +467,458 @@ export function buildMvuSyncPatch(sim) {
       MVP: sim.mvp ? `${sim.mvp.fullName}（${sim.mvp.champName}）` : '',
     },
   };
+}
+
+/**
+ * V3.0 教练模式专属：赛后剧情强同步战报指令（让酒馆 AI 演绎更衣室复盘、BP 博弈、赛后群访与舆论风评）
+ */
+export function compileCoachMatchDirective({
+  world,
+  match,
+  winnerTag,
+  scoreText = '2:0',
+  gameSummaries = [],
+  lockerRoomLogs = [],
+  coachDuelSummaries = [],
+  tacticalNote = '',
+  bpSummary = '',
+  warningMsg = '',
+  fired = false,
+  extraNote = '',
+} = {}) {
+  const activeCoach = resolveActiveClubCoach(world);
+  const isVipBox = activeCoach.isVipBox;
+  const coachName = activeCoach.name || '主教练';
+  const userName = world?.meta?.userName || '主角';
+  const clubTag = world?.meta?.userClubTag || match?.blueTag || '主队';
+  const userWon = String(winnerTag || '').toUpperCase() === String(clubTag || '').toUpperCase();
+  const mgrName = world?.clubs?.[clubTag]?.manager?.name || '俱乐部经理';
+  const os = world?.ownerState || {};
+
+  const lines = isVipBox
+    ? [
+        `[前端老板 VIP 包厢观战赛后战报 · 唯一事实源 · 强制剧情同步]`,
+        `请以 **${clubTag} ${os.jobTitle || '俱乐部老板'}「${userName}」** 在 **VIP 包厢督战** 的第一视角，承接本场已打完的完整比赛事实！本场由在任专职主教练 **「${coachName}」** 亲自登台执掌 BP 与临场指挥。请重点刻画：**老板在 VIP 包厢观赛的真实情绪与商业算盘、主教练「${coachName}」与敌方主帅的 BP 博弈表现、赛后老板视察更衣室与主教练/核心选手的复盘对话、以及粉丝舆论/赞助商反应**！`,
+        ``,
+        `### 一、本场硬性赛果（严禁篡改）`,
+        `- **年代与赛事**：${world?.meta?.currentYear || 2025}（${world?.meta?.currentSeason || 'S15'}）· ${match?.eventName || '常规赛'} · ${match?.roundName || ''}（${match?.bo || 'BO3'}）`,
+        `- **最终比分**：${match?.blueTag} ${scoreText} ${match?.redTag}（**${winnerTag} 获胜**，我方 ${clubTag} ${userWon ? '拿下胜利' : '遗憾落败'}）`,
+        `- **在任执教主教练**：**${coachName}**（专职主帅，信任度 ${activeCoach.trust}/100；非主角本人上台 BP）`,
+        bpSummary ? `- **BP 博弈记录**：${bpSummary}` : '',
+        coachDuelSummaries.length ? `- **双帅博弈记录**：\n${coachDuelSummaries.map((d, i) => `  - 第 ${i + 1} 局：${d}`).join('\n')}` : '',
+        gameSummaries.length ? `- **各小局战况要点**：\n${gameSummaries.map((g, i) => `  - 第 ${i + 1} 局：${g}`).join('\n')}` : '',
+        lockerRoomLogs.length ? `- **BO 局间休息室动态**：\n${lockerRoomLogs.map((l, i) => `  - 局间 ${i + 1}：${l}`).join('\n')}` : '',
+        ``,
+        `### 二、俱乐部经营盘面`,
+        `- **俱乐部状态**：公账余额 **${os.cash ?? 0} 万 RMB**｜粉丝舆情 **${os.fanApproval ?? 72}/100**｜主教练「${coachName}」信任度 **${activeCoach.trust}/100**`,
+        ``,
+        `### 三、叙事与输出要求`,
+        `- 主角是**俱乐部老板/管理层（在 VIP 包厢观战）**，绝不能写成“主角自己上台做 BP”或“主角自己上场操作英雄”；BP 与局间战术安排归在任主教练「${coachName}」。`,
+        `- 本轮剧情演完后即可停笔，玩家将回到扩展面板推进下一比赛日或进行俱乐部经营决策。`,
+      ]
+    : [
+        `[前端教练模式赛后战报 · 唯一事实源 · 强制剧情同步]`,
+        `请以 **${clubTag} ${world?.userCoach?.jobTitle || '主教练'}「${coachName}」** 的第一视角，承接本场已打完的完整比赛事实，重点刻画：**与对面主教练的 BP 与战术板隔空博弈、台下观战血压瞬间、局间休息室换人/喊话名场面、赛后更衣室复盘、赛后群访与虎扑/贴吧舆论风评（称赞 BP 鬼才或痛批战犯教练）**！`,
+        ``,
+        `### 一、本场硬性赛果（严禁篡改）`,
+        `- **年代与赛事**：${world?.meta?.currentYear || 2025}（${world?.meta?.currentSeason || 'S15'}）· ${match?.eventName || '常规赛'} · ${match?.roundName || ''}（${match?.bo || 'BO3'}）`,
+        `- **最终比分**：${match?.blueTag} ${scoreText} ${match?.redTag}（**${winnerTag} 获胜**，我方 ${clubTag} ${userWon ? '拿下胜利' : '遗憾落败'}）`,
+        bpSummary ? `- **BP 博弈记录**：${bpSummary}` : '',
+        tacticalNote ? `- **赛前战术板部署**：${tacticalNote}` : '',
+        coachDuelSummaries.length ? `- **双帅博弈与教练特质触发**：\n${coachDuelSummaries.map((d, i) => `  - 第 ${i + 1} 局：${d}`).join('\n')}` : '',
+        gameSummaries.length ? `- **各小局战况要点**：\n${gameSummaries.map((g, i) => `  - 第 ${i + 1} 局：${g}`).join('\n')}` : '',
+        lockerRoomLogs.length ? `- **BO 局间休息室名场面**：\n${lockerRoomLogs.map((l, i) => `  - 局间 ${i + 1}：${l}`).join('\n')}` : '',
+        ``,
+        `### 二、俱乐部生态与教练处境`,
+        `- **执教状态**：声望 ${world?.userCoach?.reputation ?? 72}｜管理层（${mgrName}）信任度 ${world?.userCoach?.boardTrust ?? 75}/100｜本季目标：${world?.userCoach?.seasonTarget || '冲击季后赛'}`,
+        warningMsg ? `- **⚠️ 管理层动向**：${warningMsg}` : '',
+        fired ? `- **🚨 突发下课事件**：${clubTag} 管理层已正式宣布解除 ${coachName} 主教练职务！请重点描写下课当晚的更衣室告别、舆论地震以及自由教练市场的新邀约！` : '',
+        ``,
+        `### 三、叙事与输出要求`,
+        `- 主角是**主教练**而非场上选手，绝不能写成“主角自己上场操作英雄拿五杀”；请突出运筹帷幄、台下揪心观战与更衣室掌控力。`,
+        `- 本轮剧情演完后即可停笔，玩家将回到扩展面板推进下一比赛日。`,
+      ];
+  if (extraNote && String(extraNote).trim()) {
+    lines.push(`- **玩家补充剧情要求**：${String(extraNote).trim()}`);
+  }
+  return lines.filter((l) => l !== undefined && l !== '').join('\n');
+}
+
+/**
+ * V3.0 教练模式专属：休赛期转会大新闻与经理谈判剧情指令
+ */
+function sanitizeFoldSafe(text) {
+  return String(text || '').replace(/<\/?(?:details|summary|div|script|iframe|style)[^>]*>/gi, '');
+}
+
+export function compileCoachOffseasonDirective({ world, offseasonResult, extraNote = '' } = {}) {
+  const coachName = world?.userCoach?.name || '主教练';
+  const clubTag = world?.meta?.userClubTag || '主队';
+  const mgrName = world?.clubs?.[clubTag]?.manager?.name || '俱乐部经理';
+  const roster = world?.clubs?.[clubTag]?.roster || {};
+  const rosterLine = Object.entries(roster)
+    .map(([r, pk]) => `${r}:${world?.players?.[pk]?.id || '待定'}(OVR ${world?.players?.[pk]?.ovr || 78})`)
+    .join(' / ');
+  const fb = offseasonResult?.wishlistFeedback || [];
+  const news = offseasonResult?.transferNews || [];
+  const env = offseasonResult?.environmentEvents || [];
+
+  const roleDesc = world?.ownerState
+    ? `${clubTag} ${world.ownerState.jobTitle || '俱乐部老板'}「${world?.meta?.userName || coachName}」`
+    : `${clubTag} ${world?.userCoach?.jobTitle || '主教练'}「${coachName}」`;
+  const safeExtra = sanitizeFoldSafe(extraNote);
+  const lines = [
+    `[前端休赛期转会与新纪元战报 · 唯一事实源 · 强制剧情同步]`,
+    `请承接冬季转会期谈判与跨年动态演变，以 **${roleDesc}** 视角描写：**与管理层/教练组敲定新赛季阵容的博弈、新援报到或老将告别的更衣室氛围，以及全联盟冬季转会地震引发的贴吧/NGA 热议**！`,
+    ``,
+    `### 一、跨入新纪元：${world?.meta?.currentYear}（${world?.meta?.currentSeason}）`,
+    env.length ? `- **时代大环境变动**：${env.join('；')}` : '',
+    `- **${clubTag} 新赛季最终首发名单**：${rosterLine}`,
+    fb.length ? `- **你向 ${mgrName} 提交的引援/清洗心愿单结果**：\n${fb.map((x) => `  - ${x.accepted ? '✅' : '❌'} ${x.note}`).join('\n')}` : '',
+    news.length ? `- **全球联盟重磅转会大新闻**：\n${news.slice(0, 8).map((n) => `  - ${n}`).join('\n')}` : '',
+    safeExtra ? `- **玩家补充剧情要求**：${safeExtra}` : '',
+  ];
+  return lines.filter(Boolean).join('\n');
+}
+
+/**
+ * V3.0 教练模式专属：BO3 / BO5 单局结束 + 局间休息室可选剧情战报（让想细写每局与局间喊话的玩家一键发送）
+ */
+export function compileCoachSingleGameDirective({
+  world,
+  match,
+  gameNum = 1,
+  scoreBlue = 0,
+  scoreRed = 0,
+  gameBrief = '',
+  bpSummary = '',
+  coachDuelSummary = '',
+  lockerActionText = '',
+} = {}) {
+  const activeCoach = resolveActiveClubCoach(world);
+  const coachName = activeCoach.name || '主教练';
+  const userName = world?.meta?.userName || '主角';
+  const clubTag = world?.meta?.userClubTag || match?.blueTag || '主队';
+  if (activeCoach.isVipBox) {
+    return [
+      `[前端老板 VIP 包厢单局与局间战报 · 唯一事实源]`,
+      `请以 **${clubTag} ${world?.ownerState?.jobTitle || '俱乐部老板'}「${userName}」** 在 VIP 包厢观战与局间探班休息室的视角，紧接描写：**第 ${gameNum} 局的赛场胜负 + 在任主教练「${coachName}」带队回到休息室后的复盘调整 + 老板进休息室鼓劲/施压的真实互动**！`,
+      ``,
+      `- **赛事与局分**：${world?.meta?.currentYear || 2025} ${match?.eventName || '联赛'}（${match?.bo || 'BO3'}）· 第 ${gameNum} 局结束，当前大比分 **${match?.blueTag} ${scoreBlue} : ${scoreRed} ${match?.redTag}**`,
+      `- **本局赛果与 MVP**：${gameBrief}`,
+      `- **在任主帅**：**${coachName}**（由主帅全权执行 BP 与战术布置，老板不亲自上台 BP）`,
+      bpSummary ? `- **本局 BP 对弈**：${bpSummary}` : '',
+      coachDuelSummary ? `- **双帅博弈**：${coachDuelSummary}` : '',
+      lockerActionText ? `- **局间休息室动态**：${lockerActionText}` : '',
+      `- 本段局间剧情写完即可停笔，玩家将在扩展内继续观战下一局。`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+  return [
+    `[前端教练模式单局与局间休息室战报 · 唯一事实源]`,
+    `请以 **${clubTag} ${world?.userCoach?.jobTitle || '主教练'}「${coachName}」** 视角，紧接描写：**第 ${gameNum} 局的赛场胜负复盘 + 队员下台回到局间休息室后的真实情绪反应 + 主教练的局间喊话/换人/下一局 BP 调整名场面**！`,
+    ``,
+    `- **赛事与局分**：${world?.meta?.currentYear || 2025} ${match?.eventName || '联赛'}（${match?.bo || 'BO3'}）· 第 ${gameNum} 局结束，当前大比分 **${match?.blueTag} ${scoreBlue} : ${scoreRed} ${match?.redTag}**`,
+    `- **本局赛果与 MVP**：${gameBrief}`,
+    bpSummary ? `- **本局 BP 对弈**：${bpSummary}` : '',
+    coachDuelSummary ? `- **双帅博弈与特质触发**：${coachDuelSummary}` : '',
+    lockerActionText ? `- **局间休息室布置**：${lockerActionText}` : '',
+    `- 本段局间休息室剧情写完即可停笔，玩家将在扩展内继续下一局 BP 与观战（严禁越权替主角打下一局或操作英雄）。`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
+ * V3.0 跨身份职业转型 / 代理主教练转正剧情同步指令
+ */
+export function compileCareerTransitionDirective({ world, transitionType = 'RETIRE_TO_COACH', detail = '' } = {}) {
+  const m = world?.meta || {};
+  const uc = world?.userCoach || {};
+  const clubTag = m.userClubTag || '主队';
+  const mgrName = world?.clubs?.[clubTag]?.manager?.name || '俱乐部经理';
+  const isPromote = transitionType === 'INTERIM_PROMOTED';
+
+  const lines = [
+    `[前端职业转型与晋升战报 · 唯一事实源 · 强制剧情同步]`,
+    isPromote
+      ? `请描写 **${clubTag} 代理主教练「${m.userName}」正式转正为【正式主教练】** 的关键剧情节点：包括与经理「${mgrName}」正式签下长约、队员在训练室起哄祝贺，以及微博/贴吧官宣引发的舆论热议！`
+      : `请描写 **「${m.userName}」正式退役并转型出任 ${clubTag}「${uc.jobTitle || '主教练'}」** 的人生转折名场面：脱下选手队服、接过战术板、在俱乐部与经理「${mgrName}」和老队友/新队员正式亮相，以及全网粉丝的震动与热议！`,
+    ``,
+    `- **时间与年代**：${m.currentYear || 2025}（${m.currentSeason || 'S15'}）`,
+    `- **最新身份与职级**：${uc.jobTitle || '正式主教练'}（此后严格按教练视角演绎，不可再描写主角上场操作英雄）`,
+    uc.attributes
+      ? `- **教练六维属性**：BP博弈 ${uc.attributes.draft} / 战术运营 ${uc.attributes.macro} / 临场应变 ${uc.attributes.adapt} / 更衣室掌控 ${uc.attributes.morale} / 眼光识才 ${uc.attributes.scouting} / 公关抗压 ${uc.attributes.composure}`
+      : '',
+    detail ? `- **事件摘要**：${detail}` : '',
+  ];
+  return lines.filter(Boolean).join('\n');
+}
+
+/**
+ * V3.0.4 退役名宿劝说复出 / 试训邀请剧情指令（发给正文 AI 演绎“三顾茅庐请老将出山”）
+ */
+export function compileLegendComebackDirective({ world, legend } = {}) {
+  const m = world?.meta || {};
+  const clubTag = m.userClubTag || '我方俱乐部';
+  const os = world?.ownerState || null;
+  const isBoss = m.mode === 'owner' || m.mode === 'gm' || Boolean(m.activeHats?.owner) || Boolean(m.activeHats?.gm);
+  const roleLabel = isBoss
+    ? `${clubTag} ${os?.jobTitle || (m.mode === 'gm' ? '俱乐部总经理' : '俱乐部老板')}「${m.userName || '老板'}」`
+    : m.mode === 'coach'
+      ? `${clubTag} ${world?.userCoach?.jobTitle || '主教练'}「${m.userName || '主教练'}」`
+      : `${clubTag} 核心选手「${m.userName || '主角'}」`;
+  const mgrName = world?.clubs?.[clubTag]?.manager?.name || `${clubTag} 管理层`;
+
+  return [
+    `[前端退役名宿复出邀请 · 唯一事实源]`,
+    `请描写 **${roleLabel}** 主动联系退役名宿 **${legend?.id || '传奇老将'}（${legend?.name || ''}）**，诚意邀请其**复出试训、重返职业赛场**的沉浸剧情场景（含双方试探拉扯、体能与版本顾虑、以及若复出加盟 ${clubTag} 时与经理「${mgrName}」及全网热搜的震动反应）：`,
+    `- **当前年代**：${m.currentYear || 2025}（${m.currentSeason || 'S15'}）｜邀请方：${roleLabel}`,
+    `- **名宿档案**：${legend?.id}（${legend?.role || 'MID'}，现年 ${legend?.age || 26} 岁，自 ${legend?.retiredYear || ''} 年退役已离场 ${legend?.yearsOut ?? 2} 年）`,
+    `- **能力与状态评估**：当年巅峰 OVR **${legend?.peakOvr || 88}** → 当前复出估算 OVR **${legend?.currentOvr || 78}**（定位：${legend?.tierTag || '老将救火'}；意愿：${legend?.willingness || '可尝试劝说复出'}）`,
+    `- 请尊重现实规律：大局观、指挥经验与抗压仍在，但反应/操作/长时间高强度 Rank 体能有明显考验，不要写成一复出就秒杀现役世界第一。若剧情中对方答应复出，玩家将在扩展内点「🔄 确认复出进自由市场」同步落地。`,
+  ].join('\n');
+}
+
+/**
+ * V3.0.5 Story-First 冬季转会期开窗与竞价拉扯指令（严守主教练权限边界：教练提建队方案与游说选手，经理掌握预算与签字权！）
+ */
+export function compileOffseasonNegotiationDirective({ world, preview, signKeys = [], releaseKeys = [] } = {}) {
+  const m = world?.meta || {};
+  const uc = world?.userCoach || {};
+  const clubTag = preview?.userTag || m.userClubTag || '主队';
+  const mgr = preview?.manager || { name: `${clubTag} 经理`, role: '俱乐部经理', style: 'balanced' };
+  const isInterim = Boolean(uc.isInterim);
+
+  const warLines = (preview?.biddingWars || []).map((w) => {
+    const rivalStr = w.rivals?.length
+      ? `竞价对手：${w.rivals.map((r) => `${r.tag}（经理 ${r.manager} / 预算 ${r.budget}万）`).join('、')}`
+      : '暂无强力同区截胡者';
+    return `  · 目标 **${w.id}**（${w.role} / OVR ${w.ovr} / ${w.age}岁 / 现属：${w.fromClub} / 估价约 ${w.estCost}万）｜${rivalStr}｜自家经理态度：${w.mgrAttitude}`;
+  });
+  const expLines = (preview?.expiringOwn || []).map(
+    (e) => `  · 到期主力 **${e.id}**（${e.role} / OVR ${e.ovr} / 年薪 ${e.salary}万）${e.poacherTag ? ` —— 外部警报：${e.poacherTag}（${e.poacherManager || '管理层'}）正试图高薪挖角！` : ''}`
+  );
+  const relLines = (preview?.releaseTargets || []).map((r) => `${r.id}(${r.role}/OVR ${r.ovr})`);
+  const rookLines = (preview?.nextRookies || []).slice(0, 5).map((rk) => `${rk.id}(${rk.role}/潜力${rk.potential})`);
+
+  return [
+    `[前端冬季转会期开窗与竞价局势 · 唯一事实源 · 正文拉扯优先]`,
+    `现在正式进入 **${m.currentYear || 2025} 年底长达一个月的冬季转会期（11月中旬～12月中旬 · 憋气大赛开打）**！请以 **${clubTag} ${uc.jobTitle || '主教练'}「${m.userName || '主教练'}」** 视角开启多回合转会谈判与博弈大戏：`,
+    ``,
+    `- **【严守主教练权限铁律】**：主角是**主教练**而非俱乐部老板或总经理！主角**无权直接拍板签字花钱**；一切转会费、买断金、年薪报价和合同年限都必须向当季在任经理 **「${mgr.name}」（${mgr.role || '经理'}，俱乐部预算约 ${preview?.budget || 1500}万）** 汇报拉扯、争取批预算。主角的真正筹码是：**向经理提交专业建队方案 + 亲自打电话/约饭游说选手、承诺战术核心地位与夺冠蓝图**！${isInterim ? '（注意：主角目前仍是代理主教练，在转会桌上话语权有限，更需要靠专业说服力赢得管理层认可。）' : ''}`,
+    expLines.length ? `- **队内合同到期挽留警报**：\n${expLines.join('\n')}` : '',
+    warLines.length ? `- **主教练递交的引援目标 & 竞价局势**：\n${warLines.join('\n')}` : `- **主教练暂未指定具体大牌目标**（可在会议室先听取 ${mgr.name} 汇报预算与市场流言）。`,
+    relLines.length ? `- **建议挂牌/清洗名单**：${relLines.join('、')}` : '',
+    rookLines.length ? `- **${preview?.nextYear || (m.currentYear + 1)} 届即将入池的高潜新秀风声**：${rookLines.join('、')}` : '',
+    `- **剧情演绎建议**：不要一回合直接写完整个转会期！请先从「基地会议室与经理 ${mgr.name} 对账预算、聊建队思路」或「贴吧/微博转会瓜主发谜语 + 竞争对手抢人传闻」切入，给玩家留足讨价还价、约见选手画大饼、防截胡的拉扯空间；等玩家在正文里把去留谈定后，玩家会回到扩展勾选【正文已促成 / 正文未谈妥】一键落锤官宣！`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
+ * V3.0 完全体 · Story-First 老板/经理经营与多帽兼任剧情指令编译器
+ */
+export function compileOwnerBusinessDirective({ world, actionType = 'OFFDAY_SOCIAL', payload = {} } = {}) {
+  const m = world?.meta || {};
+  const os = world?.ownerState || {};
+  const clubTag = m.userClubTag || '我方俱乐部';
+  const club = world?.clubs?.[clubTag] || {};
+  const roleTitle = os.identityType === 'gm'
+    ? (os.coachMode === 'concurrent' ? '总经理兼主教练' : '俱乐部总经理（GM）')
+    : (os.coachMode === 'concurrent' ? '俱乐部老板兼主教练' : '俱乐部老板（Owner）');
+  const who = `${clubTag} ${roleTitle}「${m.userName || '主角'}」`;
+  const timeStr = `${m.currentYear || 2025}（${m.currentSeason || 'S15'} · ${m.splitName || ''} 第${m.week || 1}周）`;
+
+  if (actionType === 'SPONSOR_NEGOTIATION') {
+    const sp = payload.offer || {};
+    const years = Math.max(1, Math.min(3, Number(payload.years) || 1));
+    return [
+      `[前端商业赞助酒桌谈判 · 唯一事实源 · 正文拉扯优先]`,
+      `请描写 **${who}** 与知名品牌 **「${sp.brand || '商业赞助商'}」（${sp.tier ? `${sp.tier} 级品牌 · ` : ''}${sp.category || '品牌方'}）** 商务总监展开正式赞助谈判的精彩拉扯戏码（饭局/会议室博弈、拿战队流量与冲冠蓝图画大饼、谈长约年限与保底溢价）：`,
+      `- **时间与背景**：${timeStr}｜俱乐部公账：${os.cash ?? 0} 万 RMB｜粉丝舆情：${os.fanApproval ?? 70}/100`,
+      `- **意向合约方案**：意向签约 **${years} 年期合约**｜初始年保底报价 **${sp.baseFee || 300} 万/年**｜对赌条款：达成「${sp.targetDesc || '季后赛'}」每年追加 **+${sp.bonusFee || 100} 万**，未达成扣款 **-${sp.penaltyFee || 50} 万**`,
+      `- **后续落锤**：请先给足对话与交锋空间，不要一笔带过直接签字；待玩家在正文里谈妥年限或溢价后，玩家将回到扩展一键落锤入账并登记合约！`,
+    ].join('\n');
+  }
+
+  if (actionType === 'INFRA_UPGRADE') {
+    const kindMap = { facility: '战队训练基地档次', academy: '青训与球探投入档次', arena: '独立主场场馆运营' };
+    const kLabel = kindMap[payload.kind] || '俱乐部基建投资';
+    const isUpgrade = (payload.upfrontCost || 0) > 0 || (payload.nextSeasonalUpkeep || 0) > (payload.prevSeasonalUpkeep || 0);
+    return [
+      `[前端俱乐部基建投资变动 · 唯一事实源 · 剧情同步]`,
+      `请描写 **${who}** 拍板调整 **「${kLabel}」** 的俱乐部大事件：由 **「${payload.prevLabel || '原档次'}」** 正式切换为 **「${payload.nextLabel || '新档次'}」**！`,
+      `- **时间与财务实账**：${timeStr}｜本次立即投入首付/改造费 **-${payload.upfrontCost || 0} 万 RMB**｜每季运维支出变为 **${payload.nextSeasonalUpkeep || 0} 万/季**（俱乐部公账余额 **${payload.cash ?? os.cash ?? 0} 万**）`,
+      `- **档位效果**：${payload.desc || '已实时影响俱乐部状态恢复/青训质量/主场收入'}`,
+      `- **剧情切入**：${isUpgrade ? '请写出全队搬迁新基地/升级球探部门/官宣城市主场的震撼与队员们的兴奋反应，以及微博/贴吧网友对俱乐部砸钱魄力的热议！' : '请写出俱乐部缩减开支/降级基建后，队员与管理层之间的微妙情绪与舆论猜测！'}`,
+    ].join('\n');
+  }
+
+  if (actionType === 'IDENTITY_GROWTH') {
+    const isOwnerT = payload.target === 'owner';
+    const actor = isOwnerT ? who : `${clubTag} ${world?.userCoach?.jobTitle || '主教练'}「${m.userName || '主角'}」`;
+    return [
+      `[前端${isOwnerT ? '老板' : '教练'}瓶颈顿悟突破 · 唯一事实源 · 对齐选手突破法则]`,
+      `经过连续 **8 周以上** 对「${payload.attrLabel || '核心能力'}」的高强度专注沉淀与瓶颈磨砺，**${actor}** 终于在一次关键复盘/实战博弈中迎来 **生涯第 ${payload.breakthroughsUsed || 1}/4 次瓶颈顿悟突破**！`,
+      `- **时间与实账变动**：${timeStr}｜${payload.logText || '单项属性与上限获得突破'}`,
+      `- **剧情演绎要点**：严格遵守现实积累逻辑，不要写成无缘无故的爽文爆种，重点写出这 8 周来屡屡卡在瓶颈里的焦灼与此刻醍醐灌顶的顿悟瞬间！`,
+    ].join('\n');
+  }
+
+  if (actionType === 'POACH_PLAYER') {
+    const p = payload.player || {};
+    const fromClub = p.clubTag || '自由市场';
+    return [
+      `[前端重磅引援/跨队挖角谈判 · 唯一事实源 · 正文拉扯优先]`,
+      `请描写 **${who}** 亲自出马运作重磅引援目标 **${p.id || p.ign || '目标选手'}（${p.role || 'MID'} · 战力 ${p.ovr || 85} · 现属：${fromClub}）** 的幕后谈判大戏（${p.clubTag ? `先与 ${fromClub} 管理层交锋压低买断违约金，再私下约见选手画冠军大饼` : '与自由人及经纪人面谈年薪、战术地位与夺冠蓝图'}）：`,
+      `- **时间与资金**：${timeStr}｜我方可用资金：${os.cash ?? 0} 万 RMB`,
+      `- **参考估价**：买断违约金约 **${payload.buyoutFee ?? 0} 万**｜预计年薪 **${payload.estSalary ?? 200} 万**`,
+      `- **后续落锤**：请展现真实电竞圈转会拉扯与舆论暗流；谈成后玩家可按正文实际谈出的价格回扩展一键落锤签约！`,
+    ].join('\n');
+  }
+
+  if (actionType === 'COACH_HIRE_FIRE') {
+    const isFire = payload.subAction === 'fire';
+    const coachName = payload.coachName || os.hiredCoach?.name || '主教练';
+    return [
+      `[前端主教练人事震动 · 唯一事实源 · 强制剧情同步]`,
+      isFire
+        ? `请描写 **${who}** 在基地办公室/更衣室宣布 **正式解雇主教练「${coachName}」** 的高张力名场面（交代战绩或理念冲突、支付违约补偿 ${payload.severance ?? 0} 万、更衣室选手的震动反应与微博/贴吧瞬间炸锅）！${payload.takeOverConcurrent ? `随后 ${m.userName} 宣布**亲自兼任主教练接管教鞭**，舆论直接沸腾！` : ''}`
+        : `请描写 **${who}** 亲自约见并重金礼聘名帅 **「${coachName}」**（年薪约 ${payload.salary ?? 200} 万，BP/运营/更衣室综合评分 ${payload.avgRating ?? 82}）出任 ${clubTag} 新主教练的签约大戏（理念碰撞、引援承诺与官宣震动）！`,
+      `- **时间与格局**：${timeStr}｜俱乐部当前战绩：${club.wins || 0}胜 ${club.losses || 0}负`,
+    ].join('\n');
+  }
+
+  if (actionType === 'VIP_OVERRIDE') {
+    return [
+      `[前端老板越权钦点首发 · 唯一事实源 · 更衣室张力事件]`,
+      `请描写赛前更衣室/战术室里，**${who}** 动用资方最高权限，**强行钦点替补「${payload.starterIgn || '新首发'}」（${payload.lane || ''}）顶替「${payload.benchedIgn || '原首发'}」出任本场首发** 的戏剧冲突！`,
+      `- **在任主教练反应**：主教练 **${os.hiredCoach?.name || '教练'}** 对管理层插手赛训明显不满（信任度下降 ${payload.trustDrop ?? 6} 点，当前 ${payload.coachTrust ?? 70}/100），请写出双方围绕战绩、流量与话语权的尖锐拉扯，以及被按上替补席选手的微妙情绪！`,
+    ].join('\n');
+  }
+
+  if (actionType === 'PR_CRISIS') {
+    const cr = payload.crisis || {};
+    return [
+      `[前端突发公关危机 · 唯一事实源 · 正文化解优先]`,
+      `请描写 **${clubTag}** 突发重大舆论公关危机：**「${cr.title || '粉丝冲官博/开卡车抗议'}」**！`,
+      `- **危机详情**：${cr.desc || '愤怒粉丝与赞助商同时施压俱乐部管理层'}`,
+      `- **当前局面**：时间 ${timeStr}｜粉丝满意度 ${os.fanApproval ?? 40}/100｜撤热搜公关费参考 ${cr.suppressCost ?? 50} 万`,
+      `- **剧情演绎**：请描写基地门口的混乱、热搜词条与高管紧急公关会，看 **${who}** 是花钱撤热搜、发诚恳道歉信、还是亲自露面直播/发长文逆转风评！`,
+    ].join('\n');
+  }
+
+  if (actionType === 'CUSTOM_CLUB_LAUNCH') {
+    return [
+      `[前端全新俱乐部创立官宣 · 唯一事实源]`,
+      `请描写 **${who}** 正式创立全新战队 **「${club.name || clubTag}（${clubTag}）」**（主场：${club.city || '上海'}，赛区：${club.region || m.userRegion}）的盛大发布会与建队揭幕名场面！`,
+      `- **入驻方式**：${club.entryMode === 'replace' && club.replacedTag ? `重金买断原 ${club.replacedTag} 联赛席位并更名重塑` : `获联盟特批扩军席位以全新豪门姿态空降 ${club.region || m.userRegion}`}`,
+      `- **时代与资本**：${timeStr}｜启动可用现金：${os.cash ?? 0} 万 RMB｜全网热搜与业内大佬/老牌豪门经理的震动反应！`,
+    ].join('\n');
+  }
+
+  if (actionType === 'CONCURRENT_HAT_EVENT') {
+    const hatDesc = payload.hat === 'player'
+      ? `**兼任注册职业选手**（ID：${payload.ign || m.userName}，分路 ${payload.role || 'MID'}，战力 ${payload.ovr || 82}）——${payload.isStarter ? '并且亲自把自己排进了本场首发五人名单，即将登台打比赛！' : '正式列入大名单随时准备临危救火上场！'}`
+      : `**亲自兼任主教练**接管一队 BP、赛训与更衣室指挥大权！`;
+    return [
+      `[前端多身份兼任震动官宣 · 唯一事实源]`,
+      `请描写 **${m.userName}（${clubTag}）** 做出轰动整个电竞圈的决定：宣布 ${hatDesc}`,
+      `- **时间**：${timeStr}`,
+      `- **演绎要点**：请重点写出队友的震惊与玩梗（如当年 xPeke / Reginald / 老板亲自打 AD / 主教练热身亲自上场救火的经典电竞名场面）、解说与贴吧虎扑的炸裂讨论，以及随之而来的舆论压力！`,
+    ].join('\n');
+  }
+
+  // 默认：休赛日场外日常 / VIP 邀约 / 商务酒局（天然衔接私生活与性转剧情！）
+  const sceneLabel = payload.sceneLabel || '休赛日商务酒局 / VIP 私人邀约 / 巡视基地';
+  return [
+    `[前端休赛日场外剧情钩子 · 故事优先]`,
+    `今日暂无官方赛程，时间停留在 **${timeStr}**。请以 **${who}** 视角展开一段节奏舒缓、张力拉满的 **「${sceneLabel}」** 场外大戏！`,
+    `- **俱乐部现状**：可用资金 ${os.cash ?? 0} 万｜当前战绩 ${club.wins || 0}-${club.losses || 0}｜粉丝舆情 ${os.fanApproval ?? 70}/100`,
+    `- **人物与氛围**：可自然引入本队核心选手、在任主教练「${os.hiredCoach?.name || club.coachName || '主帅'}」、敌队管理层、赞助商高管，或当季活跃女主持/女主播/关联伴侣；若存档已开启私生活/NTL或性转模式，请充分释放场外独处、酒局微醺、基地探班或 VIP 包厢私聊的沉浸戏份！`,
+  ].join('\n');
+}
+
+/**
+ * V3.0 完全体 · 纯老板快进普通弱队场后的《阶段赛况与经营周报》
+ */
+export function compileOwnerWeeklyDigestDirective({ world, skipResult } = {}) {
+  const m = world?.meta || {};
+  const os = world?.ownerState || {};
+  const clubTag = m.userClubTag || '主队';
+  const club = world?.clubs?.[clubTag] || {};
+  const matches = skipResult?.playedMatches || [];
+  const matchLines = matches.map(
+    (x) => `  · ${x.dateStr} ${x.roundName}：${clubTag} **${x.scoreText}** ${x.oppTag}（${x.won ? '✅ 胜' : '❌ 负'} · 执教主帅：${x.coachName || club.coachName}）`
+  );
+  const stopHint = skipResult?.stopReason === 'KEY_MATCH_AHEAD'
+    ? '⚠️ **下一场即将迎来重磅关键战/强强对话！请做好大战前的舆论预热与更衣室动员铺垫。**'
+    : skipResult?.stopReason === 'PR_CRISIS_TRIGGERED'
+      ? '🚨 **因战绩波动已触发粉丝开卡车/冲官博突发公关危机！请重点展开公关善后与高层施压剧情！**'
+      : '接下来是短暂休赛调整期，可展开经营决策或私生活场外日常。';
+
+  return [
+    `[前端老板模式 · 阶段赛况与经营周报 · 唯一事实源]`,
+    `在主教练 **「${os.hiredCoach?.name || club.coachName || '主教练'}」** 的日常带队下，**${clubTag}** 刚刚走完近期的 ${matches.length} 场常规赛，请以 **${m.userName}（${os.jobTitle || '俱乐部老板'}）** 在 VIP 包厢/老板办公室听取汇报的视角，将这段赛程浓缩写成一段真实有沉浸感的阶段总结与场外波澜：`,
+    matchLines.length ? matchLines.join('\n') : `  · 近期无普通场快进记录。`,
+    `- **最新战绩与盘面**：${clubTag} 当前 **${club.wins || 0}胜 ${club.losses || 0}负**｜现金余额 **${os.cash ?? 0} 万**｜主教练信任度 **${os.hiredCoach?.trust ?? 78}/100**｜粉丝舆情 **${os.fanApproval ?? 70}/100**`,
+    `- **下一步剧情切入**：${stopHint}`,
+  ].join('\n');
+}
+
+/**
+ * V3.0 全模式通用 · 模拟 1 场 / 一键模拟 X 场后的《阶段赛果、收支与成长战报》
+ */
+export function compileBatchSimDigestDirective({ world, batchResult } = {}) {
+  const m = world?.meta || {};
+  const os = world?.ownerState || null;
+  const uc = world?.userCoach || null;
+  const clubTag = batchResult?.clubTag || m.userClubTag || '主队';
+  const matches = batchResult?.playedMatches || [];
+  const st = batchResult?.settlement || {};
+  const roleLabel = os
+    ? `${clubTag} ${os.jobTitle || (os.identityType === 'gm' ? '俱乐部总经理' : '俱乐部老板')}「${sanitizeFoldSafe(m.userName || '主角')}」`
+    : m.mode === 'coach'
+      ? `${clubTag} ${uc?.jobTitle || '主教练'}「${sanitizeFoldSafe(m.userName || '主角')}」`
+      : `${clubTag} 职业选手「${sanitizeFoldSafe(m.userName || '主角')}」`;
+
+  const matchLines = matches.map(
+    (x, i) => `  ${i + 1}. ${x.dateStr} ${x.roundName}：${clubTag} **${x.scoreText}** ${x.oppTag}（${x.won ? '✅ 胜' : '❌ 负'} · MVP：${x.mvpText}）`
+  );
+
+  const financeLine = st.isOwner
+    ? `- **期间俱乐部财务结算**：门票/商业阶段收入 **+${st.periodIncome} 万**，薪资与运维摊销 **-${st.periodExpense} 万**，期间净现金流 **${st.netCashDelta >= 0 ? '+' : ''}${st.netCashDelta} 万**（当前可用现金 **${st.endingCash} 万 RMB**）`
+    : `- **期间个人收入结算**：发薪与赢球奖金入账 **+${st.personalIncome} 万**（当前个人存款 **${st.personalWealth} 万 RMB**）`;
+
+  const statusLine = st.isOwner
+    ? `- **俱乐部口碑与管理层盘面**：最新战绩 **${batchResult.clubRecord}**（${m.userRegion || 'LPL'} 第 **${batchResult.rank}** 名）｜粉丝舆情 ${os?.fanApproval ?? 70}/100（${st.fanDelta >= 0 ? '+' : ''}${st.fanDelta}）｜在任主帅信任 ${os?.hiredCoach?.trust ?? 75}/100`
+    : m.mode === 'coach'
+      ? `- **教练声望与战绩**：最新战绩 **${batchResult.clubRecord}**（${m.userRegion || 'LPL'} 第 **${batchResult.rank}** 名）｜执教声望 ${uc?.reputation ?? 75}（${st.repDelta >= 0 ? '+' : ''}${st.repDelta}）｜管理层信任 ${uc?.boardTrust ?? 75}/100（${st.trustDelta >= 0 ? '+' : ''}${st.trustDelta}）`
+      : `- **战队与积分榜**：最新战绩 **${batchResult.clubRecord}**（${m.userRegion || 'LPL'} 第 **${batchResult.rank}** 名）`;
+
+  const growthSection = (st.growthLogs || []).length
+    ? `- **期间成长与突破**：\n${st.growthLogs.map((g) => `  · ${g}`).join('\n')}`
+    : `- **期间成长**：全队保持日常高强度训练与状态磨合。`;
+
+  const eventSection = (st.events || []).length
+    ? `- **期间触发重要节点**：\n${st.events.map((e) => `  · ${e}`).join('\n')}`
+    : '';
+
+  return [
+    `[前端阶段快速模拟战报 · 唯一事实源 · 跳过普通场直达关键剧情]`,
+    `时间快进走完了最近 **${matches.length} 场**常规赛（期间联盟其他战队同步完成了 ${batchResult?.backgroundAiSimulated || 0} 场赛程），请以 **${roleLabel}** 视角，用精炼且有画面感的笔触综述这段赛程的胜负走势、收支/成长变化与贴吧虎扑舆论，随后自然切入接下来的重磅关键战或休赛日场外生活！`,
+    ``,
+    `- **模拟赛果清单**：`,
+    matchLines.join('\n'),
+    financeLine,
+    statusLine,
+    growthSection,
+    eventSection,
+    `- **演绎要求**：严格忠实于上述每一场胜负、比分与 MVP，不要篡改赛果；总结完毕后自然停在“大战前夕/基地休赛日”，把主动权交回玩家！`,
+  ]
+    .filter(Boolean)
+    .join('\n');
 }

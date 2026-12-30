@@ -13,6 +13,7 @@ try {
 } catch (_) {}
 
 let appInstance = null;
+let bootPromise = null;
 
 async function loadJson(relPath) {
   const url = new URL(relPath, import.meta.url);
@@ -26,14 +27,26 @@ export async function bootEsportsMatch({ autoOpen = false } = {}) {
     if (autoOpen) appInstance.open();
     return appInstance;
   }
+  if (bootPromise) {
+    const inst = await bootPromise;
+    if (autoOpen) inst?.open();
+    return inst;
+  }
+  bootPromise = (async () => {
 
-  const [seasons, champions, seasonMeta, highlightIndex, esportsDb, shopCatalog] = await Promise.all([
+  const [seasons, champions, seasonMeta, highlightIndex, esportsDb, shopCatalog, eraMilestones, rookieClasses, clubThemes, regionalEraClubs, personAvatars, seasonLore] = await Promise.all([
     loadJson('./data/seasons.json'),
     loadJson('./data/champions.json'),
     loadJson('./data/season_meta.json').catch(() => ({})),
     loadJson('./data/highlight_videos.json').catch(() => ({})),
     loadJson('./data/esports_db.json').catch(() => ({ people: {}, clubs: {} })),
     loadJson('./data/shop_items.json').catch(() => ({ items: [] })),
+    loadJson('./data/era_milestones.json').catch(() => ({ seasons: {} })),
+    loadJson('./data/rookie_classes.json').catch(() => ({ classes: {} })),
+    loadJson('./data/club_themes.json').catch(() => ({ themes: {}, eraLineages: {}, aliases: {} })),
+    loadJson('./data/regional_era_clubs.json').catch(() => ({ seasons: {} })),
+    loadJson('./data/person_avatars.json').catch(() => ({ avatars: {} })),
+    loadJson('./data/season_lore.json').catch(() => ({ seasons: {} })),
   ]);
   if (Array.isArray(shopCatalog?.items) && shopCatalog.items.length) {
     setShopItemsCatalog(shopCatalog.items);
@@ -45,6 +58,12 @@ export async function bootEsportsMatch({ autoOpen = false } = {}) {
     seasonMeta,
     highlightIndex,
     esportsDb,
+    eraMilestones,
+    rookieClasses,
+    clubThemes,
+    regionalEraClubs,
+    personAvatars,
+    seasonLore,
     mountRoot: document.body,
   });
   appInstance.mount();
@@ -52,6 +71,14 @@ export async function bootEsportsMatch({ autoOpen = false } = {}) {
   if (typeof window !== 'undefined') {
     window.ESPORTS_MATCH_DB = esportsDb;
     window.ESPORTS_MATCH_SEASONS = seasons;
+    window.ESPORTS_MATCH_CLUB_THEMES = clubThemes;
+    window.ESPORTS_MATCH_APP = appInstance;
+    window.ESPORTS_MATCH_API = {
+      app: appInstance,
+      esportsDb,
+      seasons,
+      syncWorldFromOpeningSetup: (payload) => appInstance.syncWorldFromOpeningSetup(payload),
+    };
   }
 
   // 挂载到 SillyTavern 扩展菜单
@@ -60,7 +87,7 @@ export async function bootEsportsMatch({ autoOpen = false } = {}) {
     const item = document.createElement('div');
     item.id = 'em-ext-menu-item';
     item.className = 'list-group-item flex-container flexGap5 interactable';
-    item.innerHTML = `<i class="fa-solid fa-trophy"></i><span>电竞之路 · BP 与比赛模拟器 (S1–S16)</span>`;
+    item.innerHTML = `<i class="fa-solid fa-trophy"></i><span>电竞之路 V3.0 · 三身份终端与赛场模拟器 (S1–S16)</span>`;
     item.addEventListener('click', () => appInstance.open());
     extMenu.appendChild(item);
   }
@@ -84,12 +111,25 @@ export async function bootEsportsMatch({ autoOpen = false } = {}) {
 
   if (autoOpen) appInstance.open();
   return appInstance;
+  })().catch((err) => {
+    bootPromise = null;
+    throw err;
+  });
+  return bootPromise;
 }
 
 export function disposeEsportsMatch() {
+  bootPromise = null;
   if (appInstance) {
     appInstance.dispose();
     appInstance = null;
+  }
+  if (typeof window !== 'undefined') {
+    window.ESPORTS_MATCH_APP = null;
+    window.ESPORTS_MATCH_API = null;
+    window.ESPORTS_MATCH_DB = null;
+    window.ESPORTS_MATCH_SEASONS = null;
+    window.ESPORTS_MATCH_CLUB_THEMES = null;
   }
   document.querySelector('#em-ext-menu-item')?.remove();
 }

@@ -74,8 +74,10 @@ export function reactToBpMove({ step, champ, teamTag, enemyTag, isProtagSig, fea
 
 export function reactToSimEvent({ event, sim, casters }) {
   const [c1, c2] = casters;
-  const wTeam = sim.teams[event.winnerSide];
-  const lTeam = sim.teams[event.winnerSide === 'BLUE' ? 'RED' : 'BLUE'];
+  const wSide = event?.winnerSide === 'RED' ? 'RED' : 'BLUE';
+  const wTeam = sim?.teams?.[wSide];
+  const lTeam = sim?.teams?.[wSide === 'BLUE' ? 'RED' : 'BLUE'];
+  if (!wTeam?.players?.length || !lTeam?.players?.length) return { comments: [], danmaku: [] };
   const firstKill = event.kills?.[0] || '';
   const objText = event.objectives?.[0] || '';
   const comments = [];
@@ -134,7 +136,7 @@ export function reactToSimEvent({ event, sim, casters }) {
     });
     comments.push({
       speaker: c2,
-      text: `这才是 LPL 的味道！下一波龙团谁先犯错谁就得交大节奏！`,
+      text: `这才是顶级强队碰撞的味道！下一波龙团谁先犯错谁就得交大节奏！`,
     });
     danmakuPool = [
       `经典大乱斗，${wStar.ign}跟对面拉满了！`,

@@ -527,8 +527,8 @@ function buildOvertimeNode(overtimeNum, mechanics) {
       stageIndex: 4,
       phaseKey: 'late',
       isOvertime: true,
-      minute: 42,
-      title: '第五阶段（加时）· 42分钟六神装大龙拉扯',
+      minute: 45,
+      title: '第五阶段（加时）· 45分钟六神装大龙拉扯',
       objective: hasElder ? '双龙汇（大龙 + 远古巨龙）终极博弈' : '第二条大龙与三路高地拉扯',
       choices: [
         {
@@ -659,7 +659,7 @@ export function createSimState({
         age,
         ability,
         ovr,
-        morale: 0,
+        morale: Math.max(-2, Math.min(2, Number(p.morale) || 0)),
         laneLead: 0,
         k: 0,
         d: 0,
@@ -770,6 +770,7 @@ export function createSimState({
     ),
     activeVoiceCall: null,
     voiceCallHistory: [],
+    unifiedShotcall: Boolean(matchMeta?.unifiedShotcall),
     shop: {
       unspentGold: protagonist ? protagonist.gold : 500,
       inventoryIds: [],
@@ -820,7 +821,7 @@ export function createSimState({
     lastSkirmish: null,
   };
 
-  sim.activeVoiceCall = generateTeammateVoiceCall({ sim, node: nodes[0], rng: initRng });
+  sim.activeVoiceCall = sim.unifiedShotcall ? null : generateTeammateVoiceCall({ sim, node: nodes[0], rng: initRng });
   return sim;
 }
 
@@ -840,7 +841,9 @@ function syncProtagonistShopItemsToPlayer(sim) {
       name: it.name,
       cost: it.cost,
       icon: getItemIconUrl(it),
-      isCompleted: it.tier === 'completed' || it.tier === 'mythic' || it.tier === 'boots',
+      isCompleted:
+        ['LEGENDARY', 'MYTHIC', 'BOOTS', 'COMPLETED'].includes(String(it.tier || '').toUpperCase()) &&
+        String(it.id) !== '1001',
       kind: it.tier,
     }));
 }
@@ -897,7 +900,7 @@ export function protagonistAutoBuy(sim) {
   if (!sim || !sim.shop) return { ok: false, bought: [] };
   const protag = getProtagonist(sim);
   const seasonNum = sim.mechanics?.seasonNum || 15;
-  const recIds = getRecommendedItemIds(protag?.role || sim.userRole, protag?.champArchetype || 'balanced', seasonNum);
+  const recIds = getRecommendedItemIds(protag?.role || sim.userRole, protag?.champArchetype || 'balanced', seasonNum, protag?.champId || '');
   const bought = [];
   for (const id of recIds) {
     if (sim.shop.inventoryIds.includes(id)) continue;
@@ -929,7 +932,7 @@ export function setSimRealismMode(sim, mode) {
 /**
  * 敌方 NPC 对称视野/保命装/合剂评估（与主角商店单人维度严格对称，绝不双边重复计分）
  */
-function evaluateEnemyInventoryCombatState(enemyTeam, stageGroup, rng) {
+function evaluateEnemyInventoryCombatState(enemyTeam, stageGroup, rng, sideLabel = '敌方') {
   const logs = [];
   let bonus = 0;
   const players = enemyTeam?.players || [];
@@ -945,10 +948,10 @@ function evaluateEnemyInventoryCombatState(enemyTeam, stageGroup, rng) {
     const wardChance = Math.min(0.62, Math.max(0.28, (visAvg - 70) / 42));
     if (rng() < wardChance) {
       bonus += 1.2;
-      logs.push(`👁️ 敌方视野严谨：${enemyTeam.tag} 提前布下控制守卫化解河道绕后（敌方 +1.2 战力）`);
+      logs.push(`👁️ ${sideLabel}视野严谨：${enemyTeam.tag} 提前布下控制守卫化解河道绕后（${sideLabel} +1.2 战力）`);
     } else if (rng() < 0.30) {
       bonus -= 1.2;
-      logs.push(`⚠️ 敌方视野出现盲区：${enemyTeam.tag} 边路缺乏真眼保护露出破绽（敌方 -1.2 战力）`);
+      logs.push(`⚠️ ${sideLabel}视野出现盲区：${enemyTeam.tag} 边路缺乏真眼保护露出破绽（${sideLabel} -1.2 战力）`);
     }
   } else if (stageGroup >= 2) {
     const carries = players.filter((p) => p.role === 'MID' || p.role === 'ADC' || p.role === 'TOP');
@@ -959,17 +962,17 @@ function evaluateEnemyInventoryCombatState(enemyTeam, stageGroup, rng) {
     if (explicitSave && rng() < 0.60) {
       saveHolderSet.add(explicitSave);
       bonus += 1.5;
-      logs.push(`🛡️ 敌方保命装立功：${explicitSave.fullName} 关键保命装规避集火（敌方 +1.5 战力）`);
+      logs.push(`🛡️ ${sideLabel}保命装立功：${explicitSave.fullName} 关键保命装规避集火（${sideLabel} +1.5 战力）`);
     } else if (avgGold >= 9200 && highGoldCarry && rng() < 0.34) {
       saveHolderSet.add(highGoldCarry);
       bonus += 1.3;
-      logs.push(`🛡️ 敌方保命装生效：${highGoldCarry.fullName} 掏出秒表/复活甲顶住先手秒杀（敌方 +1.3 战力）`);
+      logs.push(`🛡️ ${sideLabel}保命装生效：${highGoldCarry.fullName} 掏出秒表/复活甲顶住先手秒杀（${sideLabel} +1.3 战力）`);
     }
   }
 
   if (stageGroup >= 3 && avgGold >= 11500 && rng() < 0.55) {
     bonus += 1.1;
-    logs.push(`🧪 敌方终极合剂拉满：${enemyTeam.tag} 全员嗑药迎战决胜团（敌方 +1.1 战力）`);
+    logs.push(`🧪 ${sideLabel}终极合剂拉满：${enemyTeam.tag} 全员嗑药迎战决胜团（${sideLabel} +1.1 战力）`);
   }
 
   return { bonus, logs, saveHolderSet };
@@ -1095,9 +1098,10 @@ function calcPlayerEffectiveScore(p, mods = {}, stageGroup = 0, traitEval = null
   }
   const clutchEdge =
     realismMode === 'LEGEND' && stageGroup >= 2 && p.clutchBonus ? Number(p.clutchBonus) * 18 : 0;
-  // 按对位相对经济差计算装备压制（而非绝对金币），防滚雪球无限放大
+  // 按对位相对有效装备经济差计算压制（主角扣除未花金币，杜绝揣着 15000G 空装白嫖满额 goldEdge！）
   const refGold = Number.isFinite(oppGold) ? oppGold : 3000;
-  const goldEdge = Math.max(-3.0, Math.min(3.5, (p.gold - refGold) / 1450));
+  const effGold = p.isProtagonist ? Math.max(500, (p.gold || 500) - (Number(p._unspentGold) || 0)) : (p.gold || 500);
+  const goldEdge = Math.max(-3.0, Math.min(3.5, (effGold - refGold) / 1450));
   const moraleBonus = getMoraleMeta(p.morale).powerBonus * 0.72;
   const traitPower = (traitEval?.fightBonus || 0) + (traitEval?.laneBonus || 0) * 0.42;
   return p.ovr * stateFactor * profFactor + modBonus + clutchEdge + goldEdge + moraleBonus + traitPower;
@@ -1342,6 +1346,11 @@ export function resolveSpecialChoice(sim, actionId) {
     const defenseBonus = (invState.hasZhonya || invState.hasGA ? 0.18 : 0) + (protag && protag.ovr >= 90 ? 0.12 : 0);
     const success = actionId === 'MIRACLE_DEFENSE' ? rng() < 0.62 + defenseBonus : rng() < 0.48 + defenseBonus;
     const winSide = success ? sim.userSide : enemySide;
+    const winTeam = sim.teams[winSide];
+    const loseTeam = sim.teams[winSide === 'BLUE' ? 'RED' : 'BLUE'];
+    // 物理自洽守恒：任何通过 50 滴血翻盘/偷家点爆主水晶的胜方，必然已推进破掉高地与双门牙（至少 ≥7 座塔；败方若曾压到 50 血也至少 ≥6 座塔）
+    winTeam.towers = Math.min(11, Math.max(winTeam.towers || 0, 7));
+    loseTeam.towers = Math.min(11, Math.max(loseTeam.towers || 0, 6));
     sim.specialEnding = 'NEXUS_50HP';
     sim.minute = Math.max(sim.minute, 48);
     const ev = {
@@ -1356,13 +1365,13 @@ export function resolveSpecialChoice(sim, actionId) {
       calloutType: 'ACE',
       kills: [
         success
-          ? `主水晶仅剩 50 滴血瞬间，${protag ? protag.fullName : userTeam.tag} 极限反杀敌方拆家核心，全员残血反推一波翻盘！`
-          : `敌方顶着门牙塔伤害强行点出最后一下平A，${enemyTeam.tag} 惊险拆掉主水晶！`,
+          ? `主水晶仅剩 50 滴血瞬间，${protag ? protag.fullName : userTeam.tag} 极限反杀敌方拆家核心，全员残血顺着兵线连破高地与双门牙塔完成史诗反推！`
+          : `${enemyTeam.tag} 借大后期超级兵一波推穿高地与双门牙塔，顶着最后集火点爆主水晶！`,
       ],
-      objectives: [success ? `${userTeam.tag} 缔造基地 50 滴血史诗级翻盘！` : `${enemyTeam.tag} 惊险拆毁水晶赢下膀胱大战`],
+      objectives: [success ? `${userTeam.tag} 缔造基地 50 滴血史诗级翻盘！` : `${enemyTeam.tag} 推穿双门牙惊险点爆水晶赢下膀胱大战`],
       goldDiff: sim.teams.BLUE.gold - sim.teams.RED.gold,
       userGoldDelta: 0,
-      summary: `[${sim.minute}分钟 · 基地 50 滴血翻盘战] ${success ? `${userTeam.tag} 在主水晶只剩 50 滴血的绝境下完成惊天反杀并一波反推，全场解说嘶吼失声！` : `${enemyTeam.tag} 在最后 0.5 秒顶住集火点爆主水晶，惊险拿下这场史诗级对决！`}`,
+      summary: `[${sim.minute}分钟 · 基地 50 滴血翻盘战] ${success ? `${userTeam.tag} 在主水晶只剩 50 滴血的绝境下完成惊天反杀并顺势连破高地与双门牙一波反推，全场解说嘶吼失声！` : `${enemyTeam.tag} 趁势推穿高地与双门牙塔，在最后 0.5 秒顶住集火点爆主水晶，惊险拿下这场史诗级对决！`}`,
     };
     sim.events.push(ev);
     finalizeSim(sim, winSide);
@@ -1501,8 +1510,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const triggeredTraitsRed = rawTraitTriggers.filter((t) => t.side === 'RED').sort((a, b) => b.priority - a.priority).slice(0, 2);
   const allTriggeredTraits = [...triggeredTraitsBlue, ...triggeredTraitsRed];
 
-  // 0.5 队内语音 Call 协同判定（响应队友指挥 → 协同加成；坚持个人主指挥 → 胜则威望大涨、败则略有分歧）
-  const curVoiceCall = sim.activeVoiceCall || null;
+  // 0.5 队内语音 Call 协同判定（若开启“队内战术已统一”或主角具备高指挥威望且队友心态平稳，则全队顺畅协同执行，不再频繁强行制造指挥分歧！）
+  const curVoiceCall = sim.unifiedShotcall ? null : (sim.activeVoiceCall || null);
   let voiceCallBonus = 0;
   let voiceCallOutcome = null;
   if (curVoiceCall) {
@@ -1516,14 +1525,30 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
         text: `🤝 采纳 ${curVoiceCall.callerRoleCn} ${curVoiceCall.callerIgn} 队内语音建议执行【${choice.label}】，全队执行协同（+1.1 战力）`,
       };
     } else {
-      voiceCallOutcome = {
-        status: 'OVERRIDDEN',
-        callerIgn: curVoiceCall.callerIgn,
-        callerRoleCn: curVoiceCall.callerRoleCn,
-        suggestedLabel: curVoiceCall.choiceLabel,
-        choiceLabel: choice.label,
-        text: `👑 主角否决 ${curVoiceCall.callerIgn} 的【${curVoiceCall.choiceLabel}】提议，坚持主指挥执行【${choice.label}】`,
-      };
+      const callerObj = userTeam.players.find((p) => p.ign === curVoiceCall.callerIgn);
+      const curProtag = getProtagonist(sim);
+      const protagAuth = (Number(curProtag?.ability?.沟通) || 75) >= 84 || (Number(curProtag?.ovr) || 78) >= 87;
+      const callerCalm = (callerObj?.morale ?? 0) >= 0;
+      if (protagAuth && callerCalm) {
+        voiceCallBonus = 0.4;
+        voiceCallOutcome = {
+          status: 'ALIGNED',
+          callerIgn: curVoiceCall.callerIgn,
+          callerRoleCn: curVoiceCall.callerRoleCn,
+          suggestedLabel: curVoiceCall.choiceLabel,
+          choiceLabel: choice.label,
+          text: `🎙️ ${curVoiceCall.callerIgn} 沟通确认后迅速响应主角统一指挥，全队步调一致执行【${choice.label}】`,
+        };
+      } else {
+        voiceCallOutcome = {
+          status: 'OVERRIDDEN',
+          callerIgn: curVoiceCall.callerIgn,
+          callerRoleCn: curVoiceCall.callerRoleCn,
+          suggestedLabel: curVoiceCall.choiceLabel,
+          choiceLabel: choice.label,
+          text: `👑 主角拍板以【${choice.label}】为主导（${curVoiceCall.callerIgn} 原本倾向【${curVoiceCall.choiceLabel}】）`,
+        };
+      }
     }
   }
 
@@ -1548,18 +1573,21 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
 
   // 2. 玩家真实装备/真眼/闪现 vs 敌方对称装备/视野/保命装评估（全部严格按 stageGroup 0~3 判定！）
   const protag = getProtagonist(sim);
+  if (protag) {
+    protag._unspentGold = sim.isCoachWatchMode ? 0 : Math.max(0, Number(sim.shop?.unspentGold) || 0);
+  }
   const invEval = evaluateInventoryCombatState(sim.shop?.inventoryIds || []);
   const invState = { ...invEval.flags, flashReady: sim.shop?.flashReady !== false };
   const itemEventLogs = [];
   let itemEventBonus = 0;
 
-  if (sim.nodeIndex >= 2) {
+  if (sim.nodeIndex >= 2 && !sim.isCoachWatchMode) {
     const unspent = sim.shop?.unspentGold || 0;
     const itemCount = (sim.shop?.inventoryIds || []).length;
     const expectedProtagPower = Math.max(0, ((protag?.gold || 500) - 500) / 1400);
     if (itemCount === 0 && unspent >= 2000) {
-      itemEventBonus -= 2.0;
-      itemEventLogs.push(`⚠️ 身上揣着 ${unspent}G 却空着装备栏！缺乏属性支撑，对拼吃亏（-2.0 战力，请打开商店买装备）`);
+      itemEventBonus -= Math.min(4.8, 2.0 + unspent / 3500);
+      itemEventLogs.push(`⚠️ 身上揣着 ${unspent}G 却空着装备栏！缺乏属性支撑，对拼与团战大幅吃亏（请打开商店买装备）`);
     } else if (invEval.totalPower > 0) {
       // 仅对“高于/低于同经济基准的精明出装差”计入小额加成，避免把正常买装算成全队单边白嫖
       const relDelta = invEval.totalPower * 0.20 - expectedProtagPower * 0.13;
@@ -1567,7 +1595,14 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     }
   }
 
-  if (stageGroup <= 1) {
+  let userTeamSaveHolderSet = new Set();
+  if (sim.isCoachWatchMode) {
+    // 教练/VIP 观战模式下对称使用全队 5 人出装评估（传“我方”标签并保留保命装免死权重，绝不把自家写成“敌方”！）
+    const userTeamEval = evaluateEnemyInventoryCombatState(userTeam, stageGroup, makeSeededRng(sim.rngState + sim.nodeIndex * 3191), '我方');
+    itemEventBonus += userTeamEval.bonus;
+    userTeamSaveHolderSet = userTeamEval.saveHolderSet;
+    if (userTeamEval.logs.length) itemEventLogs.push(...userTeamEval.logs);
+  } else if (stageGroup <= 1) {
     if (invState.hasControlWard) {
       itemEventBonus += 1.4;
       itemEventLogs.push('👁️ 控制守卫立功：提前照出敌方打野绕后动向，反手化险为夷（+1.4 战力）');
@@ -1585,7 +1620,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       itemEventLogs.push('💀 无保命装且无闪现：团战被敌方开团手精准锁头，未能拉出足够输出（-1.5 战力）');
     }
   }
-  if (invState.hasElixir && stageGroup >= 3) {
+  if (!sim.isCoachWatchMode && invState.hasElixir && stageGroup >= 3) {
     itemEventBonus += 1.3;
     itemEventLogs.push('🧪 500G 终极合剂生效：后期团战属性临时拉满（+1.3 战力）');
   }
@@ -1701,6 +1736,11 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const userItemWeight = realismMode === 'LEGEND' ? 1.0 : 0.72;
   const enemyItemWeight = realismMode === 'LEGEND' ? 1.0 : 0.72;
 
+  // V3.0 教练模式双帅博弈、六维属性、战术板克制与教练特质真实战力入算（仅教练观战模式生效，零影响选手模式）
+  const coachDuelBonus = sim.isCoachWatchMode && sim.coachDuel
+    ? (stageGroup <= 1 ? (Number(sim.coachDuel.totalEarlyBonus) || 0) : (Number(sim.coachDuel.totalLateBonus) || 0))
+    : 0;
+
   const userPower =
     userEval.power +
     userTactic.bonus +
@@ -1708,6 +1748,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     tacticDuel.bonus +
     userMechFightBonus +
     voiceCallBonus +
+    coachDuelBonus +
     itemEventBonus * userItemWeight;
   const enemyPower =
     enemyEval.power +
@@ -1760,7 +1801,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
 
   if (voiceCallOutcome) {
     const callerObj = userTeam.players.find((p) => p.ign === voiceCallOutcome.callerIgn);
-    if (voiceCallOutcome.status === 'FOLLOWED') {
+    if (voiceCallOutcome.status === 'FOLLOWED' || voiceCallOutcome.status === 'ALIGNED') {
       if (callerObj && fightWinnerSide === sim.userSide) {
         callerObj.morale = Math.min(2, (callerObj.morale || 0) + 1);
       }
@@ -1768,8 +1809,10 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       if (fightWinnerSide === sim.userSide) {
         if (protag) protag.decisionBonus = (protag.decisionBonus || 0) + 0.25;
         voiceCallOutcome.text += ' → 指挥神决策打赢这波，全队服气！';
+      } else if ((callerObj?.morale ?? 0) < 0 || (Number(protag?.ability?.沟通) || 75) < 78) {
+        voiceCallOutcome.text += ` → 团战失利，队内麦克风出现短暂分歧（${voiceCallOutcome.callerIgn} 提出下波需重新对齐节奏）`;
       } else {
-        voiceCallOutcome.text += ` → 团战失利，队内麦克风气氛略显凝重（${voiceCallOutcome.callerIgn} 低声嘟囔原本该听他的）`;
+        voiceCallOutcome.text += ' → 这波虽未打赢，但全队迅速调整站位准备下一轮反扑';
       }
     }
     sim.voiceCallHistory.push({ minute: node.minute, ...voiceCallOutcome });
@@ -2183,8 +2226,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
           w *= cappedExtraMult;
           w *= Math.max(0.55, 1 - laneEdge * 0.08);
           const hasProtagSave = p.isProtagonist && (invState.hasZhonya || invState.hasGA || invState.hasQss);
-          const hasEnemySave = !p.isProtagonist && enemyItemEval.saveHolderSet.has(p);
-          if (hasProtagSave || hasEnemySave) w *= 0.62;
+          const hasTeamSave = !p.isProtagonist && (userTeamSaveHolderSet.has(p) || enemyItemEval.saveHolderSet.has(p));
+          if (hasProtagSave || hasTeamSave) w *= 0.62;
           if (p.isProtagonist && realismMode === 'LEGEND') {
             w *= p.ovr >= 97 ? 0.05 : p.ovr >= 90 ? 0.6 : 0.85;
           }
@@ -2548,8 +2591,19 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       objLogs.push(`${objTeam.tag} 拿下纳什男爵（下 1 波获得大龙 Buff +4.6 战力！），${wTeam.tag} 攻破高地塔`);
     }
   } else {
-    wTeam.towers = Math.min(11, Math.max(wTeam.towers + 2, 9));
-    objLogs.push(sim.mechanics.hasElderDragon ? `${objTeam.tag} 掌控终极龙区，${wTeam.tag} 赢下决战直扑主水晶` : `${wTeam.tag} 赢下终极团战一波推平水晶`);
+    const estBlueGold = sim.teams.BLUE.players.reduce((s, p) => s + p.gold, 0);
+    const estRedGold = sim.teams.RED.players.reduce((s, p) => s + p.gold, 0);
+    const estDiff = Math.abs(estBlueGold - estRedGold);
+    const likelyOvertime =
+      (node.id === 'FINAL_3' && sim.nodes.length === 12 && (estDiff <= 3400 || outcomeTier === 'EVEN')) ||
+      (node.id === 'BLADDER_OVERTIME_1' && sim.nodes.length === 13 && (estDiff <= 3000 || outcomeTier === 'EVEN'));
+    if (likelyOvertime) {
+      wTeam.towers = Math.min(9, wTeam.towers + 1);
+      objLogs.push(`${wTeam.tag} 强冲高地逼出极限守家，双方丝血拉扯将比赛拖入加时决战！`);
+    } else {
+      wTeam.towers = Math.min(11, Math.max(wTeam.towers + 2, 9));
+      objLogs.push(sim.mechanics.hasElderDragon ? `${objTeam.tag} 掌控终极龙区，${wTeam.tag} 赢下决战直扑主水晶` : `${wTeam.tag} 赢下终极团战一波推平水晶`);
+    }
   }
 
   // 战略点赏金（Objective Bounty）：落后 ≥3.5k 的一方抢回资源或赢下团战时获得翻盘赏金，防经济差无上限滚成 20k+
@@ -2586,7 +2640,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   }
   for (const side of ['BLUE', 'RED']) {
     sim.teams[side].players.forEach((p) => {
-      if (p === protag) {
+      if (p === protag && !sim.isCoachWatchMode) {
         syncProtagonistShopItemsToPlayer(sim);
       } else {
         p.items = computePlayerItems(p, sim.mechanics?.seasonNum);
@@ -3001,7 +3055,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
         { id: 'SAFE_MACRO', label: '🛡️ 稳健运营（回城买装备，继续下一波）' },
       ],
     };
-  } else if (node.id === 'EARLY_2' && userWonNode && rng() < 0.65) {
+  } else if (!sim.isCoachWatchMode && node.id === 'EARLY_2' && userWonNode && rng() < 0.65) {
     sim.pendingSpecialChoice = {
       type: 'LOW_HP_RECALL',
       title: '⚔️ 击杀后残血抉择：贪一波线还是立刻回城？',
@@ -3013,34 +3067,47 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     };
   }
 
-  // (B) 第 3 阶段 29m 结束后超大优势，或第 4 阶段第 2 波（35m）碾压且推塔≥7：直接一波结束比赛！
+  // (B) 第 3 阶段 29m 结束后超大优势，或第 4 阶段第 2 波（35m）碾压且领先方自身推塔≥7 且赢下该波团战：直接一波结束比赛！
+  const leadSideNow = goldDiff >= 0 ? 'BLUE' : 'RED';
+  const leadTowersNow = sim.teams[leadSideNow]?.towers || 0;
   const midStompEnd =
-    (node.id === 'BARON_3' && Math.abs(goldDiff) >= 8500 && Math.max(sim.teams.BLUE.towers, sim.teams.RED.towers) >= 6) ||
-    (node.id === 'FINAL_2' && outcomeTier === 'CRUSH' && Math.max(sim.teams.BLUE.towers, sim.teams.RED.towers) >= 7);
+    (node.id === 'BARON_3' && Math.abs(goldDiff) >= 8500 && leadTowersNow >= 6 && fightWinnerSide === leadSideNow) ||
+    (node.id === 'FINAL_2' && outcomeTier === 'CRUSH' && leadTowersNow >= 7 && fightWinnerSide === leadSideNow);
 
   // (C) 第 4 阶段 38m 结束后：若依然胶着，动态追加 Stage 5（45 分钟膀胱加时）
   if (node.id === 'FINAL_3' && sim.nodes.length === 12 && (Math.abs(goldDiff) <= 3200 || outcomeTier === 'EVEN')) {
     const ot1 = buildOvertimeNode(1, sim.mechanics);
     ot1.stageGroup = 4; ot1.stageName = '第五阶段 · 45m 膀胱加时'; ot1.subIndex = 1; ot1.subTotal = 1; ot1.isStageEnd = true;
     sim.nodes.push(ot1);
+    if (eventRecord?.objLogs) {
+      eventRecord.objLogs = eventRecord.objLogs.map((l) => l.replace(/赢下终极团战一波推平水晶|赢下决战直扑主水晶/g, '强攻高地遭极限防守，比赛拖入加时'));
+    }
   }
 
-  // (D) 第 5 阶段 45m 结束后：若仍未分胜负，追加 Stage 6（53 分钟史诗大膀胱局）+ 50 滴血守家抉择
+  // (D) 第 5 阶段 45m 结束后：若仍未分胜负，追加 Stage 6（52 分钟史诗大膀胱局）；只有当真正推到门牙塔（攻方推塔 ≥ 6 且双方胶着）才触发 50 滴血生死抉择，严禁“推了 4 座塔就爆 50 血水晶”的穿帮！
   if (node.id === 'BLADDER_OVERTIME_1' && sim.nodes.length === 13 && (Math.abs(goldDiff) <= 2800 || outcomeTier === 'EVEN')) {
     sim.isBladderGame = true;
     sim.specialEnding = 'BLADDER_50M';
     const ot2 = buildOvertimeNode(2, sim.mechanics);
-    ot2.stageGroup = 5; ot2.stageName = '第六阶段 · 53m 史诗膀胱局'; ot2.subIndex = 1; ot2.subTotal = 1; ot2.isStageEnd = true;
+    ot2.stageGroup = 5; ot2.stageName = '第六阶段 · 52m 史诗膀胱局'; ot2.subIndex = 1; ot2.subTotal = 1; ot2.isStageEnd = true;
     sim.nodes.push(ot2);
-    sim.pendingSpecialChoice = {
-      type: 'NEXUS_50HP',
-      title: '💥 基地 50 滴血生死一线！',
-      desc: '比赛已拖入 50 分钟史诗级大膀胱局！双门牙塔告破，敌方带着超级兵强冲主水晶，基地血量骤降至最后 50 滴血！',
-      options: [
-        { id: 'MIRACLE_DEFENSE', label: '🛡️ 绝境守家反杀一波翻盘！（50 滴血奇迹）' },
-        { id: 'BASE_RACE_GAMBLE', label: '⚡ 孤注一掷 TP 换家偷基地！' },
-      ],
-    };
+    if (eventRecord?.objLogs) {
+      eventRecord.objLogs = eventRecord.objLogs.map((l) => l.replace(/赢下终极团战一波推平水晶|赢下决战直扑主水晶/g, '双龙拉扯未分胜负，激战延入 52 分钟史诗膀胱局'));
+    }
+    const enemySideTmp = sim.userSide === 'BLUE' ? 'RED' : 'BLUE';
+    const enemyTowers = sim.teams[enemySideTmp]?.towers || 0;
+    const userTowers = sim.teams[sim.userSide]?.towers || 0;
+    if (enemyTowers >= 6 && userTowers >= 5) {
+      sim.pendingSpecialChoice = {
+        type: 'NEXUS_50HP',
+        title: '💥 基地 50 滴血生死一线！',
+        desc: `比赛已拖入大后期膀胱局！敌方已推掉 ${enemyTowers} 座防御塔攻破高地门牙，带着超级兵强冲主水晶，基地血量骤降至最后 50 滴血！`,
+        options: [
+          { id: 'MIRACLE_DEFENSE', label: '🛡️ 绝境守家反杀一波翻盘！（50 滴血奇迹）' },
+          { id: 'BASE_RACE_GAMBLE', label: '⚡ 孤注一掷 TP 换家偷基地！' },
+        ],
+      };
+    }
   }
 
   if (midStompEnd) {
@@ -3052,11 +3119,14 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     finalizeSim(sim, fightWinnerSide);
     sim.activeVoiceCall = null;
   } else {
-    sim.activeVoiceCall = generateTeammateVoiceCall({
-      sim,
-      node: sim.nodes[sim.nodeIndex],
-      rng: makeSeededRng(sim.rngState + sim.nodeIndex * 4211),
-    });
+    // 队内战术已统一时静音队友反向建议；常规模式下保留真实 Mic Check 队友报点（配合上方 ALIGNED 协同判定不再强行制造指挥分歧）
+    sim.activeVoiceCall = sim.unifiedShotcall
+      ? null
+      : generateTeammateVoiceCall({
+          sim,
+          node: sim.nodes[sim.nodeIndex],
+          rng: makeSeededRng(sim.rngState + sim.nodeIndex * 4211),
+        });
   }
 
   return {
@@ -3077,6 +3147,14 @@ function finalizeSim(sim, winnerSide) {
   const wTeam = sim.teams[winnerSide];
   const lSide = winnerSide === 'BLUE' ? 'RED' : 'BLUE';
   const lTeam = sim.teams[lSide];
+
+  // LOL 物理守恒法则：拆毁基地水晶前至少必须先推平 1 条线（外塔+二塔+高地塔）+ 双门牙塔 = 至少 5 座塔（常规 30 分钟+ 对局至少 ≥7 座塔）；
+  // 同时非 50 滴血极限换家局时，败方推塔数上限为 10 座（防止出现败方 11 塔胜方 4 塔的荒诞穿帮！）
+  const minWinTowers = (sim.minute || 30) >= 30 ? 7 : 5;
+  wTeam.towers = Math.min(11, Math.max(wTeam.towers || 0, minWinTowers));
+  if (sim.specialEnding !== 'NEXUS_50HP') {
+    lTeam.towers = Math.min(10, lTeam.towers || 0);
+  }
 
   let bestWinner = null;
   let bestWinScore = -1;

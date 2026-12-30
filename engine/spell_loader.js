@@ -11,32 +11,46 @@ const SPELL_ICON_URL = (file) => `https://ddragon.leagueoflegends.com/cdn/${DDRA
 const FALLBACK_FLASH = `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VER}/img/spell/SummonerFlash.png`;
 
 const spellCache = new Map();
+const inflightFetches = new Map();
 
 export async function fetchChampionSpells(champId) {
   if (!champId) return getFallbackSpells();
   if (spellCache.has(champId)) return spellCache.get(champId);
   if (typeof fetch !== 'function') return getFallbackSpells();
+  if (inflightFetches.has(champId)) return inflightFetches.get(champId);
 
-  try {
-    const resp = await fetch(CHAMP_DETAIL_URL(champId));
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const json = await resp.json();
-    const raw = json?.data?.[champId]?.spells || [];
-    const keys = ['Q', 'W', 'E', 'R'];
-    const parsed = raw.slice(0, 4).map((sp, i) => ({
-      key: keys[i],
-      name: sp.name || `${keys[i]}技能`,
-      icon: sp.image?.full ? SPELL_ICON_URL(sp.image.full) : FALLBACK_FLASH,
-    }));
-    if (parsed.length === 4) {
-      spellCache.set(champId, parsed);
-      return parsed;
+  const req = (async () => {
+    let ctrl = null;
+    let tid = null;
+    try {
+      if (typeof AbortController !== 'undefined') {
+        ctrl = new AbortController();
+        tid = setTimeout(() => ctrl.abort(), 5000);
+      }
+      const resp = await fetch(CHAMP_DETAIL_URL(champId), ctrl ? { signal: ctrl.signal } : undefined);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      const raw = json?.data?.[champId]?.spells || [];
+      const keys = ['Q', 'W', 'E', 'R'];
+      const parsed = raw.slice(0, 4).map((sp, i) => ({
+        key: keys[i],
+        name: sp.name || `${keys[i]}技能`,
+        icon: sp.image?.full ? SPELL_ICON_URL(sp.image.full) : FALLBACK_FLASH,
+      }));
+      if (parsed.length === 4) {
+        spellCache.set(champId, parsed);
+        return parsed;
+      }
+    } catch (_) {
+      // 网络抖动失败时不写入永久缓存，允许后续重试
+    } finally {
+      if (tid) clearTimeout(tid);
+      inflightFetches.delete(champId);
     }
-  } catch (_) {}
-
-  const fb = getFallbackSpells();
-  spellCache.set(champId, fb);
-  return fb;
+    return getFallbackSpells();
+  })();
+  inflightFetches.set(champId, req);
+  return req;
 }
 
 export async function preloadMatchSpells(champIds = [], seasonNum = 16) {

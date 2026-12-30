@@ -87,7 +87,7 @@ export function getEffectiveItemTier(item, seasonNum = 15) {
 }
 
 export function getSeasonShopItems(seasonNum = 15) {
-  const s = Number(seasonNum) || 15;
+  const s = Math.min(16, Math.max(1, Number(seasonNum) || 15));
   return SHOP_ITEMS.filter(
     (it) =>
       s >= (it.fromS || 1) &&
@@ -132,6 +132,10 @@ export function buyShopItem(inventoryIds = [], gold = 0, itemId, opts = {}) {
   const item = SHOP_ITEMS_BY_ID[String(itemId)];
   if (!item) return { ok: false, reason: '装备不存在' };
   const seasonNum = Number(opts.seasonNum) || 15;
+  const effSeason = Math.min(16, Math.max(1, seasonNum));
+  if (effSeason < (item.fromS || 1) || effSeason > (item.toS || 16) || (item.excludedSeasons || []).includes(effSeason)) {
+    return { ok: false, reason: `【时代商店校验】「${item.name}」在 S${seasonNum} 版本尚未上线或已移除！` };
+  }
   if (item.requiresFeatsQuest && !opts.featsUnlocked) {
     return { ok: false, reason: '【先机任务未完成】三阶进化鞋需比赛 ≥20 分钟（第 3 阶段）且持有 ≥2 件传说装后解锁！' };
   }
@@ -143,9 +147,21 @@ export function buyShopItem(inventoryIds = [], gold = 0, itemId, opts = {}) {
       return { ok: false, reason: `【S11–S13 神话限购】已持有神话装备「${ownedName}」，每位英雄仅限装备 1 件神话装！` };
     }
   }
+  // 唯一鞋类与唯一成装校验（防止刷买 6 双鞋或 6 件同款传说装无限叠加战力；消耗品除外）
+  const isConsumable = item.category === 'consumable' || Boolean(item.flags?.isControlWard || item.flags?.isElixir);
+  const isBootItem = item.category === 'boots' || /^3006$|^3009$|^3020$|^3047$|^3111$|^3117$|^3158$|^3010$|^3013$|^3170$|^3171$|^3172$|^3173$|^3174$|^3175$|^3176$/.test(String(item.id));
   const { cost, consumedIndices } = calcEffectiveItemCost(item, inventoryIds);
   if (gold < cost) return { ok: false, reason: `金币不足（还差 ${cost - gold}G）` };
   const nextInv = inventoryIds.filter((_, i) => !consumedIndices.includes(i));
+  if (isBootItem && nextInv.some((id) => {
+    const o = SHOP_ITEMS_BY_ID[String(id)];
+    return o && (o.category === 'boots' || /^3006$|^3009$|^3020$|^3047$|^3111$|^3117$|^3158$|^3170$|^3171$|^3172$|^3173$|^3174$|^3175$|^3176$/.test(String(o.id)));
+  })) {
+    return { ok: false, reason: '【唯一装备】已持有鞋子，每位英雄仅可装备 1 双鞋！' };
+  }
+  if (!isConsumable && (Number(item.cost) || 0) >= 1800 && nextInv.includes(String(item.id))) {
+    return { ok: false, reason: `【唯一传说装】已持有「${item.name}」，不可重复购买同款成装！` };
+  }
   if (nextInv.length >= 6) return { ok: false, reason: '装备栏已满（6/6），请先出售旧装备或合成大件' };
   nextInv.push(item.id);
   return { ok: true, inventoryIds: nextInv, gold: gold - cost, spent: cost, item };
@@ -160,10 +176,15 @@ export function sellShopItem(inventoryIds = [], gold = 0, slotIndex) {
   return { ok: true, inventoryIds: nextInv, gold: gold + refund, refund, item };
 }
 
-export function getRecommendedItemIds(role = 'MID', archetype = 'balanced', seasonNum = 15) {
+const AD_MID_CHAMP_IDS = new Set([
+  'Yasuo', 'Yone', 'Corki', 'Smolder', 'Akshan', 'Talon', 'Naafiri', 'Zed', 'Qiyana', 'Jayce', 'Tristana', 'Lucian', 'Irelia', 'Pantheon', 'Tryndamere',
+]);
+
+export function getRecommendedItemIds(role = 'MID', archetype = 'balanced', seasonNum = 15, champId = '') {
   const valid = new Set(getSeasonShopItems(seasonNum).map((x) => String(x.id)));
+  const isAdMid = role === 'MID' && AD_MID_CHAMP_IDS.has(String(champId || ''));
   let base;
-  if (role === 'ADC') {
+  if (role === 'ADC' || (isAdMid && ['Yasuo', 'Yone', 'Corki', 'Smolder', 'Akshan', 'Tristana', 'Lucian'].includes(String(champId || '')))) {
     base = ['1055', '2003', '2055', '3006', '6672', '3031', '3036', '3026', '3072', '3140', '2140'];
   } else if (role === 'SUP') {
     base = seasonNum <= 3
@@ -171,11 +192,11 @@ export function getRecommendedItemIds(role = 'MID', archetype = 'balanced', seas
       : seasonNum === 7
       ? ['3865', '2055', '3158', '3504', '3107', '3190']
       : ['3865', '2055', '3158', '3190', '3109', '3107', '3222'];
-  } else if (role === 'MID' && archetype !== 'assassin') {
+  } else if (role === 'MID' && archetype !== 'assassin' && !isAdMid) {
     base = seasonNum <= 4
       ? ['1056', '2003', '2055', '3020', '3128', '3089', '3157', '3135', '2139']
       : ['1056', '2003', '2055', '3020', '6655', '4645', '3157', '3089', '3135', '2139'];
-  } else if (archetype === 'assassin') {
+  } else if (archetype === 'assassin' || isAdMid) {
     base = ['1036', '2003', '2055', '3111', '3142', '6692', '6694', '3026', '3156', '2140'];
   } else if (archetype === 'engage') {
     base = ['1054', '2003', '2055', '3047', '3068', '3075', '3143', '2504', '2138'];

@@ -1,0 +1,2776 @@
+{
+  "version": "3.0.0",
+  "seasons": {
+    "S1": [
+      {
+        "tag": "FNC",
+        "fullName": "FNC",
+        "region": "LEC",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "FNC_TOP",
+          "JUG": "FNC_JUG",
+          "MID": "FNC_MID",
+          "ADC": "FNC_ADC",
+          "SUP": "FNC_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      }
+    ],
+    "S2": [
+      {
+        "tag": "FROST",
+        "fullName": "Azubu Frost（CJ Entus Frost）",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "FROST_TOP",
+          "JUG": "FROST_JUG",
+          "MID": "FROST_MID",
+          "ADC": "FROST_ADC",
+          "SUP": "FROST_SUP"
+        }
+      },
+      {
+        "tag": "BLAZE",
+        "fullName": "BLAZE",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "BLAZE_TOP",
+          "JUG": "BLAZE_JUG",
+          "MID": "BLAZE_MID",
+          "ADC": "BLAZE_ADC",
+          "SUP": "BLAZE_SUP"
+        }
+      },
+      {
+        "tag": "NJS",
+        "fullName": "NJS",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "NJS_TOP",
+          "JUG": "NJS_JUG",
+          "MID": "NJS_MID",
+          "ADC": "NJS_ADC",
+          "SUP": "NJS_SUP"
+        }
+      },
+      {
+        "tag": "NJWS",
+        "fullName": "NJWS",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "NJWS_TOP",
+          "JUG": "NJWS_JUG",
+          "MID": "NJWS_MID",
+          "ADC": "NJWS_ADC",
+          "SUP": "NJWS_SUP"
+        }
+      },
+      {
+        "tag": "FNC",
+        "fullName": "FNC",
+        "region": "LEC",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "FNC_TOP",
+          "JUG": "FNC_JUG",
+          "MID": "FNC_MID",
+          "ADC": "FNC_ADC",
+          "SUP": "FNC_SUP"
+        }
+      },
+      {
+        "tag": "CLG_EU",
+        "fullName": "CLG_EU",
+        "region": "LEC",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "CLG_EU_TOP",
+          "JUG": "CLG_EU_JUG",
+          "MID": "CLG_EU_MID",
+          "ADC": "CLG_EU_ADC",
+          "SUP": "CLG_EU_SUP"
+        }
+      },
+      {
+        "tag": "AAA",
+        "fullName": "against All authority（aAa）",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "AAA_TOP",
+          "JUG": "AAA_JUG",
+          "MID": "AAA_MID",
+          "ADC": "AAA_ADC",
+          "SUP": "AAA_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "CLG",
+        "fullName": "Counter Logic Gaming（CLG 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CLG_TOP",
+          "JUG": "CLG_JUG",
+          "MID": "CLG_MID",
+          "ADC": "CLG_ADC",
+          "SUP": "CLG_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      }
+    ],
+    "S3": [
+      {
+        "tag": "SSW",
+        "fullName": "SSW",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "SSW_TOP",
+          "JUG": "SSW_JUG",
+          "MID": "SSW_MID",
+          "ADC": "SSW_ADC",
+          "SUP": "SSW_SUP"
+        }
+      },
+      {
+        "tag": "SSB",
+        "fullName": "Samsung Blue（三星蓝）",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "SSB_TOP",
+          "JUG": "SSB_JUG",
+          "MID": "SSB_MID",
+          "ADC": "SSB_ADC",
+          "SUP": "SSB_SUP"
+        }
+      },
+      {
+        "tag": "KT",
+        "fullName": "KT Rolster（KT 电子竞技俱乐部）",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "KT_TOP",
+          "JUG": "KT_JUG",
+          "MID": "KT_MID",
+          "ADC": "KT_ADC",
+          "SUP": "KT_SUP"
+        }
+      },
+      {
+        "tag": "CJ",
+        "fullName": "CJ",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CJ_TOP",
+          "JUG": "CJ_JUG",
+          "MID": "CJ_MID",
+          "ADC": "CJ_ADC",
+          "SUP": "CJ_SUP"
+        }
+      },
+      {
+        "tag": "NJS",
+        "fullName": "NJS",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "NJS_TOP",
+          "JUG": "NJS_JUG",
+          "MID": "NJS_MID",
+          "ADC": "NJS_ADC",
+          "SUP": "NJS_SUP"
+        }
+      },
+      {
+        "tag": "NJWS",
+        "fullName": "NJWS",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "NJWS_TOP",
+          "JUG": "NJWS_JUG",
+          "MID": "NJWS_MID",
+          "ADC": "NJWS_ADC",
+          "SUP": "NJWS_SUP"
+        }
+      },
+      {
+        "tag": "FNC",
+        "fullName": "FNC",
+        "region": "LEC",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "FNC_TOP",
+          "JUG": "FNC_JUG",
+          "MID": "FNC_MID",
+          "ADC": "FNC_ADC",
+          "SUP": "FNC_SUP"
+        }
+      },
+      {
+        "tag": "GMB",
+        "fullName": "GMB",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "GMB_TOP",
+          "JUG": "GMB_JUG",
+          "MID": "GMB_MID",
+          "ADC": "GMB_ADC",
+          "SUP": "GMB_SUP"
+        }
+      },
+      {
+        "tag": "AAA",
+        "fullName": "against All authority（aAa）",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "AAA_TOP",
+          "JUG": "AAA_JUG",
+          "MID": "AAA_MID",
+          "ADC": "AAA_ADC",
+          "SUP": "AAA_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "CLG",
+        "fullName": "Counter Logic Gaming（CLG 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CLG_TOP",
+          "JUG": "CLG_JUG",
+          "MID": "CLG_MID",
+          "ADC": "CLG_ADC",
+          "SUP": "CLG_SUP"
+        }
+      },
+      {
+        "tag": "C9",
+        "fullName": "C9",
+        "region": "LCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "C9_TOP",
+          "JUG": "C9_JUG",
+          "MID": "C9_MID",
+          "ADC": "C9_ADC",
+          "SUP": "C9_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "TPA",
+        "fullName": "Taipei Assassins（台北暗杀星）",
+        "region": "PCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "TPA_TOP",
+          "JUG": "TPA_JUG",
+          "MID": "TPA_MID",
+          "ADC": "TPA_ADC",
+          "SUP": "TPA_SUP"
+        }
+      },
+      {
+        "tag": "AHQ",
+        "fullName": "ahq e-Sports Club（ahq 电竞俱乐部）",
+        "region": "PCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "AHQ_TOP",
+          "JUG": "AHQ_JUG",
+          "MID": "AHQ_MID",
+          "ADC": "AHQ_ADC",
+          "SUP": "AHQ_SUP"
+        }
+      }
+    ],
+    "S4": [
+      {
+        "tag": "SKT",
+        "fullName": "SKT",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "SKT_TOP",
+          "JUG": "SKT_JUG",
+          "MID": "SKT_MID",
+          "ADC": "SKT_ADC",
+          "SUP": "SKT_SUP"
+        }
+      },
+      {
+        "tag": "KT",
+        "fullName": "KT Rolster（KT 电子竞技俱乐部）",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "KT_TOP",
+          "JUG": "KT_JUG",
+          "MID": "KT_MID",
+          "ADC": "KT_ADC",
+          "SUP": "KT_SUP"
+        }
+      },
+      {
+        "tag": "CJ",
+        "fullName": "CJ",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CJ_TOP",
+          "JUG": "CJ_JUG",
+          "MID": "CJ_MID",
+          "ADC": "CJ_ADC",
+          "SUP": "CJ_SUP"
+        }
+      },
+      {
+        "tag": "NJS",
+        "fullName": "NJS",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "NJS_TOP",
+          "JUG": "NJS_JUG",
+          "MID": "NJS_MID",
+          "ADC": "NJS_ADC",
+          "SUP": "NJS_SUP"
+        }
+      },
+      {
+        "tag": "NJWS",
+        "fullName": "NJWS",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "NJWS_TOP",
+          "JUG": "NJWS_JUG",
+          "MID": "NJWS_MID",
+          "ADC": "NJWS_ADC",
+          "SUP": "NJWS_SUP"
+        }
+      },
+      {
+        "tag": "JAG",
+        "fullName": "Jin Air Green Wings（真航空绿翼 / 飞机队）",
+        "region": "LCK",
+        "tier": "中游",
+        "roster": {
+          "TOP": "JAG_TOP",
+          "JUG": "JAG_JUG",
+          "MID": "JAG_MID",
+          "ADC": "JAG_ADC",
+          "SUP": "JAG_SUP"
+        }
+      },
+      {
+        "tag": "FNC",
+        "fullName": "FNC",
+        "region": "LEC",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "FNC_TOP",
+          "JUG": "FNC_JUG",
+          "MID": "FNC_MID",
+          "ADC": "FNC_ADC",
+          "SUP": "FNC_SUP"
+        }
+      },
+      {
+        "tag": "GMB",
+        "fullName": "GMB",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "GMB_TOP",
+          "JUG": "GMB_JUG",
+          "MID": "GMB_MID",
+          "ADC": "GMB_ADC",
+          "SUP": "GMB_SUP"
+        }
+      },
+      {
+        "tag": "ALL",
+        "fullName": "Alliance（ALL 电子竞技俱乐部）",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "ALL_TOP",
+          "JUG": "ALL_JUG",
+          "MID": "ALL_MID",
+          "ADC": "ALL_ADC",
+          "SUP": "ALL_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "CLG",
+        "fullName": "Counter Logic Gaming（CLG 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CLG_TOP",
+          "JUG": "CLG_JUG",
+          "MID": "CLG_MID",
+          "ADC": "CLG_ADC",
+          "SUP": "CLG_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "FW",
+        "fullName": "FW",
+        "region": "PCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "FW_TOP",
+          "JUG": "FW_JUG",
+          "MID": "FW_MID",
+          "ADC": "FW_ADC",
+          "SUP": "FW_SUP"
+        }
+      }
+    ],
+    "S5": [
+      {
+        "tag": "SSG",
+        "fullName": "Samsung Galaxy（三星电子竞技俱乐部）",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "SSG_TOP",
+          "JUG": "SSG_JUG",
+          "MID": "SSG_MID",
+          "ADC": "SSG_ADC",
+          "SUP": "SSG_SUP"
+        }
+      },
+      {
+        "tag": "CJ",
+        "fullName": "CJ",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CJ_TOP",
+          "JUG": "CJ_JUG",
+          "MID": "CJ_MID",
+          "ADC": "CJ_ADC",
+          "SUP": "CJ_SUP"
+        }
+      },
+      {
+        "tag": "NJS",
+        "fullName": "NJS",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "NJS_TOP",
+          "JUG": "NJS_JUG",
+          "MID": "NJS_MID",
+          "ADC": "NJS_ADC",
+          "SUP": "NJS_SUP"
+        }
+      },
+      {
+        "tag": "JAG",
+        "fullName": "Jin Air Green Wings（真航空绿翼 / 飞机队）",
+        "region": "LCK",
+        "tier": "中游",
+        "roster": {
+          "TOP": "JAG_TOP",
+          "JUG": "JAG_JUG",
+          "MID": "JAG_MID",
+          "ADC": "JAG_ADC",
+          "SUP": "JAG_SUP"
+        }
+      },
+      {
+        "tag": "FNC",
+        "fullName": "FNC",
+        "region": "LEC",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "FNC_TOP",
+          "JUG": "FNC_JUG",
+          "MID": "FNC_MID",
+          "ADC": "FNC_ADC",
+          "SUP": "FNC_SUP"
+        }
+      },
+      {
+        "tag": "GMB",
+        "fullName": "GMB",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "GMB_TOP",
+          "JUG": "GMB_JUG",
+          "MID": "GMB_MID",
+          "ADC": "GMB_ADC",
+          "SUP": "GMB_SUP"
+        }
+      },
+      {
+        "tag": "ALL",
+        "fullName": "Alliance（ALL 电子竞技俱乐部）",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "ALL_TOP",
+          "JUG": "ALL_JUG",
+          "MID": "ALL_MID",
+          "ADC": "ALL_ADC",
+          "SUP": "ALL_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "H2K",
+        "fullName": "H2k-Gaming（H2K）",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "H2K_TOP",
+          "JUG": "H2K_JUG",
+          "MID": "H2K_MID",
+          "ADC": "H2K_ADC",
+          "SUP": "H2K_SUP"
+        }
+      },
+      {
+        "tag": "OG",
+        "fullName": "OG",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "OG_TOP",
+          "JUG": "OG_JUG",
+          "MID": "OG_MID",
+          "ADC": "OG_ADC",
+          "SUP": "OG_SUP"
+        }
+      },
+      {
+        "tag": "UOL",
+        "fullName": "UOL",
+        "region": "LEC",
+        "tier": "黑马",
+        "roster": {
+          "TOP": "UOL_TOP",
+          "JUG": "UOL_JUG",
+          "MID": "UOL_MID",
+          "ADC": "UOL_ADC",
+          "SUP": "UOL_SUP"
+        }
+      },
+      {
+        "tag": "C9",
+        "fullName": "C9",
+        "region": "LCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "C9_TOP",
+          "JUG": "C9_JUG",
+          "MID": "C9_MID",
+          "ADC": "C9_ADC",
+          "SUP": "C9_SUP"
+        }
+      },
+      {
+        "tag": "TL",
+        "fullName": "TL",
+        "region": "LCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "TL_TOP",
+          "JUG": "TL_JUG",
+          "MID": "TL_MID",
+          "ADC": "TL_ADC",
+          "SUP": "TL_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "TPA",
+        "fullName": "Taipei Assassins（台北暗杀星）",
+        "region": "PCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "TPA_TOP",
+          "JUG": "TPA_JUG",
+          "MID": "TPA_MID",
+          "ADC": "TPA_ADC",
+          "SUP": "TPA_SUP"
+        }
+      },
+      {
+        "tag": "HKA",
+        "fullName": "Hong Kong Attitude（香港态度）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "HKA_TOP",
+          "JUG": "HKA_JUG",
+          "MID": "HKA_MID",
+          "ADC": "HKA_ADC",
+          "SUP": "HKA_SUP"
+        }
+      }
+    ],
+    "S6": [
+      {
+        "tag": "CJ",
+        "fullName": "CJ",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CJ_TOP",
+          "JUG": "CJ_JUG",
+          "MID": "CJ_MID",
+          "ADC": "CJ_ADC",
+          "SUP": "CJ_SUP"
+        }
+      },
+      {
+        "tag": "MVP",
+        "fullName": "MVP（韩国 MVP 电子竞技俱乐部）",
+        "region": "LCK",
+        "tier": "中游",
+        "roster": {
+          "TOP": "MVP_TOP",
+          "JUG": "MVP_JUG",
+          "MID": "MVP_MID",
+          "ADC": "MVP_ADC",
+          "SUP": "MVP_SUP"
+        }
+      },
+      {
+        "tag": "FNC",
+        "fullName": "FNC",
+        "region": "LEC",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "FNC_TOP",
+          "JUG": "FNC_JUG",
+          "MID": "FNC_MID",
+          "ADC": "FNC_ADC",
+          "SUP": "FNC_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "OG",
+        "fullName": "OG",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "OG_TOP",
+          "JUG": "OG_JUG",
+          "MID": "OG_MID",
+          "ADC": "OG_ADC",
+          "SUP": "OG_SUP"
+        }
+      },
+      {
+        "tag": "UOL",
+        "fullName": "UOL",
+        "region": "LEC",
+        "tier": "黑马",
+        "roster": {
+          "TOP": "UOL_TOP",
+          "JUG": "UOL_JUG",
+          "MID": "UOL_MID",
+          "ADC": "UOL_ADC",
+          "SUP": "UOL_SUP"
+        }
+      },
+      {
+        "tag": "VIT",
+        "fullName": "VIT",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "VIT_TOP",
+          "JUG": "VIT_JUG",
+          "MID": "VIT_MID",
+          "ADC": "VIT_ADC",
+          "SUP": "VIT_SUP"
+        }
+      },
+      {
+        "tag": "TL",
+        "fullName": "TL",
+        "region": "LCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "TL_TOP",
+          "JUG": "TL_JUG",
+          "MID": "TL_MID",
+          "ADC": "TL_ADC",
+          "SUP": "TL_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "IMT",
+        "fullName": "Immortals（IMT 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "IMT_TOP",
+          "JUG": "IMT_JUG",
+          "MID": "IMT_MID",
+          "ADC": "IMT_ADC",
+          "SUP": "IMT_SUP"
+        }
+      },
+      {
+        "tag": "TPA",
+        "fullName": "Taipei Assassins（台北暗杀星）",
+        "region": "PCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "TPA_TOP",
+          "JUG": "TPA_JUG",
+          "MID": "TPA_MID",
+          "ADC": "TPA_ADC",
+          "SUP": "TPA_SUP"
+        }
+      },
+      {
+        "tag": "JT",
+        "fullName": "J Team（J 战队）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "JT_TOP",
+          "JUG": "JT_JUG",
+          "MID": "JT_MID",
+          "ADC": "JT_ADC",
+          "SUP": "JT_SUP"
+        }
+      },
+      {
+        "tag": "HKA",
+        "fullName": "Hong Kong Attitude（香港态度）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "HKA_TOP",
+          "JUG": "HKA_JUG",
+          "MID": "HKA_MID",
+          "ADC": "HKA_ADC",
+          "SUP": "HKA_SUP"
+        }
+      },
+      {
+        "tag": "FOX",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "kfo",
+          "JUG": "Hard",
+          "MID": "Froggen",
+          "ADC": "Keith",
+          "SUP": "BIG"
+        }
+      }
+    ],
+    "S7": [
+      {
+        "tag": "ROX",
+        "fullName": "ROX Tigers（ROX 老虎队）",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "ROX_TOP",
+          "JUG": "ROX_JUG",
+          "MID": "ROX_MID",
+          "ADC": "ROX_ADC",
+          "SUP": "ROX_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "H2K",
+        "fullName": "H2k-Gaming（H2K）",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "H2K_TOP",
+          "JUG": "H2K_JUG",
+          "MID": "H2K_MID",
+          "ADC": "H2K_ADC",
+          "SUP": "H2K_SUP"
+        }
+      },
+      {
+        "tag": "OG",
+        "fullName": "OG",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "OG_TOP",
+          "JUG": "OG_JUG",
+          "MID": "OG_MID",
+          "ADC": "OG_ADC",
+          "SUP": "OG_SUP"
+        }
+      },
+      {
+        "tag": "UOL",
+        "fullName": "UOL",
+        "region": "LEC",
+        "tier": "黑马",
+        "roster": {
+          "TOP": "UOL_TOP",
+          "JUG": "UOL_JUG",
+          "MID": "UOL_MID",
+          "ADC": "UOL_ADC",
+          "SUP": "UOL_SUP"
+        }
+      },
+      {
+        "tag": "VIT",
+        "fullName": "VIT",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "VIT_TOP",
+          "JUG": "VIT_JUG",
+          "MID": "VIT_MID",
+          "ADC": "VIT_ADC",
+          "SUP": "VIT_SUP"
+        }
+      },
+      {
+        "tag": "SPY",
+        "fullName": "Splyce（MAD Lions 前身）",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SPY_TOP",
+          "JUG": "SPY_JUG",
+          "MID": "SPY_MID",
+          "ADC": "SPY_ADC",
+          "SUP": "SPY_SUP"
+        }
+      },
+      {
+        "tag": "CLG",
+        "fullName": "Counter Logic Gaming（CLG 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CLG_TOP",
+          "JUG": "CLG_JUG",
+          "MID": "CLG_MID",
+          "ADC": "CLG_ADC",
+          "SUP": "CLG_SUP"
+        }
+      },
+      {
+        "tag": "TL",
+        "fullName": "TL",
+        "region": "LCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "TL_TOP",
+          "JUG": "TL_JUG",
+          "MID": "TL_MID",
+          "ADC": "TL_ADC",
+          "SUP": "TL_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "FLY",
+        "fullName": "FLY",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "FLY_TOP",
+          "JUG": "FLY_JUG",
+          "MID": "FLY_MID",
+          "ADC": "FLY_ADC",
+          "SUP": "FLY_SUP"
+        }
+      },
+      {
+        "tag": "AHQ",
+        "fullName": "ahq e-Sports Club（ahq 电竞俱乐部）",
+        "region": "PCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "AHQ_TOP",
+          "JUG": "AHQ_JUG",
+          "MID": "AHQ_MID",
+          "ADC": "AHQ_ADC",
+          "SUP": "AHQ_SUP"
+        }
+      },
+      {
+        "tag": "JT",
+        "fullName": "J Team（J 战队）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "JT_TOP",
+          "JUG": "JT_JUG",
+          "MID": "JT_MID",
+          "ADC": "JT_ADC",
+          "SUP": "JT_SUP"
+        }
+      },
+      {
+        "tag": "HKA",
+        "fullName": "Hong Kong Attitude（香港态度）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "HKA_TOP",
+          "JUG": "HKA_JUG",
+          "MID": "HKA_MID",
+          "ADC": "HKA_ADC",
+          "SUP": "HKA_SUP"
+        }
+      },
+      {
+        "tag": "FOX",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "Looper",
+          "JUG": "Akaadian",
+          "MID": "Froggen",
+          "ADC": "Keith",
+          "SUP": "Gate"
+        }
+      }
+    ],
+    "S8": [
+      {
+        "tag": "GEN",
+        "fullName": "GEN",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "GEN_TOP",
+          "JUG": "GEN_JUG",
+          "MID": "GEN_MID",
+          "ADC": "GEN_ADC",
+          "SUP": "GEN_SUP"
+        }
+      },
+      {
+        "tag": "AF",
+        "fullName": "AF",
+        "region": "LCK",
+        "tier": "中游",
+        "roster": {
+          "TOP": "AF_TOP",
+          "JUG": "AF_JUG",
+          "MID": "AF_MID",
+          "ADC": "AF_ADC",
+          "SUP": "AF_SUP"
+        }
+      },
+      {
+        "tag": "GRF",
+        "fullName": "GRF",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "GRF_TOP",
+          "JUG": "GRF_JUG",
+          "MID": "GRF_MID",
+          "ADC": "GRF_ADC",
+          "SUP": "GRF_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "H2K",
+        "fullName": "H2k-Gaming（H2K）",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "H2K_TOP",
+          "JUG": "H2K_JUG",
+          "MID": "H2K_MID",
+          "ADC": "H2K_ADC",
+          "SUP": "H2K_SUP"
+        }
+      },
+      {
+        "tag": "OG",
+        "fullName": "OG",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "OG_TOP",
+          "JUG": "OG_JUG",
+          "MID": "OG_MID",
+          "ADC": "OG_ADC",
+          "SUP": "OG_SUP"
+        }
+      },
+      {
+        "tag": "UOL",
+        "fullName": "UOL",
+        "region": "LEC",
+        "tier": "黑马",
+        "roster": {
+          "TOP": "UOL_TOP",
+          "JUG": "UOL_JUG",
+          "MID": "UOL_MID",
+          "ADC": "UOL_ADC",
+          "SUP": "UOL_SUP"
+        }
+      },
+      {
+        "tag": "VIT",
+        "fullName": "VIT",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "VIT_TOP",
+          "JUG": "VIT_JUG",
+          "MID": "VIT_MID",
+          "ADC": "VIT_ADC",
+          "SUP": "VIT_SUP"
+        }
+      },
+      {
+        "tag": "SPY",
+        "fullName": "Splyce（MAD Lions 前身）",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SPY_TOP",
+          "JUG": "SPY_JUG",
+          "MID": "SPY_MID",
+          "ADC": "SPY_ADC",
+          "SUP": "SPY_SUP"
+        }
+      },
+      {
+        "tag": "MSF",
+        "fullName": "MSF",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "MSF_TOP",
+          "JUG": "MSF_JUG",
+          "MID": "MSF_MID",
+          "ADC": "MSF_ADC",
+          "SUP": "MSF_SUP"
+        }
+      },
+      {
+        "tag": "TSM",
+        "fullName": "Team SoloMid（TSM 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "TSM_TOP",
+          "JUG": "TSM_JUG",
+          "MID": "TSM_MID",
+          "ADC": "TSM_ADC",
+          "SUP": "TSM_SUP"
+        }
+      },
+      {
+        "tag": "CLG",
+        "fullName": "Counter Logic Gaming（CLG 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CLG_TOP",
+          "JUG": "CLG_JUG",
+          "MID": "CLG_MID",
+          "ADC": "CLG_ADC",
+          "SUP": "CLG_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "IMT",
+        "fullName": "Immortals（IMT 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "IMT_TOP",
+          "JUG": "IMT_JUG",
+          "MID": "IMT_MID",
+          "ADC": "IMT_ADC",
+          "SUP": "IMT_SUP"
+        }
+      },
+      {
+        "tag": "FLY",
+        "fullName": "FLY",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "FLY_TOP",
+          "JUG": "FLY_JUG",
+          "MID": "FLY_MID",
+          "ADC": "FLY_ADC",
+          "SUP": "FLY_SUP"
+        }
+      },
+      {
+        "tag": "CG",
+        "fullName": "Clutch Gaming（火箭电竞）",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "CG_TOP",
+          "JUG": "CG_JUG",
+          "MID": "CG_MID",
+          "ADC": "CG_ADC",
+          "SUP": "CG_SUP"
+        }
+      },
+      {
+        "tag": "AHQ",
+        "fullName": "ahq e-Sports Club（ahq 电竞俱乐部）",
+        "region": "PCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "AHQ_TOP",
+          "JUG": "AHQ_JUG",
+          "MID": "AHQ_MID",
+          "ADC": "AHQ_ADC",
+          "SUP": "AHQ_SUP"
+        }
+      },
+      {
+        "tag": "JT",
+        "fullName": "J Team（J 战队）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "JT_TOP",
+          "JUG": "JT_JUG",
+          "MID": "JT_MID",
+          "ADC": "JT_ADC",
+          "SUP": "JT_SUP"
+        }
+      },
+      {
+        "tag": "HKA",
+        "fullName": "Hong Kong Attitude（香港态度）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "HKA_TOP",
+          "JUG": "HKA_JUG",
+          "MID": "HKA_MID",
+          "ADC": "HKA_ADC",
+          "SUP": "HKA_SUP"
+        }
+      },
+      {
+        "tag": "GAM",
+        "fullName": "GAM Esports（GAM 电子竞技俱乐部）",
+        "region": "PCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "GAM_TOP",
+          "JUG": "GAM_JUG",
+          "MID": "GAM_MID",
+          "ADC": "GAM_ADC",
+          "SUP": "GAM_SUP"
+        }
+      },
+      {
+        "tag": "FOX",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "Huni",
+          "JUG": "Dardoch",
+          "MID": "Fenix",
+          "ADC": "Altec",
+          "SUP": "Adrian"
+        }
+      }
+    ],
+    "S9": [
+      {
+        "tag": "GRF",
+        "fullName": "GRF",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "GRF_TOP",
+          "JUG": "GRF_JUG",
+          "MID": "GRF_MID",
+          "ADC": "GRF_ADC",
+          "SUP": "GRF_SUP"
+        }
+      },
+      {
+        "tag": "JAG",
+        "fullName": "Jin Air Green Wings（真航空绿翼 / 飞机队）",
+        "region": "LCK",
+        "tier": "中游",
+        "roster": {
+          "TOP": "JAG_TOP",
+          "JUG": "JAG_JUG",
+          "MID": "JAG_MID",
+          "ADC": "JAG_ADC",
+          "SUP": "JAG_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "OG",
+        "fullName": "OG",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "OG_TOP",
+          "JUG": "OG_JUG",
+          "MID": "OG_MID",
+          "ADC": "OG_ADC",
+          "SUP": "OG_SUP"
+        }
+      },
+      {
+        "tag": "VIT",
+        "fullName": "VIT",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "VIT_TOP",
+          "JUG": "VIT_JUG",
+          "MID": "VIT_MID",
+          "ADC": "VIT_ADC",
+          "SUP": "VIT_SUP"
+        }
+      },
+      {
+        "tag": "MSF",
+        "fullName": "MSF",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "MSF_TOP",
+          "JUG": "MSF_JUG",
+          "MID": "MSF_MID",
+          "ADC": "MSF_ADC",
+          "SUP": "MSF_SUP"
+        }
+      },
+      {
+        "tag": "RGE",
+        "fullName": "RGE",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "RGE_TOP",
+          "JUG": "RGE_JUG",
+          "MID": "RGE_MID",
+          "ADC": "RGE_ADC",
+          "SUP": "RGE_SUP"
+        }
+      },
+      {
+        "tag": "TSM",
+        "fullName": "Team SoloMid（TSM 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "TSM_TOP",
+          "JUG": "TSM_JUG",
+          "MID": "TSM_MID",
+          "ADC": "TSM_ADC",
+          "SUP": "TSM_SUP"
+        }
+      },
+      {
+        "tag": "CLG",
+        "fullName": "Counter Logic Gaming（CLG 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CLG_TOP",
+          "JUG": "CLG_JUG",
+          "MID": "CLG_MID",
+          "ADC": "CLG_ADC",
+          "SUP": "CLG_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "IMT",
+        "fullName": "Immortals（IMT 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "IMT_TOP",
+          "JUG": "IMT_JUG",
+          "MID": "IMT_MID",
+          "ADC": "IMT_ADC",
+          "SUP": "IMT_SUP"
+        }
+      },
+      {
+        "tag": "FLY",
+        "fullName": "FLY",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "FLY_TOP",
+          "JUG": "FLY_JUG",
+          "MID": "FLY_MID",
+          "ADC": "FLY_ADC",
+          "SUP": "FLY_SUP"
+        }
+      },
+      {
+        "tag": "100T",
+        "fullName": "100T",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "100T_TOP",
+          "JUG": "100T_JUG",
+          "MID": "100T_MID",
+          "ADC": "100T_ADC",
+          "SUP": "100T_SUP"
+        }
+      },
+      {
+        "tag": "FOX",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "Solo",
+          "JUG": "Rush",
+          "MID": "Fenix",
+          "ADC": "Apollo",
+          "SUP": "Hakuho"
+        }
+      }
+    ],
+    "S10": [
+      {
+        "tag": "GEN",
+        "fullName": "GEN",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "GEN_TOP",
+          "JUG": "GEN_JUG",
+          "MID": "GEN_MID",
+          "ADC": "GEN_ADC",
+          "SUP": "GEN_SUP"
+        }
+      },
+      {
+        "tag": "GRF",
+        "fullName": "GRF",
+        "region": "LCK",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "GRF_TOP",
+          "JUG": "GRF_JUG",
+          "MID": "GRF_MID",
+          "ADC": "GRF_ADC",
+          "SUP": "GRF_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "OG",
+        "fullName": "OG",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "OG_TOP",
+          "JUG": "OG_JUG",
+          "MID": "OG_MID",
+          "ADC": "OG_ADC",
+          "SUP": "OG_SUP"
+        }
+      },
+      {
+        "tag": "VIT",
+        "fullName": "VIT",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "VIT_TOP",
+          "JUG": "VIT_JUG",
+          "MID": "VIT_MID",
+          "ADC": "VIT_ADC",
+          "SUP": "VIT_SUP"
+        }
+      },
+      {
+        "tag": "MSF",
+        "fullName": "MSF",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "MSF_TOP",
+          "JUG": "MSF_JUG",
+          "MID": "MSF_MID",
+          "ADC": "MSF_ADC",
+          "SUP": "MSF_SUP"
+        }
+      },
+      {
+        "tag": "RGE",
+        "fullName": "RGE",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "RGE_TOP",
+          "JUG": "RGE_JUG",
+          "MID": "RGE_MID",
+          "ADC": "RGE_ADC",
+          "SUP": "RGE_SUP"
+        }
+      },
+      {
+        "tag": "CLG",
+        "fullName": "Counter Logic Gaming（CLG 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CLG_TOP",
+          "JUG": "CLG_JUG",
+          "MID": "CLG_MID",
+          "ADC": "CLG_ADC",
+          "SUP": "CLG_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "IMT",
+        "fullName": "Immortals（IMT 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "IMT_TOP",
+          "JUG": "IMT_JUG",
+          "MID": "IMT_MID",
+          "ADC": "IMT_ADC",
+          "SUP": "IMT_SUP"
+        }
+      },
+      {
+        "tag": "100T",
+        "fullName": "100T",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "100T_TOP",
+          "JUG": "100T_JUG",
+          "MID": "100T_MID",
+          "ADC": "100T_ADC",
+          "SUP": "100T_SUP"
+        }
+      },
+      {
+        "tag": "EG",
+        "fullName": "Evil Geniuses（EG）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "EG_TOP",
+          "JUG": "EG_JUG",
+          "MID": "EG_MID",
+          "ADC": "EG_ADC",
+          "SUP": "EG_SUP"
+        }
+      },
+      {
+        "tag": "AHQ",
+        "fullName": "ahq e-Sports Club（ahq 电竞俱乐部）",
+        "region": "PCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "AHQ_TOP",
+          "JUG": "AHQ_JUG",
+          "MID": "AHQ_MID",
+          "ADC": "AHQ_ADC",
+          "SUP": "AHQ_SUP"
+        }
+      },
+      {
+        "tag": "JT",
+        "fullName": "J Team（J 战队）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "JT_TOP",
+          "JUG": "JT_JUG",
+          "MID": "JT_MID",
+          "ADC": "JT_ADC",
+          "SUP": "JT_SUP"
+        }
+      },
+      {
+        "tag": "HKA",
+        "fullName": "Hong Kong Attitude（香港态度）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "HKA_TOP",
+          "JUG": "HKA_JUG",
+          "MID": "HKA_MID",
+          "ADC": "HKA_ADC",
+          "SUP": "HKA_SUP"
+        }
+      },
+      {
+        "tag": "GAM",
+        "fullName": "GAM Esports（GAM 电子竞技俱乐部）",
+        "region": "PCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "GAM_TOP",
+          "JUG": "GAM_JUG",
+          "MID": "GAM_MID",
+          "ADC": "GAM_ADC",
+          "SUP": "GAM_SUP"
+        }
+      }
+    ],
+    "S11": [
+      {
+        "tag": "GEN",
+        "fullName": "GEN",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "GEN_TOP",
+          "JUG": "GEN_JUG",
+          "MID": "GEN_MID",
+          "ADC": "GEN_ADC",
+          "SUP": "GEN_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "VIT",
+        "fullName": "VIT",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "VIT_TOP",
+          "JUG": "VIT_JUG",
+          "MID": "VIT_MID",
+          "ADC": "VIT_ADC",
+          "SUP": "VIT_SUP"
+        }
+      },
+      {
+        "tag": "MSF",
+        "fullName": "MSF",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "MSF_TOP",
+          "JUG": "MSF_JUG",
+          "MID": "MSF_MID",
+          "ADC": "MSF_ADC",
+          "SUP": "MSF_SUP"
+        }
+      },
+      {
+        "tag": "RGE",
+        "fullName": "RGE",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "RGE_TOP",
+          "JUG": "RGE_JUG",
+          "MID": "RGE_MID",
+          "ADC": "RGE_ADC",
+          "SUP": "RGE_SUP"
+        }
+      },
+      {
+        "tag": "TSM",
+        "fullName": "Team SoloMid（TSM 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "TSM_TOP",
+          "JUG": "TSM_JUG",
+          "MID": "TSM_MID",
+          "ADC": "TSM_ADC",
+          "SUP": "TSM_SUP"
+        }
+      },
+      {
+        "tag": "CLG",
+        "fullName": "Counter Logic Gaming（CLG 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CLG_TOP",
+          "JUG": "CLG_JUG",
+          "MID": "CLG_MID",
+          "ADC": "CLG_ADC",
+          "SUP": "CLG_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "IMT",
+        "fullName": "Immortals（IMT 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "IMT_TOP",
+          "JUG": "IMT_JUG",
+          "MID": "IMT_MID",
+          "ADC": "IMT_ADC",
+          "SUP": "IMT_SUP"
+        }
+      },
+      {
+        "tag": "FLY",
+        "fullName": "FLY",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "FLY_TOP",
+          "JUG": "FLY_JUG",
+          "MID": "FLY_MID",
+          "ADC": "FLY_ADC",
+          "SUP": "FLY_SUP"
+        }
+      },
+      {
+        "tag": "EG",
+        "fullName": "Evil Geniuses（EG）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "EG_TOP",
+          "JUG": "EG_JUG",
+          "MID": "EG_MID",
+          "ADC": "EG_ADC",
+          "SUP": "EG_SUP"
+        }
+      },
+      {
+        "tag": "JT",
+        "fullName": "J Team（J 战队）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "JT_TOP",
+          "JUG": "JT_JUG",
+          "MID": "JT_MID",
+          "ADC": "JT_ADC",
+          "SUP": "JT_SUP"
+        }
+      },
+      {
+        "tag": "HKA",
+        "fullName": "Hong Kong Attitude（香港态度）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "HKA_TOP",
+          "JUG": "HKA_JUG",
+          "MID": "HKA_MID",
+          "ADC": "HKA_ADC",
+          "SUP": "HKA_SUP"
+        }
+      },
+      {
+        "tag": "GAM",
+        "fullName": "GAM Esports（GAM 电子竞技俱乐部）",
+        "region": "PCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "GAM_TOP",
+          "JUG": "GAM_JUG",
+          "MID": "GAM_MID",
+          "ADC": "GAM_ADC",
+          "SUP": "GAM_SUP"
+        }
+      },
+      {
+        "tag": "MCX",
+        "fullName": "MCX",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "MCX_TOP",
+          "JUG": "MCX_JUG",
+          "MID": "MCX_MID",
+          "ADC": "MCX_ADC",
+          "SUP": "MCX_SUP"
+        }
+      }
+    ],
+    "S12": [
+      {
+        "tag": "GEN",
+        "fullName": "GEN",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "GEN_TOP",
+          "JUG": "GEN_JUG",
+          "MID": "GEN_MID",
+          "ADC": "GEN_ADC",
+          "SUP": "GEN_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "VIT",
+        "fullName": "VIT",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "VIT_TOP",
+          "JUG": "VIT_JUG",
+          "MID": "VIT_MID",
+          "ADC": "VIT_ADC",
+          "SUP": "VIT_SUP"
+        }
+      },
+      {
+        "tag": "MSF",
+        "fullName": "MSF",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "MSF_TOP",
+          "JUG": "MSF_JUG",
+          "MID": "MSF_MID",
+          "ADC": "MSF_ADC",
+          "SUP": "MSF_SUP"
+        }
+      },
+      {
+        "tag": "RGE",
+        "fullName": "RGE",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "RGE_TOP",
+          "JUG": "RGE_JUG",
+          "MID": "RGE_MID",
+          "ADC": "RGE_ADC",
+          "SUP": "RGE_SUP"
+        }
+      },
+      {
+        "tag": "BDS",
+        "fullName": "Team BDS",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "BDS_TOP",
+          "JUG": "BDS_JUG",
+          "MID": "BDS_MID",
+          "ADC": "BDS_ADC",
+          "SUP": "BDS_SUP"
+        }
+      },
+      {
+        "tag": "TSM",
+        "fullName": "Team SoloMid（TSM 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "TSM_TOP",
+          "JUG": "TSM_JUG",
+          "MID": "TSM_MID",
+          "ADC": "TSM_ADC",
+          "SUP": "TSM_SUP"
+        }
+      },
+      {
+        "tag": "CLG",
+        "fullName": "Counter Logic Gaming（CLG 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "CLG_TOP",
+          "JUG": "CLG_JUG",
+          "MID": "CLG_MID",
+          "ADC": "CLG_ADC",
+          "SUP": "CLG_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "IMT",
+        "fullName": "Immortals（IMT 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "IMT_TOP",
+          "JUG": "IMT_JUG",
+          "MID": "IMT_MID",
+          "ADC": "IMT_ADC",
+          "SUP": "IMT_SUP"
+        }
+      },
+      {
+        "tag": "FLY",
+        "fullName": "FLY",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "FLY_TOP",
+          "JUG": "FLY_JUG",
+          "MID": "FLY_MID",
+          "ADC": "FLY_ADC",
+          "SUP": "FLY_SUP"
+        }
+      },
+      {
+        "tag": "JT",
+        "fullName": "J Team（J 战队）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "JT_TOP",
+          "JUG": "JT_JUG",
+          "MID": "JT_MID",
+          "ADC": "JT_ADC",
+          "SUP": "JT_SUP"
+        }
+      }
+    ],
+    "S13": [
+      {
+        "tag": "GEN",
+        "fullName": "GEN",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "GEN_TOP",
+          "JUG": "GEN_JUG",
+          "MID": "GEN_MID",
+          "ADC": "GEN_ADC",
+          "SUP": "GEN_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "VIT",
+        "fullName": "VIT",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "VIT_TOP",
+          "JUG": "VIT_JUG",
+          "MID": "VIT_MID",
+          "ADC": "VIT_ADC",
+          "SUP": "VIT_SUP"
+        }
+      },
+      {
+        "tag": "RGE",
+        "fullName": "RGE",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "RGE_TOP",
+          "JUG": "RGE_JUG",
+          "MID": "RGE_MID",
+          "ADC": "RGE_ADC",
+          "SUP": "RGE_SUP"
+        }
+      },
+      {
+        "tag": "TH",
+        "fullName": "TH",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "TH_TOP",
+          "JUG": "TH_JUG",
+          "MID": "TH_MID",
+          "ADC": "TH_ADC",
+          "SUP": "TH_SUP"
+        }
+      },
+      {
+        "tag": "TSM",
+        "fullName": "Team SoloMid（TSM 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "TSM_TOP",
+          "JUG": "TSM_JUG",
+          "MID": "TSM_MID",
+          "ADC": "TSM_ADC",
+          "SUP": "TSM_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "IMT",
+        "fullName": "Immortals（IMT 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "IMT_TOP",
+          "JUG": "IMT_JUG",
+          "MID": "IMT_MID",
+          "ADC": "IMT_ADC",
+          "SUP": "IMT_SUP"
+        }
+      },
+      {
+        "tag": "FLY",
+        "fullName": "FLY",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "FLY_TOP",
+          "JUG": "FLY_JUG",
+          "MID": "FLY_MID",
+          "ADC": "FLY_ADC",
+          "SUP": "FLY_SUP"
+        }
+      },
+      {
+        "tag": "100T",
+        "fullName": "100T",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "100T_TOP",
+          "JUG": "100T_JUG",
+          "MID": "100T_MID",
+          "ADC": "100T_ADC",
+          "SUP": "100T_SUP"
+        }
+      },
+      {
+        "tag": "EG",
+        "fullName": "Evil Geniuses（EG）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "EG_TOP",
+          "JUG": "EG_JUG",
+          "MID": "EG_MID",
+          "ADC": "EG_ADC",
+          "SUP": "EG_SUP"
+        }
+      },
+      {
+        "tag": "JT",
+        "fullName": "J Team（J 战队）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "JT_TOP",
+          "JUG": "JT_JUG",
+          "MID": "JT_MID",
+          "ADC": "JT_ADC",
+          "SUP": "JT_SUP"
+        }
+      }
+    ],
+    "S14": [
+      {
+        "tag": "GEN",
+        "fullName": "GEN",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "GEN_TOP",
+          "JUG": "GEN_JUG",
+          "MID": "GEN_MID",
+          "ADC": "GEN_ADC",
+          "SUP": "GEN_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "VIT",
+        "fullName": "VIT",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "VIT_TOP",
+          "JUG": "VIT_JUG",
+          "MID": "VIT_MID",
+          "ADC": "VIT_ADC",
+          "SUP": "VIT_SUP"
+        }
+      },
+      {
+        "tag": "RGE",
+        "fullName": "RGE",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "RGE_TOP",
+          "JUG": "RGE_JUG",
+          "MID": "RGE_MID",
+          "ADC": "RGE_ADC",
+          "SUP": "RGE_SUP"
+        }
+      },
+      {
+        "tag": "BDS",
+        "fullName": "Team BDS",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "BDS_TOP",
+          "JUG": "BDS_JUG",
+          "MID": "BDS_MID",
+          "ADC": "BDS_ADC",
+          "SUP": "BDS_SUP"
+        }
+      },
+      {
+        "tag": "TH",
+        "fullName": "TH",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "TH_TOP",
+          "JUG": "TH_JUG",
+          "MID": "TH_MID",
+          "ADC": "TH_ADC",
+          "SUP": "TH_SUP"
+        }
+      },
+      {
+        "tag": "KC",
+        "fullName": "Karmine Corp（KC 电子竞技俱乐部）",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "KC_TOP",
+          "JUG": "KC_JUG",
+          "MID": "KC_MID",
+          "ADC": "KC_ADC",
+          "SUP": "KC_SUP"
+        }
+      },
+      {
+        "tag": "GX",
+        "fullName": "GX",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "GX_TOP",
+          "JUG": "GX_JUG",
+          "MID": "GX_MID",
+          "ADC": "GX_ADC",
+          "SUP": "GX_SUP"
+        }
+      },
+      {
+        "tag": "NRG",
+        "fullName": "NRG Esports（NRG 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "NRG_TOP",
+          "JUG": "NRG_JUG",
+          "MID": "NRG_MID",
+          "ADC": "NRG_ADC",
+          "SUP": "NRG_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "IMT",
+        "fullName": "Immortals（IMT 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "IMT_TOP",
+          "JUG": "IMT_JUG",
+          "MID": "IMT_MID",
+          "ADC": "IMT_ADC",
+          "SUP": "IMT_SUP"
+        }
+      },
+      {
+        "tag": "SR",
+        "fullName": "SR",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SR_TOP",
+          "JUG": "SR_JUG",
+          "MID": "SR_MID",
+          "ADC": "SR_ADC",
+          "SUP": "SR_SUP"
+        }
+      },
+      {
+        "tag": "JT",
+        "fullName": "J Team（J 战队）",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "JT_TOP",
+          "JUG": "JT_JUG",
+          "MID": "JT_MID",
+          "ADC": "JT_ADC",
+          "SUP": "JT_SUP"
+        }
+      },
+      {
+        "tag": "TSW",
+        "fullName": "Team Secret Whales",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "TSW_TOP",
+          "JUG": "TSW_JUG",
+          "MID": "TSW_MID",
+          "ADC": "TSW_ADC",
+          "SUP": "TSW_SUP"
+        }
+      },
+      {
+        "tag": "MVK",
+        "fullName": "MVK Esports",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "MVK_TOP",
+          "JUG": "MVK_JUG",
+          "MID": "MVK_MID",
+          "ADC": "MVK_ADC",
+          "SUP": "MVK_SUP"
+        }
+      }
+    ],
+    "S15": [
+      {
+        "tag": "GEN",
+        "fullName": "GEN",
+        "region": "LCK",
+        "tier": "顶级豪门",
+        "roster": {
+          "TOP": "GEN_TOP",
+          "JUG": "GEN_JUG",
+          "MID": "GEN_MID",
+          "ADC": "GEN_ADC",
+          "SUP": "GEN_SUP"
+        }
+      },
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "VIT",
+        "fullName": "VIT",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "VIT_TOP",
+          "JUG": "VIT_JUG",
+          "MID": "VIT_MID",
+          "ADC": "VIT_ADC",
+          "SUP": "VIT_SUP"
+        }
+      },
+      {
+        "tag": "RGE",
+        "fullName": "RGE",
+        "region": "LEC",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "RGE_TOP",
+          "JUG": "RGE_JUG",
+          "MID": "RGE_MID",
+          "ADC": "RGE_ADC",
+          "SUP": "RGE_SUP"
+        }
+      },
+      {
+        "tag": "BDS",
+        "fullName": "Team BDS",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "BDS_TOP",
+          "JUG": "BDS_JUG",
+          "MID": "BDS_MID",
+          "ADC": "BDS_ADC",
+          "SUP": "BDS_SUP"
+        }
+      },
+      {
+        "tag": "TH",
+        "fullName": "TH",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "TH_TOP",
+          "JUG": "TH_JUG",
+          "MID": "TH_MID",
+          "ADC": "TH_ADC",
+          "SUP": "TH_SUP"
+        }
+      },
+      {
+        "tag": "GX",
+        "fullName": "GX",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "GX_TOP",
+          "JUG": "GX_JUG",
+          "MID": "GX_MID",
+          "ADC": "GX_ADC",
+          "SUP": "GX_SUP"
+        }
+      },
+      {
+        "tag": "NRG",
+        "fullName": "NRG Esports（NRG 电子竞技俱乐部）",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "NRG_TOP",
+          "JUG": "NRG_JUG",
+          "MID": "NRG_MID",
+          "ADC": "NRG_ADC",
+          "SUP": "NRG_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "100T",
+        "fullName": "100T",
+        "region": "LCS",
+        "tier": "劲旅",
+        "roster": {
+          "TOP": "100T_TOP",
+          "JUG": "100T_JUG",
+          "MID": "100T_MID",
+          "ADC": "100T_ADC",
+          "SUP": "100T_SUP"
+        }
+      },
+      {
+        "tag": "SR",
+        "fullName": "SR",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SR_TOP",
+          "JUG": "SR_JUG",
+          "MID": "SR_MID",
+          "ADC": "SR_ADC",
+          "SUP": "SR_SUP"
+        }
+      },
+      {
+        "tag": "TSW",
+        "fullName": "Team Secret Whales",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "TSW_TOP",
+          "JUG": "TSW_JUG",
+          "MID": "TSW_MID",
+          "ADC": "TSW_ADC",
+          "SUP": "TSW_SUP"
+        }
+      },
+      {
+        "tag": "MVK",
+        "fullName": "MVK Esports",
+        "region": "PCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "MVK_TOP",
+          "JUG": "MVK_JUG",
+          "MID": "MVK_MID",
+          "ADC": "MVK_ADC",
+          "SUP": "MVK_SUP"
+        }
+      }
+    ],
+    "S16": [
+      {
+        "tag": "SK",
+        "fullName": "SK",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SK_TOP",
+          "JUG": "SK_JUG",
+          "MID": "SK_MID",
+          "ADC": "SK_ADC",
+          "SUP": "SK_SUP"
+        }
+      },
+      {
+        "tag": "VIT",
+        "fullName": "VIT",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "VIT_TOP",
+          "JUG": "VIT_JUG",
+          "MID": "VIT_MID",
+          "ADC": "VIT_ADC",
+          "SUP": "VIT_SUP"
+        }
+      },
+      {
+        "tag": "BDS",
+        "fullName": "Team BDS",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "BDS_TOP",
+          "JUG": "BDS_JUG",
+          "MID": "BDS_MID",
+          "ADC": "BDS_ADC",
+          "SUP": "BDS_SUP"
+        }
+      },
+      {
+        "tag": "TH",
+        "fullName": "TH",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "TH_TOP",
+          "JUG": "TH_JUG",
+          "MID": "TH_MID",
+          "ADC": "TH_ADC",
+          "SUP": "TH_SUP"
+        }
+      },
+      {
+        "tag": "GX",
+        "fullName": "GX",
+        "region": "LEC",
+        "tier": "中游",
+        "roster": {
+          "TOP": "GX_TOP",
+          "JUG": "GX_JUG",
+          "MID": "GX_MID",
+          "ADC": "GX_ADC",
+          "SUP": "GX_SUP"
+        }
+      },
+      {
+        "tag": "DIG",
+        "fullName": "DIG",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "DIG_TOP",
+          "JUG": "DIG_JUG",
+          "MID": "DIG_MID",
+          "ADC": "DIG_ADC",
+          "SUP": "DIG_SUP"
+        }
+      },
+      {
+        "tag": "SR",
+        "fullName": "SR",
+        "region": "LCS",
+        "tier": "中游",
+        "roster": {
+          "TOP": "SR_TOP",
+          "JUG": "SR_JUG",
+          "MID": "SR_MID",
+          "ADC": "SR_ADC",
+          "SUP": "SR_SUP"
+        }
+      }
+    ]
+  }
+}

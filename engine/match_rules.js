@@ -461,7 +461,7 @@ const STAR_OVR_BIAS = {
   viper: 6, keria: 6, zeus: 6, canyon: 6, deft: 5, scout: 5, xiaohu: 5, meiko: 5,
   ming: 5, jackeylove: 5, gumayusi: 5, showmaker: 5, kanavi: 5, tarzan: 5, tian: 5,
   doinb: 5, caps: 5, elk: 5, xun: 4, on: 4, gala: 5, crisp: 4, mlxg: 4, karsa: 4,
-  clearlove: 4, clearlove7: 4, pawN: 5, pawn: 5, mata: 6, imp: 5, smeb: 6, score: 5,
+  clearlove: 4, clearlove7: 4, pawn: 5, mata: 6, imp: 5, smeb: 6, score: 5,
   peanut: 4, bang: 5, wolf: 4, cuvee: 4, ambition: 4, corejj: 5, nuguri: 5, beryl: 5,
   kiin: 5, zeka: 5, oner: 4, doran: 3, delight: 4, flandre: 4, jiejie: 4, wei: 4,
   '369': 4, creme: 4, shanks: 4, hope: 3, kael: 4,

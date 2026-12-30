@@ -1,0 +1,1891 @@
+{
+  "version": "3.0.0",
+  "totalThemes": 138,
+  "totalAliases": 49,
+  "eraLineages": {
+    "T1": [
+      {
+        "maxYear": 2019,
+        "code": "SKT",
+        "label": "SKT T1 时期 (2013–2019)"
+      },
+      {
+        "minYear": 2020,
+        "code": "T1",
+        "label": "T1 现代时期 (2020+)"
+      }
+    ],
+    "SKT": [
+      {
+        "maxYear": 2019,
+        "code": "SKT"
+      },
+      {
+        "minYear": 2020,
+        "code": "T1"
+      }
+    ],
+    "GEN": [
+      {
+        "maxYear": 2014,
+        "code": "SSW"
+      },
+      {
+        "minYear": 2015,
+        "maxYear": 2017,
+        "code": "SSG"
+      },
+      {
+        "minYear": 2018,
+        "code": "GEN"
+      }
+    ],
+    "DK": [
+      {
+        "maxYear": 2020,
+        "code": "DWG"
+      },
+      {
+        "minYear": 2021,
+        "code": "DK"
+      }
+    ],
+    "DWG": [
+      {
+        "maxYear": 2020,
+        "code": "DWG"
+      },
+      {
+        "minYear": 2021,
+        "code": "DK"
+      }
+    ],
+    "HLE": [
+      {
+        "maxYear": 2015,
+        "code": "KOO"
+      },
+      {
+        "minYear": 2016,
+        "maxYear": 2017,
+        "code": "ROX"
+      },
+      {
+        "minYear": 2018,
+        "code": "HLE"
+      }
+    ],
+    "DRX": [
+      {
+        "maxYear": 2017,
+        "code": "LZ"
+      },
+      {
+        "minYear": 2018,
+        "maxYear": 2019,
+        "code": "KZ"
+      },
+      {
+        "minYear": 2020,
+        "code": "DRX"
+      }
+    ],
+    "DNF": [
+      {
+        "maxYear": 2021,
+        "code": "AF"
+      },
+      {
+        "minYear": 2022,
+        "maxYear": 2024,
+        "code": "KDF"
+      },
+      {
+        "minYear": 2025,
+        "code": "DNF"
+      }
+    ],
+    "KDF": [
+      {
+        "maxYear": 2021,
+        "code": "AF"
+      },
+      {
+        "minYear": 2022,
+        "maxYear": 2024,
+        "code": "KDF"
+      },
+      {
+        "minYear": 2025,
+        "code": "DNF"
+      }
+    ],
+    "BFX": [
+      {
+        "maxYear": 2020,
+        "code": "SB"
+      },
+      {
+        "minYear": 2021,
+        "maxYear": 2023,
+        "code": "LSB"
+      },
+      {
+        "minYear": 2024,
+        "maxYear": 2024,
+        "code": "FOX"
+      },
+      {
+        "minYear": 2025,
+        "code": "BFX"
+      }
+    ],
+    "RNG": [
+      {
+        "maxYear": 2013,
+        "code": "ROYAL"
+      },
+      {
+        "minYear": 2014,
+        "maxYear": 2014,
+        "code": "SHRC"
+      },
+      {
+        "minYear": 2015,
+        "code": "RNG"
+      }
+    ],
+    "BLG": [
+      {
+        "maxYear": 2017,
+        "code": "IM"
+      },
+      {
+        "minYear": 2018,
+        "code": "BLG"
+      }
+    ],
+    "TES": [
+      {
+        "maxYear": 2017,
+        "code": "DAN"
+      },
+      {
+        "minYear": 2018,
+        "maxYear": 2018,
+        "code": "TOP"
+      },
+      {
+        "minYear": 2019,
+        "code": "TES"
+      }
+    ],
+    "LNG": [
+      {
+        "maxYear": 2018,
+        "code": "SNAKE"
+      },
+      {
+        "minYear": 2019,
+        "code": "LNG"
+      }
+    ],
+    "WBG": [
+      {
+        "maxYear": 2021,
+        "code": "SN"
+      },
+      {
+        "minYear": 2022,
+        "code": "WBG"
+      }
+    ],
+    "AL": [
+      {
+        "maxYear": 2021,
+        "code": "RW"
+      },
+      {
+        "minYear": 2022,
+        "code": "AL"
+      }
+    ],
+    "NIP": [
+      {
+        "maxYear": 2022,
+        "code": "V5"
+      },
+      {
+        "minYear": 2023,
+        "code": "NIP"
+      }
+    ],
+    "FPX": [
+      {
+        "maxYear": 2015,
+        "code": "QG"
+      },
+      {
+        "minYear": 2016,
+        "maxYear": 2017,
+        "code": "NB"
+      },
+      {
+        "minYear": 2018,
+        "code": "FPX"
+      }
+    ],
+    "RA": [
+      {
+        "maxYear": 2020,
+        "code": "VG"
+      },
+      {
+        "minYear": 2021,
+        "code": "RA"
+      }
+    ],
+    "TT": [
+      {
+        "maxYear": 2020,
+        "code": "DMO"
+      },
+      {
+        "minYear": 2021,
+        "code": "TT"
+      }
+    ],
+    "UP": [
+      {
+        "maxYear": 2020,
+        "code": "ES"
+      },
+      {
+        "minYear": 2021,
+        "code": "UP"
+      }
+    ],
+    "EDG": [
+      {
+        "maxYear": 2020,
+        "code": "EDG"
+      },
+      {
+        "minYear": 2021,
+        "code": "EDG_2021"
+      }
+    ],
+    "MKOI": [
+      {
+        "maxYear": 2019,
+        "code": "SPY"
+      },
+      {
+        "minYear": 2020,
+        "maxYear": 2023,
+        "code": "MAD"
+      },
+      {
+        "minYear": 2024,
+        "maxYear": 2024,
+        "code": "MDK"
+      },
+      {
+        "minYear": 2025,
+        "code": "MKOI"
+      }
+    ],
+    "GMB": [
+      {
+        "maxYear": 2012,
+        "code": "M5"
+      },
+      {
+        "minYear": 2013,
+        "code": "GMB"
+      }
+    ],
+    "NRG": [
+      {
+        "maxYear": 2022,
+        "code": "CLG"
+      },
+      {
+        "minYear": 2023,
+        "code": "NRG"
+      }
+    ]
+  },
+  "aliases": {
+    "100": "100T",
+    "100T / 100": "100T",
+    "C9 / CLOUD9": "C9",
+    "CLOUD9": "C9",
+    "FLY / FLYQUEST": "FLY",
+    "FLYQUEST": "FLY",
+    "FNC / FNATIC": "FNC",
+    "FNATIC": "FNC",
+    "GEN.G": "GEN",
+    "GEN.G / GEN": "GEN",
+    "GMB / GAMBIT": "GMB",
+    "GAMBIT": "GMB",
+    "GRF / GRIFFIN": "GRF",
+    "GRIFFIN": "GRF",
+    "FW / 闪电狼": "FW",
+    "MAD / MDK": "MAD",
+    "MCX / MACHI": "MCX",
+    "MSF / MISFITS": "MSF",
+    "MISFITS": "MSF",
+    "NJS / NAJIN": "NJS",
+    "NAJIN SWORD": "NJS",
+    "NAJIN BLACK SWORD": "NJS",
+    "NAJIN WHITE SHIELD": "NJWS",
+    "OG / ORIGEN": "OG",
+    "ORIGEN": "OG",
+    "RGE / ROGUE": "RGE",
+    "ROGUE": "RGE",
+    "TL / TEAM LIQUID": "TL",
+    "TEAM LIQUID": "TL",
+    "VIT / VITALITY": "VIT",
+    "VITALITY": "VIT",
+    "ALLIANCE": "ALL",
+    "AZUBU BLAZE": "BLAZE",
+    "AZUBU FROST": "FROST",
+    "CJ ENTUS": "CJ",
+    "CLG.EU": "CLG_EU",
+    "JIN AIR": "JAG",
+    "KT ARROWS": "KT",
+    "KT BULLETS": "KT",
+    "SAMSUNG OZONE": "SSW",
+    "AFS": "AF",
+    "IMAY": "IM",
+    "SNG": "SN",
+    "WE.A": "WEA",
+    "EP.HK": "EP",
+    "EPA": "EP",
+    "ESTAR": "ES",
+    "RYL": "ROYAL",
+    "SS": "SNAKE"
+  },
+  "themes": {
+    "BLG": {
+      "code": "BLG",
+      "name": "BLG · 哔哩哔哩电竞",
+      "region": "LPL",
+      "primary": "#fb7299",
+      "secondary": "#23ade5",
+      "bgTop": "#1c1020",
+      "bgBot": "#090e1c",
+      "crest": "shield",
+      "icon": "BLG.png"
+    },
+    "IM": {
+      "code": "IM",
+      "name": "IMay · 梦幻紫金",
+      "region": "LPL",
+      "primary": "#a855f7",
+      "secondary": "#f59e0b",
+      "bgTop": "#1a102b",
+      "bgBot": "#090a17",
+      "crest": "diamond",
+      "icon": "IM.svg"
+    },
+    "TES": {
+      "code": "TES",
+      "name": "TES · 滔搏红黑炽焰",
+      "region": "LPL",
+      "primary": "#ef4444",
+      "secondary": "#fb923c",
+      "bgTop": "#240c10",
+      "bgBot": "#0c0910",
+      "crest": "shield",
+      "icon": "TES.png"
+    },
+    "TOP": {
+      "code": "TOP",
+      "name": "TOP · 滔搏初创红黑",
+      "region": "LPL",
+      "primary": "#dc2626",
+      "secondary": "#cbd5e1",
+      "bgTop": "#200b0f",
+      "bgBot": "#0a0b10",
+      "crest": "hex",
+      "icon": "TOP.svg"
+    },
+    "DAN": {
+      "code": "DAN",
+      "name": "DAN · 灵石路暗红",
+      "region": "LPL",
+      "primary": "#e11d48",
+      "secondary": "#f8fafc",
+      "bgTop": "#1d0d14",
+      "bgBot": "#090b12",
+      "crest": "hex",
+      "icon": "DAN.svg"
+    },
+    "JDG": {
+      "code": "JDG",
+      "name": "JDG · 京东赤红极光",
+      "region": "LPL",
+      "primary": "#e60012",
+      "secondary": "#f8fafc",
+      "bgTop": "#22090e",
+      "bgBot": "#0b0c14",
+      "crest": "shield",
+      "icon": "JDG.png"
+    },
+    "AL": {
+      "code": "AL",
+      "name": "AL · 熊猫黑红侠客",
+      "region": "LPL",
+      "primary": "#ef4444",
+      "secondary": "#e2e8f0",
+      "bgTop": "#1b0d11",
+      "bgBot": "#080b12",
+      "crest": "shield",
+      "icon": "AL.png"
+    },
+    "RW": {
+      "code": "RW",
+      "name": "RW · 侠盗勇士暗红",
+      "region": "LPL",
+      "primary": "#f43f5e",
+      "secondary": "#fbbf24",
+      "bgTop": "#220b12",
+      "bgBot": "#0a0b12",
+      "crest": "wing",
+      "icon": "RW.png"
+    },
+    "IG": {
+      "code": "IG",
+      "name": "IG · 极夜黑白银",
+      "region": "LPL",
+      "primary": "#e2e8f0",
+      "secondary": "#94a3b8",
+      "bgTop": "#151923",
+      "bgBot": "#06080d",
+      "crest": "wing",
+      "icon": "IG.png"
+    },
+    "EDG": {
+      "code": "EDG",
+      "name": "EDG · 骑士黑银电光",
+      "region": "LPL",
+      "primary": "#38bdf8",
+      "secondary": "#e2e8f0",
+      "bgTop": "#0d1726",
+      "bgBot": "#060910",
+      "crest": "shield",
+      "icon": "EDG.png"
+    },
+    "EDG_2021": {
+      "code": "EDG_2021",
+      "name": "EDG · 冰岛骑士黑金",
+      "region": "LPL",
+      "primary": "#e2e8f0",
+      "secondary": "#fbbf24",
+      "bgTop": "#131926",
+      "bgBot": "#060911",
+      "crest": "shield",
+      "iconTag": "EDG",
+      "icon": "EDG.png"
+    },
+    "RNG": {
+      "code": "RNG",
+      "name": "RNG · 皇族黑金荣耀",
+      "region": "LPL",
+      "primary": "#f5b841",
+      "secondary": "#e2e8f0",
+      "bgTop": "#1f180b",
+      "bgBot": "#090a10",
+      "crest": "crown",
+      "icon": "RNG.png"
+    },
+    "ROYAL": {
+      "code": "ROYAL",
+      "name": "皇族 RYL · 经典鎏金",
+      "region": "LPL",
+      "primary": "#eab308",
+      "secondary": "#f87171",
+      "bgTop": "#1f160a",
+      "bgBot": "#09090f",
+      "crest": "crown",
+      "icon": "ROYAL.svg"
+    },
+    "SHRC": {
+      "code": "SHRC",
+      "name": "SHRC · 星角皇族银金",
+      "region": "LPL",
+      "primary": "#fbbf24",
+      "secondary": "#cbd5e1",
+      "bgTop": "#1c170e",
+      "bgBot": "#090a10",
+      "crest": "crown",
+      "icon": "SHRC.svg"
+    },
+    "FPX": {
+      "code": "FPX",
+      "name": "FPX · 凤凰涅槃烈焰",
+      "region": "LPL",
+      "primary": "#f97316",
+      "secondary": "#ef4444",
+      "bgTop": "#241109",
+      "bgBot": "#0b090e",
+      "crest": "wing",
+      "icon": "FPX.png"
+    },
+    "QG": {
+      "code": "QG",
+      "name": "QG · 彩虹黑金",
+      "region": "LPL",
+      "primary": "#f59e0b",
+      "secondary": "#38bdf8",
+      "bgTop": "#1d160c",
+      "bgBot": "#080b14",
+      "crest": "diamond",
+      "icon": "QG.svg"
+    },
+    "NB": {
+      "code": "NB",
+      "name": "Newbee · 湛蓝金盾",
+      "region": "LPL",
+      "primary": "#3b82f6",
+      "secondary": "#fbbf24",
+      "bgTop": "#0d1930",
+      "bgBot": "#070b14",
+      "crest": "shield",
+      "icon": "NB.svg"
+    },
+    "WBG": {
+      "code": "WBG",
+      "name": "WBG · 微博绯红流金",
+      "region": "LPL",
+      "primary": "#e11d48",
+      "secondary": "#fbbf24",
+      "bgTop": "#240b12",
+      "bgBot": "#0b0a11",
+      "crest": "wing",
+      "icon": "WBG.png"
+    },
+    "SN": {
+      "code": "SN",
+      "name": "SN · 苏宁雄狮黑金",
+      "region": "LPL",
+      "primary": "#fbbf24",
+      "secondary": "#38bdf8",
+      "bgTop": "#1f190b",
+      "bgBot": "#080c14",
+      "crest": "crown",
+      "icon": "SN.png"
+    },
+    "LNG": {
+      "code": "LNG",
+      "name": "LNG · 麒麟青红国潮",
+      "region": "LPL",
+      "primary": "#06b6d4",
+      "secondary": "#f43f5e",
+      "bgTop": "#0a1d26",
+      "bgBot": "#070c14",
+      "crest": "wing",
+      "icon": "LNG.png"
+    },
+    "SNAKE": {
+      "code": "SNAKE",
+      "name": "Snake · 毒蛇荧光绿",
+      "region": "LPL",
+      "primary": "#22c55e",
+      "secondary": "#86efac",
+      "bgTop": "#0c2014",
+      "bgBot": "#070e0a",
+      "crest": "hex",
+      "icon": "SNAKE.svg"
+    },
+    "WE": {
+      "code": "WE",
+      "name": "WE · 传奇正红王朝",
+      "region": "LPL",
+      "primary": "#dc2626",
+      "secondary": "#f8fafc",
+      "bgTop": "#240b0e",
+      "bgBot": "#0b090e",
+      "crest": "shield",
+      "icon": "WE.png"
+    },
+    "WEA": {
+      "code": "WEA",
+      "name": "WE.A · 青训赤红",
+      "region": "LPL",
+      "primary": "#ef4444",
+      "secondary": "#fca5a5",
+      "bgTop": "#200c10",
+      "bgBot": "#0a0a10",
+      "crest": "shield",
+      "icon": "WEA.svg"
+    },
+    "OMG": {
+      "code": "OMG",
+      "name": "OMG · 黑暗势力黑紫",
+      "region": "LPL",
+      "primary": "#a855f7",
+      "secondary": "#e2e8f0",
+      "bgTop": "#181026",
+      "bgBot": "#07080f",
+      "crest": "diamond",
+      "icon": "OMG.png"
+    },
+    "NIP": {
+      "code": "NIP",
+      "name": "NIP · 忍者电光毒绿",
+      "region": "LPL",
+      "primary": "#a3e635",
+      "secondary": "#fde047",
+      "bgTop": "#15200b",
+      "bgBot": "#080c09",
+      "crest": "wing",
+      "icon": "NIP.png"
+    },
+    "V5": {
+      "code": "V5",
+      "name": "V5 · 翠绿鎏金",
+      "region": "LPL",
+      "primary": "#10b981",
+      "secondary": "#fbbf24",
+      "bgTop": "#0c1f19",
+      "bgBot": "#070d10",
+      "crest": "shield",
+      "icon": "V5.png"
+    },
+    "LGD": {
+      "code": "LGD",
+      "name": "LGD · 干爹正红暗黑",
+      "region": "LPL",
+      "primary": "#e11d48",
+      "secondary": "#cbd5e1",
+      "bgTop": "#210c12",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "LGD.png"
+    },
+    "TT": {
+      "code": "TT",
+      "name": "TT · 极速海蓝青",
+      "region": "LPL",
+      "primary": "#0ea5e9",
+      "secondary": "#38bdf8",
+      "bgTop": "#0a1b2b",
+      "bgBot": "#070c14",
+      "crest": "hex",
+      "icon": "TT.png"
+    },
+    "DMO": {
+      "code": "DMO",
+      "name": "DMO / SDG · 龙影青金",
+      "region": "LPL",
+      "primary": "#14b8a6",
+      "secondary": "#fbbf24",
+      "bgTop": "#0b1e1f",
+      "bgBot": "#070c12",
+      "crest": "wing",
+      "icon": "DMO.svg"
+    },
+    "UP": {
+      "code": "UP",
+      "name": "UP · 蔚蓝突破",
+      "region": "LPL",
+      "primary": "#38bdf8",
+      "secondary": "#818cf8",
+      "bgTop": "#0c1a2e",
+      "bgBot": "#070b15",
+      "crest": "hex",
+      "icon": "UP.png"
+    },
+    "ES": {
+      "code": "ES",
+      "name": "eStar · 璀璨星光紫蓝",
+      "region": "LPL",
+      "primary": "#6366f1",
+      "secondary": "#fbbf24",
+      "bgTop": "#11142c",
+      "bgBot": "#070a15",
+      "crest": "diamond",
+      "icon": "ES.svg"
+    },
+    "RA": {
+      "code": "RA",
+      "name": "RA · 稀原子幻紫青",
+      "region": "LPL",
+      "primary": "#8b5cf6",
+      "secondary": "#22d3ee",
+      "bgTop": "#16112b",
+      "bgBot": "#070b15",
+      "crest": "diamond",
+      "icon": "RA.png"
+    },
+    "VG": {
+      "code": "VG",
+      "name": "VG · 维希黑银熊猫",
+      "region": "LPL",
+      "primary": "#94a3b8",
+      "secondary": "#38bdf8",
+      "bgTop": "#141922",
+      "bgBot": "#070a10",
+      "crest": "shield",
+      "icon": "VG.svg"
+    },
+    "PE": {
+      "code": "PE",
+      "name": "PE · 皇朝正能红蓝",
+      "region": "LPL",
+      "primary": "#3b82f6",
+      "secondary": "#f43f5e",
+      "bgTop": "#0f182c",
+      "bgBot": "#070b14",
+      "crest": "hex",
+      "icon": "PE.svg"
+    },
+    "LMQ": {
+      "code": "LMQ",
+      "name": "LMQ · 天赐赤金",
+      "region": "LPL",
+      "primary": "#f59e0b",
+      "secondary": "#ef4444",
+      "bgTop": "#21150a",
+      "bgBot": "#0b0a10",
+      "crest": "crown",
+      "icon": "LMQ.svg"
+    },
+    "M3": {
+      "code": "M3",
+      "name": "M3 · 极暗赤红",
+      "region": "LPL",
+      "primary": "#f43f5e",
+      "secondary": "#94a3b8",
+      "bgTop": "#1e0d14",
+      "bgBot": "#090a10",
+      "crest": "hex",
+      "icon": "M3.svg"
+    },
+    "GT": {
+      "code": "GT",
+      "name": "GT · 极光橙蓝",
+      "region": "LPL",
+      "primary": "#fb923c",
+      "secondary": "#38bdf8",
+      "bgTop": "#20140c",
+      "bgBot": "#080c14",
+      "crest": "hex",
+      "icon": "GT.svg"
+    },
+    "KING": {
+      "code": "KING",
+      "name": "King · 王者暗金",
+      "region": "LPL",
+      "primary": "#eab308",
+      "secondary": "#f8fafc",
+      "bgTop": "#1d180a",
+      "bgBot": "#090a10",
+      "crest": "crown",
+      "icon": "KING.svg"
+    },
+    "EP": {
+      "code": "EP",
+      "name": "EP / EPA · 能源电蓝",
+      "region": "LPL",
+      "primary": "#0ea5e9",
+      "secondary": "#fbbf24",
+      "bgTop": "#0c192a",
+      "bgBot": "#070b14",
+      "crest": "hex",
+      "icon": "EP.svg"
+    },
+    "SAT": {
+      "code": "SAT",
+      "name": "SAT · 圣枪紫银",
+      "region": "LPL",
+      "primary": "#c084fc",
+      "secondary": "#e2e8f0",
+      "bgTop": "#191127",
+      "bgBot": "#080a12",
+      "crest": "diamond",
+      "icon": "SAT.svg"
+    },
+    "EHOME": {
+      "code": "EHOME",
+      "name": "EHOME · 远古暗红",
+      "region": "LPL",
+      "primary": "#dc2626",
+      "secondary": "#fbbf24",
+      "bgTop": "#200c0e",
+      "bgBot": "#0a090e",
+      "crest": "shield",
+      "icon": "EHOME.svg"
+    },
+    "TYLOO": {
+      "code": "TYLOO",
+      "name": "TYLOO · 天禄赤龙",
+      "region": "LPL",
+      "primary": "#ef4444",
+      "secondary": "#f8fafc",
+      "bgTop": "#220b0f",
+      "bgBot": "#0a090e",
+      "crest": "wing",
+      "icon": "TYLOO.svg"
+    },
+    "T1": {
+      "code": "T1",
+      "name": "T1 · 五冠王朝红黑鎏金",
+      "region": "LCK",
+      "primary": "#e2012d",
+      "secondary": "#fbbf24",
+      "bgTop": "#260811",
+      "bgBot": "#0a080e",
+      "crest": "wing",
+      "icon": "T1.png"
+    },
+    "SKT": {
+      "code": "SKT",
+      "name": "SKT T1 · 经典三冠绯银",
+      "region": "LCK",
+      "primary": "#f97316",
+      "secondary": "#ef4444",
+      "bgTop": "#24100b",
+      "bgBot": "#0b0910",
+      "crest": "wing",
+      "icon": "SKT.png"
+    },
+    "GEN": {
+      "code": "GEN",
+      "name": "Gen.G · 虎啸黑金王朝",
+      "region": "LCK",
+      "primary": "#aa8a00",
+      "secondary": "#ffd875",
+      "bgTop": "#1c180a",
+      "bgBot": "#08090e",
+      "crest": "shield",
+      "icon": "GEN.png"
+    },
+    "SSG": {
+      "code": "SSG",
+      "name": "SSG · 三星银河蓝银",
+      "region": "LCK",
+      "primary": "#3b82f6",
+      "secondary": "#e2e8f0",
+      "bgTop": "#0c182f",
+      "bgBot": "#060a14",
+      "crest": "diamond",
+      "icon": "SSG.svg"
+    },
+    "SSW": {
+      "code": "SSW",
+      "name": "SSW · 三星白银星辰",
+      "region": "LCK",
+      "primary": "#e2e8f0",
+      "secondary": "#38bdf8",
+      "bgTop": "#131d2d",
+      "bgBot": "#060a12",
+      "crest": "diamond",
+      "icon": "SSW.svg"
+    },
+    "SSB": {
+      "code": "SSB",
+      "name": "SSB · 三星蓝海幽光",
+      "region": "LCK",
+      "primary": "#2563eb",
+      "secondary": "#7dd3fc",
+      "bgTop": "#0b1832",
+      "bgBot": "#060a14",
+      "crest": "diamond",
+      "icon": "SSB.svg"
+    },
+    "HLE": {
+      "code": "HLE",
+      "name": "HLE · 韩华炽焰橙黑",
+      "region": "LCK",
+      "primary": "#ff6b00",
+      "secondary": "#fbbf24",
+      "bgTop": "#251308",
+      "bgBot": "#0b090d",
+      "crest": "wing",
+      "icon": "HLE.png"
+    },
+    "ROX": {
+      "code": "ROX",
+      "name": "ROX Tigers · 烈焰猛虎橙黑",
+      "region": "LCK",
+      "primary": "#f97316",
+      "secondary": "#fde047",
+      "bgTop": "#251409",
+      "bgBot": "#0b090e",
+      "crest": "wing",
+      "icon": "ROX.svg"
+    },
+    "KOO": {
+      "code": "KOO",
+      "name": "KOO Tigers · 寒冰天蓝黑",
+      "region": "LCK",
+      "primary": "#38bdf8",
+      "secondary": "#f43f5e",
+      "bgTop": "#0d1b2d",
+      "bgBot": "#070b14",
+      "crest": "wing",
+      "icon": "KOO.svg"
+    },
+    "DK": {
+      "code": "DK",
+      "name": "DK · Dplus KIA 冰川青银",
+      "region": "LCK",
+      "primary": "#2dd4bf",
+      "secondary": "#e2e8f0",
+      "bgTop": "#0a1f22",
+      "bgBot": "#060b10",
+      "crest": "shield",
+      "icon": "DK.png"
+    },
+    "DWG": {
+      "code": "DWG",
+      "name": "DWG · 冰川天青王朝",
+      "region": "LCK",
+      "primary": "#38bdf8",
+      "secondary": "#bae6fd",
+      "bgTop": "#0a1c2d",
+      "bgBot": "#060b14",
+      "crest": "shield",
+      "icon": "DWG.png"
+    },
+    "KT": {
+      "code": "KT",
+      "name": "KT · 通讯大战红银",
+      "region": "LCK",
+      "primary": "#ef4444",
+      "secondary": "#cbd5e1",
+      "bgTop": "#220b0f",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "KT.png"
+    },
+    "DRX": {
+      "code": "DRX",
+      "name": "DRX · 蓝龙电光奇迹",
+      "region": "LCK",
+      "primary": "#3b82f6",
+      "secondary": "#60a5fa",
+      "bgTop": "#0c1a34",
+      "bgBot": "#060a14",
+      "crest": "wing",
+      "icon": "DRX.png"
+    },
+    "KZ": {
+      "code": "KZ",
+      "name": "KZ · 龙珠王冠蓝金",
+      "region": "LCK",
+      "primary": "#2563eb",
+      "secondary": "#fbbf24",
+      "bgTop": "#0c1830",
+      "bgBot": "#060a14",
+      "crest": "crown",
+      "icon": "KZ.svg"
+    },
+    "LZ": {
+      "code": "LZ",
+      "name": "LZ · 龙珠天蓝赤金",
+      "region": "LCK",
+      "primary": "#0ea5e9",
+      "secondary": "#f59e0b",
+      "bgTop": "#0b1c2e",
+      "bgBot": "#060b14",
+      "crest": "wing",
+      "icon": "LZ.svg"
+    },
+    "GRF": {
+      "code": "GRF",
+      "name": "GRF · 格里芬暗红狮鹫",
+      "region": "LCK",
+      "primary": "#e11d48",
+      "secondary": "#f8fafc",
+      "bgTop": "#220a12",
+      "bgBot": "#0a090f",
+      "crest": "wing",
+      "icon": "GRF.svg"
+    },
+    "AF": {
+      "code": "AF",
+      "name": "AF · 非洲队深蓝烈橙",
+      "region": "LCK",
+      "primary": "#3b82f6",
+      "secondary": "#fb923c",
+      "bgTop": "#0d192f",
+      "bgBot": "#070b14",
+      "crest": "shield",
+      "icon": "AF.svg"
+    },
+    "KDF": {
+      "code": "KDF",
+      "name": "KDF · 广东电橙深蓝",
+      "region": "LCK",
+      "primary": "#f97316",
+      "secondary": "#38bdf8",
+      "bgTop": "#231309",
+      "bgBot": "#080b14",
+      "crest": "shield",
+      "icon": "KDF.svg"
+    },
+    "DNF": {
+      "code": "DNF",
+      "name": "DNF · DN Freecs 炽红暗铁",
+      "region": "LCK",
+      "primary": "#ef4444",
+      "secondary": "#fb923c",
+      "bgTop": "#220d0c",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "DNF.svg"
+    },
+    "NS": {
+      "code": "NS",
+      "name": "NS · 农心红军赤黑",
+      "region": "LCK",
+      "primary": "#dc2626",
+      "secondary": "#fbbf24",
+      "bgTop": "#240b0e",
+      "bgBot": "#0a090e",
+      "crest": "shield",
+      "icon": "NS.svg"
+    },
+    "BRO": {
+      "code": "BRO",
+      "name": "BRO · 狂战墨绿流金",
+      "region": "LCK",
+      "primary": "#10b981",
+      "secondary": "#fbbf24",
+      "bgTop": "#0b2019",
+      "bgBot": "#060d0e",
+      "crest": "shield",
+      "icon": "BRO.svg"
+    },
+    "BFX": {
+      "code": "BFX",
+      "name": "BFX · BNK FearX 绯金",
+      "region": "LCK",
+      "primary": "#e11d48",
+      "secondary": "#facc15",
+      "bgTop": "#220b12",
+      "bgBot": "#0a0a10",
+      "crest": "wing",
+      "icon": "BFX.svg"
+    },
+    "FOX": {
+      "code": "FOX",
+      "name": "FOX · FearX 霓虹明黄",
+      "region": "LCK",
+      "primary": "#facc15",
+      "secondary": "#f8fafc",
+      "bgTop": "#211c09",
+      "bgBot": "#090a0e",
+      "crest": "wing",
+      "icon": "FOX.svg"
+    },
+    "LSB": {
+      "code": "LSB",
+      "name": "LSB · 沙盒鎏金黑",
+      "region": "LCK",
+      "primary": "#eab308",
+      "secondary": "#fcd34d",
+      "bgTop": "#1f1909",
+      "bgBot": "#090a0e",
+      "crest": "hex",
+      "icon": "LSB.svg"
+    },
+    "SB": {
+      "code": "SB",
+      "name": "SB · SANDBOX 明黄",
+      "region": "LCK",
+      "primary": "#f59e0b",
+      "secondary": "#fef08a",
+      "bgTop": "#201809",
+      "bgBot": "#090a0e",
+      "crest": "hex",
+      "icon": "SB.svg"
+    },
+    "CJ": {
+      "code": "CJ",
+      "name": "CJ Entus · 冰火双龙赤红",
+      "region": "LCK",
+      "primary": "#ef4444",
+      "secondary": "#38bdf8",
+      "bgTop": "#200c10",
+      "bgBot": "#080b14",
+      "crest": "wing",
+      "icon": "CJ.svg"
+    },
+    "FROST": {
+      "code": "FROST",
+      "name": "Azubu Frost · 极寒霜蓝",
+      "region": "LCK",
+      "primary": "#38bdf8",
+      "secondary": "#e0f2fe",
+      "bgTop": "#0b1d2e",
+      "bgBot": "#060b14",
+      "crest": "diamond",
+      "icon": "FROST.svg"
+    },
+    "BLAZE": {
+      "code": "BLAZE",
+      "name": "Azubu Blaze · 炽炎烈红",
+      "region": "LCK",
+      "primary": "#f97316",
+      "secondary": "#ef4444",
+      "bgTop": "#241109",
+      "bgBot": "#0b090e",
+      "crest": "diamond",
+      "icon": "BLAZE.svg"
+    },
+    "NJS": {
+      "code": "NJS",
+      "name": "NaJin Sword · 黑剑赤红",
+      "region": "LCK",
+      "primary": "#e11d48",
+      "secondary": "#cbd5e1",
+      "bgTop": "#200b11",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "NJS.svg"
+    },
+    "NJWS": {
+      "code": "NJWS",
+      "name": "NaJin Shield · 白盾冰银",
+      "region": "LCK",
+      "primary": "#94a3b8",
+      "secondary": "#38bdf8",
+      "bgTop": "#131b28",
+      "bgBot": "#070a10",
+      "crest": "shield",
+      "icon": "NJWS.svg"
+    },
+    "JAG": {
+      "code": "JAG",
+      "name": "Jin Air · 飞机队翠绿",
+      "region": "LCK",
+      "primary": "#84cc16",
+      "secondary": "#f8fafc",
+      "bgTop": "#15200b",
+      "bgBot": "#070c0a",
+      "crest": "wing",
+      "icon": "JAG.svg"
+    },
+    "MVP": {
+      "code": "MVP",
+      "name": "MVP · 铁血湛蓝",
+      "region": "LCK",
+      "primary": "#3b82f6",
+      "secondary": "#e2e8f0",
+      "bgTop": "#0d182d",
+      "bgBot": "#070a13",
+      "crest": "shield",
+      "icon": "MVP.svg"
+    },
+    "G2": {
+      "code": "G2",
+      "name": "G2 · 武士浪人红黑",
+      "region": "LEC",
+      "primary": "#ef4444",
+      "secondary": "#e2e8f0",
+      "bgTop": "#200c10",
+      "bgBot": "#08090e",
+      "crest": "wing",
+      "icon": "G2.png"
+    },
+    "FNC": {
+      "code": "FNC",
+      "name": "FNC · 橙黑传奇老牌",
+      "region": "LEC",
+      "primary": "#ff5900",
+      "secondary": "#fbbf24",
+      "bgTop": "#251308",
+      "bgBot": "#0a090e",
+      "crest": "shield",
+      "icon": "FNC.png"
+    },
+    "MAD": {
+      "code": "MAD",
+      "name": "MAD Lions · 雄狮鎏金",
+      "region": "LEC",
+      "primary": "#eab308",
+      "secondary": "#38bdf8",
+      "bgTop": "#1f1a0a",
+      "bgBot": "#080a10",
+      "crest": "crown",
+      "icon": "MAD.svg"
+    },
+    "MDK": {
+      "code": "MDK",
+      "name": "MDK · 紫金雄狮",
+      "region": "LEC",
+      "primary": "#a855f7",
+      "secondary": "#fbbf24",
+      "bgTop": "#1a102a",
+      "bgBot": "#080a12",
+      "crest": "crown",
+      "icon": "MDK.svg"
+    },
+    "MKOI": {
+      "code": "MKOI",
+      "name": "MKOI · 锦鲤幻紫青",
+      "region": "LEC",
+      "primary": "#8b5cf6",
+      "secondary": "#2dd4bf",
+      "bgTop": "#17102a",
+      "bgBot": "#070b14",
+      "crest": "wing",
+      "icon": "MKOI.svg"
+    },
+    "KC": {
+      "code": "KC",
+      "name": "KC · 蓝色城墙皇家蓝",
+      "region": "LEC",
+      "primary": "#38bdf8",
+      "secondary": "#f8fafc",
+      "bgTop": "#0a1c30",
+      "bgBot": "#060b14",
+      "crest": "shield",
+      "icon": "KC.svg"
+    },
+    "BDS": {
+      "code": "BDS",
+      "name": "BDS · 霓虹粉紫电光",
+      "region": "LEC",
+      "primary": "#ec4899",
+      "secondary": "#38bdf8",
+      "bgTop": "#220d1f",
+      "bgBot": "#080b14",
+      "crest": "diamond",
+      "icon": "BDS.svg"
+    },
+    "VIT": {
+      "code": "VIT",
+      "name": "VIT · 蜂群明黄黑",
+      "region": "LEC",
+      "primary": "#facc15",
+      "secondary": "#f8fafc",
+      "bgTop": "#211c09",
+      "bgBot": "#090a0e",
+      "crest": "hex",
+      "icon": "VIT.svg"
+    },
+    "RGE": {
+      "code": "RGE",
+      "name": "RGE · 侠盗电蓝",
+      "region": "LEC",
+      "primary": "#0ea5e9",
+      "secondary": "#f8fafc",
+      "bgTop": "#0b1b2d",
+      "bgBot": "#060a14",
+      "crest": "shield",
+      "icon": "RGE.svg"
+    },
+    "TH": {
+      "code": "TH",
+      "name": "TH · 异端深蓝鎏金",
+      "region": "LEC",
+      "primary": "#3b82f6",
+      "secondary": "#fbbf24",
+      "bgTop": "#0c1830",
+      "bgBot": "#060a14",
+      "crest": "shield",
+      "icon": "TH.svg"
+    },
+    "GX": {
+      "code": "GX",
+      "name": "GX · 巨兽红黑",
+      "region": "LEC",
+      "primary": "#ef4444",
+      "secondary": "#38bdf8",
+      "bgTop": "#200c11",
+      "bgBot": "#080a12",
+      "crest": "hex",
+      "icon": "GX.svg"
+    },
+    "SK": {
+      "code": "SK",
+      "name": "SK · 德系冰蓝黑银",
+      "region": "LEC",
+      "primary": "#38bdf8",
+      "secondary": "#cbd5e1",
+      "bgTop": "#0d1929",
+      "bgBot": "#070a12",
+      "crest": "shield",
+      "icon": "SK.svg"
+    },
+    "OG": {
+      "code": "OG",
+      "name": "Origen · 圣光湛蓝银",
+      "region": "LEC",
+      "primary": "#38bdf8",
+      "secondary": "#f8fafc",
+      "bgTop": "#0c1b2e",
+      "bgBot": "#060a14",
+      "crest": "diamond",
+      "icon": "OG.svg"
+    },
+    "MSF": {
+      "code": "MSF",
+      "name": "Misfits · 兔耳暗红黑",
+      "region": "LEC",
+      "primary": "#f43f5e",
+      "secondary": "#f8fafc",
+      "bgTop": "#220b12",
+      "bgBot": "#0a090f",
+      "crest": "wing",
+      "icon": "MSF.svg"
+    },
+    "SPY": {
+      "code": "SPY",
+      "name": "Splyce · 毒蛇明黄黑",
+      "region": "LEC",
+      "primary": "#facc15",
+      "secondary": "#84cc16",
+      "bgTop": "#1f1c09",
+      "bgBot": "#090a0d",
+      "crest": "hex",
+      "icon": "SPY.svg"
+    },
+    "H2K": {
+      "code": "H2K",
+      "name": "H2K · 经典天蓝",
+      "region": "LEC",
+      "primary": "#0ea5e9",
+      "secondary": "#bae6fd",
+      "bgTop": "#0b1a2d",
+      "bgBot": "#060a14",
+      "crest": "shield",
+      "icon": "H2K.svg"
+    },
+    "UOL": {
+      "code": "UOL",
+      "name": "UOL · 独角兽霓虹粉",
+      "region": "LEC",
+      "primary": "#f472b6",
+      "secondary": "#c084fc",
+      "bgTop": "#230f20",
+      "bgBot": "#090a14",
+      "crest": "wing",
+      "icon": "UOL.svg"
+    },
+    "M5": {
+      "code": "M5",
+      "name": "Moscow Five · 钢铁红蓝",
+      "region": "LEC",
+      "primary": "#ef4444",
+      "secondary": "#38bdf8",
+      "bgTop": "#1f0d13",
+      "bgBot": "#080b14",
+      "crest": "shield",
+      "icon": "M5.svg"
+    },
+    "GMB": {
+      "code": "GMB",
+      "name": "Gambit · 俄熊赤红暗黑",
+      "region": "LEC",
+      "primary": "#dc2626",
+      "secondary": "#e2e8f0",
+      "bgTop": "#220b0e",
+      "bgBot": "#09090e",
+      "crest": "shield",
+      "icon": "GMB.svg"
+    },
+    "CLG_EU": {
+      "code": "CLG_EU",
+      "name": "CLG.EU · 冰蓝玄光",
+      "region": "LEC",
+      "primary": "#38bdf8",
+      "secondary": "#e2e8f0",
+      "bgTop": "#0c1c2f",
+      "bgBot": "#060a14",
+      "crest": "shield",
+      "icon": "CLG_EU.svg"
+    },
+    "ALL": {
+      "code": "ALL",
+      "name": "Alliance · 翡翠暗绿银",
+      "region": "LEC",
+      "primary": "#10b981",
+      "secondary": "#cbd5e1",
+      "bgTop": "#0b1f1a",
+      "bgBot": "#060c0f",
+      "crest": "diamond",
+      "icon": "ALL.svg"
+    },
+    "AAA": {
+      "code": "AAA",
+      "name": "aAa · 法兰西经典红白",
+      "region": "LEC",
+      "primary": "#ef4444",
+      "secondary": "#94a3b8",
+      "bgTop": "#200c10",
+      "bgBot": "#090a10",
+      "crest": "hex",
+      "icon": "AAA.svg"
+    },
+    "TL": {
+      "code": "TL",
+      "name": "TL · 液体马头深蓝银",
+      "region": "LCS",
+      "primary": "#38bdf8",
+      "secondary": "#e2e8f0",
+      "bgTop": "#0b1b30",
+      "bgBot": "#060a14",
+      "crest": "shield",
+      "icon": "TL.png"
+    },
+    "C9": {
+      "code": "C9",
+      "name": "C9 · 云九天蓝极光",
+      "region": "LCS",
+      "primary": "#00a8e8",
+      "secondary": "#bae6fd",
+      "bgTop": "#081d2e",
+      "bgBot": "#050b14",
+      "crest": "wing",
+      "icon": "C9.png"
+    },
+    "FLY": {
+      "code": "FLY",
+      "name": "FLY · 飞跃翡翠青金",
+      "region": "LCS",
+      "primary": "#22c55e",
+      "secondary": "#fbbf24",
+      "bgTop": "#0c2016",
+      "bgBot": "#060c0f",
+      "crest": "wing",
+      "icon": "FLY.svg"
+    },
+    "TSM": {
+      "code": "TSM",
+      "name": "TSM · 极简黑白王朝",
+      "region": "LCS",
+      "primary": "#e2e8f0",
+      "secondary": "#94a3b8",
+      "bgTop": "#161a23",
+      "bgBot": "#06080d",
+      "crest": "hex",
+      "icon": "TSM.svg"
+    },
+    "CLG": {
+      "code": "CLG",
+      "name": "CLG · 经典电光天蓝",
+      "region": "LCS",
+      "primary": "#0ea5e9",
+      "secondary": "#e2e8f0",
+      "bgTop": "#0b1b2d",
+      "bgBot": "#060a14",
+      "crest": "shield",
+      "icon": "CLG.svg"
+    },
+    "100T": {
+      "code": "100T",
+      "name": "100T · 百盗暗红黑潮",
+      "region": "LCS",
+      "primary": "#ef4444",
+      "secondary": "#e2e8f0",
+      "bgTop": "#220b0f",
+      "bgBot": "#09090e",
+      "crest": "shield",
+      "icon": "100T.svg"
+    },
+    "NRG": {
+      "code": "NRG",
+      "name": "NRG · 能量绯红银",
+      "region": "LCS",
+      "primary": "#f43f5e",
+      "secondary": "#e2e8f0",
+      "bgTop": "#220b12",
+      "bgBot": "#090a10",
+      "crest": "diamond",
+      "icon": "NRG.svg"
+    },
+    "EG": {
+      "code": "EG",
+      "name": "EG · 邪恶天才暗蓝银",
+      "region": "LCS",
+      "primary": "#3b82f6",
+      "secondary": "#cbd5e1",
+      "bgTop": "#0c172b",
+      "bgBot": "#060a12",
+      "crest": "shield",
+      "icon": "EG.svg"
+    },
+    "IMT": {
+      "code": "IMT",
+      "name": "IMT · 不朽翡翠绿",
+      "region": "LCS",
+      "primary": "#10b981",
+      "secondary": "#a7f3d0",
+      "bgTop": "#0a1f19",
+      "bgBot": "#060c0f",
+      "crest": "shield",
+      "icon": "IMT.svg"
+    },
+    "DIG": {
+      "code": "DIG",
+      "name": "DIG · 掘墓金黑",
+      "region": "LCS",
+      "primary": "#f59e0b",
+      "secondary": "#fde047",
+      "bgTop": "#20180a",
+      "bgBot": "#090a0e",
+      "crest": "hex",
+      "icon": "DIG.svg"
+    },
+    "CG": {
+      "code": "CG",
+      "name": "CG · 火箭绯红黑",
+      "region": "LCS",
+      "primary": "#e11d48",
+      "secondary": "#cbd5e1",
+      "bgTop": "#220b11",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "CG.svg"
+    },
+    "SR": {
+      "code": "SR",
+      "name": "SR · 叛逆青蓝黑",
+      "region": "LCS",
+      "primary": "#06b6d4",
+      "secondary": "#e2e8f0",
+      "bgTop": "#0a1d26",
+      "bgBot": "#060b12",
+      "crest": "hex",
+      "icon": "SR.svg"
+    },
+    "PSG": {
+      "code": "PSG",
+      "name": "PSG · 巴黎海蓝红金",
+      "region": "PCS",
+      "primary": "#3b82f6",
+      "secondary": "#ef4444",
+      "bgTop": "#0c1832",
+      "bgBot": "#060a14",
+      "crest": "shield",
+      "icon": "PSG.png"
+    },
+    "CFO": {
+      "code": "CFO",
+      "name": "CFO · 飞牡蛎蔚蓝炽橙",
+      "region": "PCS",
+      "primary": "#0ea5e9",
+      "secondary": "#f97316",
+      "bgTop": "#0c1c2e",
+      "bgBot": "#070b14",
+      "crest": "wing",
+      "icon": "CFO.svg"
+    },
+    "FW": {
+      "code": "FW",
+      "name": "FW · 闪电狼紫金电光",
+      "region": "PCS",
+      "primary": "#38bdf8",
+      "secondary": "#fbbf24",
+      "bgTop": "#0d1b30",
+      "bgBot": "#060a14",
+      "crest": "wing",
+      "icon": "FW.png"
+    },
+    "AHQ": {
+      "code": "AHQ",
+      "name": "AHQ · 暗红黑甲",
+      "region": "PCS",
+      "primary": "#dc2626",
+      "secondary": "#f8fafc",
+      "bgTop": "#220b0f",
+      "bgBot": "#09090e",
+      "crest": "shield",
+      "icon": "AHQ.svg"
+    },
+    "TPA": {
+      "code": "TPA",
+      "name": "TPA · 台北暗杀星赤金",
+      "region": "PCS",
+      "primary": "#ef4444",
+      "secondary": "#fbbf24",
+      "bgTop": "#240c0f",
+      "bgBot": "#0a090e",
+      "crest": "crown",
+      "icon": "TPA.svg"
+    },
+    "GAM": {
+      "code": "GAM",
+      "name": "GAM · 越南战神黑金",
+      "region": "PCS",
+      "primary": "#facc15",
+      "secondary": "#e2e8f0",
+      "bgTop": "#211c09",
+      "bgBot": "#090a0e",
+      "crest": "shield",
+      "icon": "GAM.png"
+    },
+    "JT": {
+      "code": "JT",
+      "name": "JT · 杰艺电蓝紫",
+      "region": "PCS",
+      "primary": "#6366f1",
+      "secondary": "#38bdf8",
+      "bgTop": "#12152e",
+      "bgBot": "#070a14",
+      "crest": "diamond",
+      "icon": "JT.svg"
+    },
+    "HKA": {
+      "code": "HKA",
+      "name": "HKA · 香江赤红黑",
+      "region": "PCS",
+      "primary": "#e11d48",
+      "secondary": "#fbbf24",
+      "bgTop": "#210b12",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "HKA.svg"
+    },
+    "MCX": {
+      "code": "MCX",
+      "name": "MCX · Machi 紫金",
+      "region": "PCS",
+      "primary": "#a855f7",
+      "secondary": "#fbbf24",
+      "bgTop": "#19102a",
+      "bgBot": "#080a12",
+      "crest": "hex",
+      "icon": "MCX.svg"
+    },
+    "TSW": {
+      "code": "TSW",
+      "name": "TSW · 秘密鲸鱼青蓝",
+      "region": "PCS",
+      "primary": "#06b6d4",
+      "secondary": "#fde047",
+      "bgTop": "#0a1d26",
+      "bgBot": "#060b12",
+      "crest": "wing",
+      "icon": "TSW.svg"
+    },
+    "MVK": {
+      "code": "MVK",
+      "name": "MVK · 维京红金",
+      "region": "PCS",
+      "primary": "#ef4444",
+      "secondary": "#fbbf24",
+      "bgTop": "#220c0e",
+      "bgBot": "#0a090e",
+      "crest": "shield",
+      "icon": "MVK.svg"
+    },
+    "FURIA": {
+      "code": "FURIA",
+      "name": "FURIA · 黑豹暗银",
+      "region": "LCS",
+      "primary": "#e2e8f0",
+      "secondary": "#38bdf8",
+      "bgTop": "#151a24",
+      "bgBot": "#06080e",
+      "crest": "wing",
+      "icon": "FURIA.svg"
+    },
+    "INTZ": {
+      "code": "INTZ",
+      "name": "INTZ · 巴西黑银",
+      "region": "LCS",
+      "primary": "#cbd5e1",
+      "secondary": "#f59e0b",
+      "bgTop": "#161922",
+      "bgBot": "#07090e",
+      "crest": "shield",
+      "icon": "INTZ.svg"
+    },
+    "ANX": {
+      "code": "ANX",
+      "name": "ANX · 外卡奇迹烈红",
+      "region": "LEC",
+      "primary": "#ef4444",
+      "secondary": "#fbbf24",
+      "bgTop": "#210c0f",
+      "bgBot": "#09090e",
+      "crest": "diamond",
+      "icon": "ANX.svg"
+    },
+    "DEFAULT": {
+      "code": "DEFAULT",
+      "name": "自由人 · 海克斯暗金",
+      "region": "ALL",
+      "primary": "#c8aa6e",
+      "secondary": "#0ac8f9",
+      "bgTop": "#0c182c",
+      "bgBot": "#050a14",
+      "crest": "hex",
+      "icon": ""
+    },
+    "WOA": {
+      "code": "WOA",
+      "name": "WOA · Wings of Aurora（WOA黎明之翼）",
+      "region": "LPL",
+      "primary": "#ef4444",
+      "secondary": "#fbbf24",
+      "bgTop": "#200c10",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "WOA.svg"
+    },
+    "华义SPIDER": {
+      "code": "华义SPIDER",
+      "name": "华义SPIDER · Wayi Spider（华义Spider电子竞技俱乐部）",
+      "region": "LPL",
+      "primary": "#ef4444",
+      "secondary": "#fbbf24",
+      "bgTop": "#200c10",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "__SPIDER.svg"
+    },
+    "LYON": {
+      "code": "LYON",
+      "name": "LYON · Lyon Gaming（LYON 电子竞技俱乐部）",
+      "region": "LCS",
+      "primary": "#0ea5e9",
+      "secondary": "#ef4444",
+      "bgTop": "#0c1a2e",
+      "bgBot": "#070b14",
+      "crest": "shield",
+      "icon": "LYON.svg"
+    },
+    "PVB": {
+      "code": "PVB",
+      "name": "PVB · Phong Vũ Buffalo（PVB 电子竞技俱乐部）",
+      "region": "PCS",
+      "primary": "#a855f7",
+      "secondary": "#fbbf24",
+      "bgTop": "#181028",
+      "bgBot": "#080a12",
+      "crest": "shield",
+      "icon": "PVB.svg"
+    },
+    "LOS": {
+      "code": "LOS",
+      "name": "LOS · LOS（Los Grandes）",
+      "region": "LPL",
+      "primary": "#ef4444",
+      "secondary": "#fbbf24",
+      "bgTop": "#200c10",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "LOS.svg"
+    },
+    "YG": {
+      "code": "YG",
+      "name": "YG · Young Glory（YG）",
+      "region": "LPL",
+      "primary": "#ef4444",
+      "secondary": "#fbbf24",
+      "bgTop": "#200c10",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "YG.svg"
+    },
+    "GRX": {
+      "code": "GRX",
+      "name": "GRX · G-Rex（英皇电竞）",
+      "region": "PCS",
+      "primary": "#a855f7",
+      "secondary": "#fbbf24",
+      "bgTop": "#181028",
+      "bgBot": "#080a12",
+      "crest": "shield",
+      "icon": "GRX.svg"
+    },
+    "XANADU": {
+      "code": "XANADU",
+      "name": "XANADU · Team Xanadu（S1 东南亚代表队）",
+      "region": "LPL",
+      "primary": "#ef4444",
+      "secondary": "#fbbf24",
+      "bgTop": "#200c10",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "XANADU.svg"
+    },
+    "LIVEMORE": {
+      "code": "LIVEMORE",
+      "name": "LIVEMORE · Team Livemore（S3 LPL 元年参赛队）",
+      "region": "LPL",
+      "primary": "#ef4444",
+      "secondary": "#fbbf24",
+      "bgTop": "#200c10",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "LIVEMORE.svg"
+    },
+    "LEMONDOGS": {
+      "code": "LEMONDOGS",
+      "name": "LEMONDOGS · Lemondogs（LD 电子竞技俱乐部）",
+      "region": "LEC",
+      "primary": "#22d3ee",
+      "secondary": "#a855f7",
+      "bgTop": "#0b1b2b",
+      "bgBot": "#070a14",
+      "crest": "shield",
+      "icon": "LEMONDOGS.svg"
+    },
+    "VULCUN": {
+      "code": "VULCUN",
+      "name": "VULCUN · Team Vulcun（后更名 XDG Gaming）",
+      "region": "LCS",
+      "primary": "#0ea5e9",
+      "secondary": "#ef4444",
+      "bgTop": "#0c1a2e",
+      "bgBot": "#070b14",
+      "crest": "shield",
+      "icon": "VULCUN.svg"
+    },
+    "LK": {
+      "code": "LK",
+      "name": "LK · Lowkey Esports Vietnam（LK）",
+      "region": "PCS",
+      "primary": "#a855f7",
+      "secondary": "#fbbf24",
+      "bgTop": "#181028",
+      "bgBot": "#080a12",
+      "crest": "shield",
+      "icon": "LK.svg"
+    },
+    "SP": {
+      "code": "SP",
+      "name": "SP · SeolHaeOne Prince（原 APK Prince）",
+      "region": "LCK",
+      "primary": "#3b82f6",
+      "secondary": "#fbbf24",
+      "bgTop": "#0c182e",
+      "bgBot": "#060a14",
+      "crest": "shield",
+      "icon": "SP.svg"
+    },
+    "WOA黎明之翼": {
+      "code": "WOA黎明之翼",
+      "name": "WOA黎明之翼 电竞俱乐部",
+      "region": "LPL",
+      "primary": "#ef4444",
+      "secondary": "#fbbf24",
+      "bgTop": "#200c10",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "WOA____.svg"
+    },
+    "DYN": {
+      "code": "DYN",
+      "name": "DYN 电竞俱乐部",
+      "region": "LPL",
+      "primary": "#ef4444",
+      "secondary": "#fbbf24",
+      "bgTop": "#200c10",
+      "bgBot": "#090a10",
+      "crest": "shield",
+      "icon": "DYN.svg"
+    }
+  }
+}
