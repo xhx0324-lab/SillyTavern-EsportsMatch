@@ -869,8 +869,12 @@ function renderClubRosterTab(app, perms) {
           <span class="em-v3-pill">${club ? `均分 ${getClubAverageOvr(world, clubTag).toFixed(1)}` : `${year} 现役`}</span>
         </div>
       </div>
-      <div class="em-v3-muted" style="font-size:11.5px;margin-bottom:8px;">
-        💼 当季在任管理层：<strong>${esc(mgr.name)}</strong>（${esc(MANAGER_STYLE_LABELS[mgr.style] || '稳健务实')}）
+      <div class="em-v3-muted" style="font-size:11.5px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span>💼 当季在任管理层：<strong>${esc(mgr.name)}</strong>（${esc(MANAGER_STYLE_LABELS[mgr.style] || '稳健务实')}）</span>
+        ${club ? `<span style="display:inline-flex;gap:4px;flex-wrap:wrap;">
+          <button class="em-btn em-btn-blue" style="padding:2px 7px;font-size:10.5px;" data-act="era-sync-from-mvu" title="从酒馆最新楼层 MVU 自动同步主角首发、截胡转会与赛季战绩">🔄 从正文同步</button>
+          <button class="em-btn" style="padding:2px 7px;font-size:10.5px;" data-act="era-open-calibrate" title="老档升级或正文未写入 MVU 时，可手动快速校准首发名单与胜负连胜">✏️ 校准阵容/战绩</button>
+        </span>` : ''}
       </div>
       <div class="em-v3-roster-table">${rosterRows}</div>
       <div class="em-v3-divider"></div>
@@ -1295,7 +1299,13 @@ export function renderLeagueChronicleView(app) {
           ).join('')}
         </div>
       </div>
-      <div class="em-v3-muted" style="font-size:11px;margin-bottom:6px;">💡 点击任意战队行，即可查看该队首发五虎、替补名单、主教练六维与当年管理层</div>
+      <div class="em-v3-muted" style="font-size:11px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span>💡 点击任意战队行，即可查看该队首发五虎、替补名单、主教练六维与当年管理层</span>
+        ${world ? `<span style="display:inline-flex;gap:4px;flex-wrap:wrap;">
+          <button class="em-btn em-btn-blue" style="padding:2px 7px;font-size:10.5px;" data-act="era-sync-from-mvu" title="把正文/MVU 里的最新胜负战绩与阵容变动同步进终端">🔄 同步正文战绩</button>
+          <button class="em-btn" style="padding:2px 7px;font-size:10.5px;" data-act="era-open-calibrate" title="老档已有连胜/截胡但未自动同步时，可 10 秒手动校准对齐">✏️ 校准战绩</button>
+        </span>` : ''}
+      </div>
       ${
         standings.length
           ? `<table class="em-v3-table">
@@ -1675,6 +1685,93 @@ export function renderUnifiedTerminalView(app) {
       ${renderCoachHireModal(app)}
       ${renderBatchSimResultModal(app)}
       ${renderOwnerStorySyncModal(app)}
+      ${renderEraCalibrateModal(app)}
+    </div>
+  `;
+}
+
+function renderEraCalibrateModal(app) {
+  if (!app.showEraCalibrateModal || !app.eraWorld) return '';
+  const world = app.eraWorld;
+  const userTag = world.meta.userClubTag;
+  const club = userTag ? world.clubs?.[userTag] : null;
+  if (!club) return '';
+  const ctx = app.ctx || {};
+  const userP = world.players?.[world.meta.userPlayerKey || '__user_player__'] || null;
+  const curIgn = userP?.id || ctx.ign || world.meta.userName || '主角';
+  const curRole = userP?.role || ctx.role || 'MID';
+  const curOvr = userP?.ovr || ctx.playerEvalOvr || 85;
+  const isUserAlreadyStarter = Object.values(club.roster || {}).includes(world.meta.userPlayerKey || '__user_player__');
+  const isPlayerMode = world.meta.mode === 'player';
+
+  return `
+    <div class="em-v3-social-popup-backdrop" data-act="era-close-calibrate">
+      <div class="em-v3-social-popup" style="max-width:440px;width:92vw;max-height:84vh;overflow-y:auto;" onclick="event.stopPropagation()">
+        <div class="em-v3-card-hdr" style="margin-bottom:8px;">
+          <strong style="font-size:14.5px;color:#ffd875;">✏️ 校准 ${esc(club.tag)} 阵容与赛季战绩（老档/正文对齐）</strong>
+          <button class="em-btn em-btn-red" style="padding:2px 8px;" data-act="era-close-calibrate">✕</button>
+        </div>
+
+        <div class="em-v3-notice-box" style="margin-bottom:10px;font-size:11.5px;line-height:1.55;">
+          💡 <strong>剧情优先对齐工具：</strong>老档升级到 V3.0 或直接在正文里打完比赛/截胡换人后，先点「🔄 一键读取正文 MVU」，若正文还没写进变量，也可直接在下方填数字与首发名单，10 秒与正文完全同步！
+          <div style="margin-top:6px;">
+            <button class="em-btn em-btn-blue" style="width:100%;padding:5px 8px;font-size:11.5px;font-weight:700;" data-act="era-sync-from-mvu">🔄 一键从酒馆最新楼层 MVU 自动同步</button>
+          </div>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <div class="em-v3-label" style="margin-bottom:4px;">🏆 1. 校准本队大场战绩与连胜（同步推进后台联盟赛程）</div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
+            <label style="font-size:11px;color:#cbd5e1;">胜场
+              <input id="em-cal-wins" type="number" min="0" max="40" class="em-v3-input" value="${Number(club.wins) || 0}" />
+            </label>
+            <label style="font-size:11px;color:#cbd5e1;">负场
+              <input id="em-cal-losses" type="number" min="0" max="40" class="em-v3-input" value="${Number(club.losses) || 0}" />
+            </label>
+            <label style="font-size:11px;color:#cbd5e1;">连胜(负为连败)
+              <input id="em-cal-streak" type="number" min="-20" max="40" class="em-v3-input" value="${Number(club.streak) || 0}" />
+            </label>
+          </div>
+        </div>
+
+        ${isPlayerMode ? `
+        <div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:rgba(10,200,249,0.08);border:1px solid rgba(10,200,249,0.3);">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#7ce6ff;font-weight:700;cursor:pointer;">
+            <input id="em-cal-put-user" type="checkbox" ${!isUserAlreadyStarter ? 'checked' : ''} />
+            <span>把我本人设为 ${esc(club.tag)} 首发（原首发自动移入替补席）</span>
+          </label>
+          <div style="display:grid;grid-template-columns:1.2fr 0.9fr 0.8fr;gap:6px;margin-top:6px;">
+            <label style="font-size:10.5px;color:#94a3b8;">主角 ID
+              <input id="em-cal-user-ign" type="text" class="em-v3-input" value="${esc(curIgn)}" />
+            </label>
+            <label style="font-size:10.5px;color:#94a3b8;">位置
+              <select id="em-cal-user-role" class="em-v3-input">
+                ${ROLES.map((r) => `<option value="${r}" ${r === curRole ? 'selected' : ''}>${ROLE_CN[r]}</option>`).join('')}
+              </select>
+            </label>
+            <label style="font-size:10.5px;color:#94a3b8;">评分
+              <input id="em-cal-user-ovr" type="number" min="55" max="99" class="em-v3-input" value="${curOvr}" />
+            </label>
+          </div>
+        </div>` : ''}
+
+        <div style="margin-bottom:10px;">
+          <div class="em-v3-label" style="margin-bottom:4px;">⚔️ 2. 可选：微调本队 5 路首发（填选手 ID，如正文截胡了某位选手）</div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
+            ${ROLES.map((r) => {
+              const p = world.players?.[club.roster?.[r]];
+              return `<label style="font-size:10.5px;color:#94a3b8;">${ROLE_CN[r]}
+                <input id="em-cal-slot-${r}" type="text" class="em-v3-input" value="${esc(p?.id || '')}" placeholder="选手 ID" />
+              </label>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button class="em-btn" data-act="era-close-calibrate">取消</button>
+          <button class="em-btn em-btn-gold" style="font-weight:800;" data-act="era-confirm-calibrate">✅ 保存并同步对齐</button>
+        </div>
+      </div>
     </div>
   `;
 }

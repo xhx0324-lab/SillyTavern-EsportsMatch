@@ -113,6 +113,8 @@ import {
   createEraWorld,
   advanceLeagueToNextUserMatch,
   recordUserMatchResult,
+  syncEraWorldFromMvuContext,
+  calibrateEraClubStateManually,
   markStorySynced,
   acceptCoachJobOffer,
   prepareOffseasonMarketPreview,
@@ -464,6 +466,22 @@ export class EsportsMatchApp {
         signatures: payload.concurrentPlayerChamps || [],
         playerTraits: payload.concurrentPlayerTraits || [],
       });
+    } else if (mode === 'player') {
+      const pCtx = this.ctx?.fromLiveCard
+        ? { ...this.ctx, ign: userName || this.ctx.ign }
+        : {
+            ign: userName,
+            realName: userName,
+            role: payload.role || this.ctx?.role || 'MID',
+            playerEvalOvr: payload.ovr || this.ctx?.playerEvalOvr || 82,
+            signatures: payload.champs || this.ctx?.signatures || [],
+          };
+      syncEraWorldFromMvuContext(this.eraWorld, pCtx, {
+        db: this.esportsDb,
+        syncRoster: true,
+        syncRecord: true,
+        syncStandings: true,
+      });
     }
 
     this.terminalIdentity = mode;
@@ -535,7 +553,19 @@ export class EsportsMatchApp {
       this.eraWorld.meta?.userClubTag !== teamTag &&
       !this.eraWorld.clubs?.[teamTag]
     );
-    if (this.eraWorld && !force && !needRepairCustomMismatch) return null;
+    if (this.eraWorld && !force && !needRepairCustomMismatch) {
+      // 已有旧档/进行中存档：持续静默同步正文 MVU 里的主角首发、截胡转会与更新后的赛季战绩！
+      const liveSync = syncEraWorldFromMvuContext(this.eraWorld, ctx, {
+        db: this.esportsDb,
+        syncRoster: true,
+        syncRecord: true,
+        syncStandings: true,
+      });
+      if (liveSync?.changed) {
+        this.persistEraWorld();
+      }
+      return null;
+    }
 
     const parseList = (v) => String(v || '').split(/[、,，/]+/).map((s) => s.trim()).filter((s) => s && s !== '暂无');
     const bgStr = String(oi.资本背景 || '');
@@ -659,6 +689,7 @@ export class EsportsMatchApp {
     this.showOffseasonModal = false;
     this.showCoachHireModal = false;
     this.showCustomClubModal = false;
+    this.showEraCalibrateModal = false;
     this.awaitingCoachStoryReply = false;
     this.lastCoachDirective = '';
     this.stopCoachAutoWatch();
@@ -4876,6 +4907,67 @@ export class EsportsMatchApp {
           this.phoneSubTab = 'league';
           this.leagueSubTab = 'standings';
           soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'era-sync-from-mvu' && this.eraWorld) {
+          const fresh = readProtagonistContext();
+          if (fresh?.fromLiveCard) this.ctx = fresh;
+          const res = syncEraWorldFromMvuContext(this.eraWorld, fresh?.fromLiveCard ? fresh : this.ctx, {
+            db: this.esportsDb,
+            syncRoster: true,
+            syncRecord: true,
+            syncStandings: true,
+          });
+          if (res?.changed) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            soundEngine.playClick();
+            this.toast(`✅ 已从正文 MVU 同步：${res.changes.slice(0, 2).join('；')}`);
+          } else {
+            this.toast('ℹ️ 当前正文 MVU 与终端已一致（若正文未把战绩/截胡写进变量，可点「✏️ 校准阵容/战绩」手动对齐！）');
+          }
+          return this.render();
+        }
+        if (act === 'era-open-calibrate' && this.eraWorld) {
+          this.showEraCalibrateModal = true;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'era-close-calibrate') {
+          this.showEraCalibrateModal = false;
+          return this.render();
+        }
+        if (act === 'era-confirm-calibrate' && this.eraWorld) {
+          const winsVal = this.shellEl.querySelector('#em-cal-wins')?.value;
+          const lossesVal = this.shellEl.querySelector('#em-cal-losses')?.value;
+          const streakVal = this.shellEl.querySelector('#em-cal-streak')?.value;
+          const putUser = Boolean(this.shellEl.querySelector('#em-cal-put-user')?.checked);
+          const uIgn = this.shellEl.querySelector('#em-cal-user-ign')?.value?.trim() || '';
+          const uRole = this.shellEl.querySelector('#em-cal-user-role')?.value || null;
+          const uOvr = this.shellEl.querySelector('#em-cal-user-ovr')?.value;
+          const replaceSlots = {};
+          for (const r of ROLES) {
+            const v = this.shellEl.querySelector(`#em-cal-slot-${r}`)?.value?.trim();
+            if (v) replaceSlots[r] = v;
+          }
+          const res = calibrateEraClubStateManually(this.eraWorld, {
+            wins: winsVal,
+            losses: lossesVal,
+            streak: streakVal,
+            putUserInStarter: putUser,
+            userIgn: uIgn,
+            userRole: uRole,
+            userOvr: uOvr,
+            replaceSlots,
+            db: this.esportsDb,
+          });
+          this.showEraCalibrateModal = false;
+          if (res.ok) {
+            this.persistEraWorld();
+            this.refreshLiveDbInjection();
+            soundEngine.playClick();
+            this.toast(res.notes?.length ? `✅ 校准完成：${res.notes.slice(0, 2).join('；')}` : '✅ 阵容与战绩已保存对齐');
+          }
           return this.render();
         }
         if (act === 'owner-emergency-fill-roster' && this.eraWorld) {

@@ -27,6 +27,9 @@ import {
   saveEraWorldToStorage,
   loadEraWorldFromStorage,
   deleteEraWorldFromStorage,
+  parseSeasonRecordText,
+  syncEraWorldFromMvuContext,
+  calibrateEraClubStateManually,
 } from '../engine/era_sandbox.js';
 import {
   COACH_EARLY_PLANS,
@@ -2300,4 +2303,69 @@ test('BP-05(11): EsportsMatchApp 真实启动链冒烟护栏（constructor → m
     if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
     if (prevLs === undefined) delete globalThis.localStorage; else globalThis.localStorage = prevLs;
   }
+});
+
+test('BP-05(12): 玩家反馈专项（S12 JDG 选手档截胡 Hope 落位首发 + MVU 4连胜同步 + 幂等防重刷 + 手动校准老档）', () => {
+  // 1) 战绩文本解析覆盖常见正文/MVU 格式
+  assert.deepEqual(parseSeasonRecordText('4胜0负（4连胜）'), { wins: 4, losses: 0, streak: 4 });
+  assert.deepEqual(parseSeasonRecordText('4-0'), { wins: 4, losses: 0, streak: null });
+  assert.deepEqual(parseSeasonRecordText('4连胜'), { wins: 4, losses: 0, streak: 4 });
+  assert.deepEqual(parseSeasonRecordText({ 胜: 5, 负: 1, 连胜: 3 }), { wins: 5, losses: 1, streak: 3 });
+
+  // 2) 模拟玩家 S12 JDG 射手档：MVU 已把 Hope 截胡换成主角，且赛季战绩 4胜0负
+  const w = createEraWorld({
+    startSeason: 'S12', mode: 'player', worldlineMode: 'free',
+    userClubTag: 'JDG', userName: '夜雨声烦',
+    seasons, db, milestones, rookieClasses, regionalEraClubs, seed: 20261230,
+  });
+  const origAdcKey = w.clubs.JDG.roster.ADC;
+  assert.ok(origAdcKey, 'S12 JDG 原首发射手必须存在（Hope）');
+
+  const mvuCtx = {
+    fromLiveCard: true,
+    ign: '夜雨声烦',
+    realName: '黄少天',
+    role: 'ADC',
+    age: 19,
+    nationality: '中国本土',
+    playerEvalOvr: 93,
+    signatures: ['卡莎', '霞', '厄斐琉斯'],
+    clubInfo: { 战队名称: 'JDG', 赛季战绩: '4胜0负（4连胜）', 队内地位: '核心首发' },
+    ownLineup: { TOP: '369', JUG: 'Kanavi', MID: 'Yagao', ADC: '夜雨声烦', SUP: 'MISSING' },
+    transfersByTeam: { TES: { ADC: 'Uzi' } },
+  };
+  const s1 = syncEraWorldFromMvuContext(w, mvuCtx, { db });
+  assert.equal(s1.ok, true);
+  assert.equal(s1.changed, true);
+  assert.equal(w.clubs.JDG.roster.ADC, '__user_player__', '主角必须自动落位 JDG 首发射手');
+  assert.equal(w.players.__user_player__.id, '夜雨声烦');
+  assert.equal(w.players.__user_player__.ovr, 93);
+  assert.ok(w.clubs.JDG.bench.includes(origAdcKey), '被截胡的原首发 Hope 必须安全移入替补席');
+  assert.equal(w.clubs.JDG.wins, 4, 'JDG 胜场必须同步为 4');
+  assert.equal(w.clubs.JDG.losses, 0, 'JDG 负场必须同步为 0');
+  assert.equal(w.clubs.JDG.streak, 4, 'JDG 连胜必须同步为 4');
+  assert.equal(w.players[w.clubs.TES.roster.ADC]?.id, 'Uzi', '蝴蝶效应转会 TES.Uzi 必须同步生效');
+  const playedJdg = w.schedule.filter((m) => m.played && m.isUserMatch).length;
+  assert.ok(playedJdg >= 4, `JDG 赛程必须同步推进至少 4 场，实得 ${playedJdg}`);
+
+  // 3) 再次同步必须幂等（绝不重复加到 8 胜！）
+  const s2 = syncEraWorldFromMvuContext(w, mvuCtx, { db });
+  assert.equal(s2.changed, false, '相同 MVU 状态重复同步必须幂等');
+  assert.equal(w.clubs.JDG.wins, 4);
+
+  // 4) 手动校准模式（针对正文未写进 MVU 的老档）：10 秒一键校准主角首发 + 战绩
+  const w2 = createEraWorld({
+    startSeason: 'S12', mode: 'player', worldlineMode: 'free',
+    userClubTag: 'JDG', userName: '老档主角',
+    seasons, db, milestones, rookieClasses, regionalEraClubs, seed: 20261231,
+  });
+  const cal = calibrateEraClubStateManually(w2, {
+    wins: 4, losses: 0, streak: 4,
+    putUserInStarter: true, userRole: 'ADC', userIgn: '老档主角', userOvr: 91,
+    db,
+  });
+  assert.equal(cal.ok, true);
+  assert.equal(w2.clubs.JDG.roster.ADC, '__user_player__');
+  assert.equal(w2.clubs.JDG.wins, 4);
+  assert.equal(w2.clubs.JDG.streak, 4);
 });

@@ -2469,3 +2469,535 @@ export function unretireLegendToFreeAgency(world, legend) {
 
   return { ok: true, player: world.players[key], message: msg };
 }
+
+/**
+ * 解析正文/MVU 中的赛季战绩文本或对象（支持 "4胜0负" / "4-0" / "4W0L" / "4连胜" / { 胜: 4, 负: 0 }）
+ */
+export function parseSeasonRecordText(raw) {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'object' && !Array.isArray(raw)) {
+    const w = Number(raw.胜 ?? raw.wins ?? raw.win ?? raw.W);
+    const l = Number(raw.负 ?? raw.losses ?? raw.loss ?? raw.L ?? 0);
+    if (Number.isFinite(w) && w >= 0 && Number.isFinite(l) && l >= 0) {
+      const streak = Number.isFinite(Number(raw.连胜 ?? raw.streak)) ? Number(raw.连胜 ?? raw.streak) : null;
+      return { wins: Math.round(w), losses: Math.round(l), streak };
+    }
+    return null;
+  }
+  const s = String(raw || '').trim();
+  if (!s || /^(?:待定|暂无|无|-|—|0)$/.test(s)) return null;
+  const mCn = s.match(/(\d+)\s*胜[^\d]{0,4}(\d+)\s*[负败]/);
+  if (mCn) {
+    const stM = s.match(/(\d+)\s*连胜/);
+    const stL = s.match(/(\d+)\s*连败/);
+    return {
+      wins: Number(mCn[1]),
+      losses: Number(mCn[2]),
+      streak: stM ? Number(stM[1]) : stL ? -Number(stL[1]) : null,
+    };
+  }
+  const mDash = s.match(/(?:^|[^\d])(\d+)\s*[-–—:\/]\s*(\d+)(?:[^\d]|$)/);
+  if (mDash) {
+    const stM = s.match(/(\d+)\s*连胜/);
+    const stL = s.match(/(\d+)\s*连败/);
+    return {
+      wins: Number(mDash[1]),
+      losses: Number(mDash[2]),
+      streak: stM ? Number(stM[1]) : stL ? -Number(stL[1]) : null,
+    };
+  }
+  const mWL = s.match(/(\d+)\s*W\s*[-–—:\/]?\s*(\d+)\s*L/i);
+  if (mWL) {
+    return { wins: Number(mWL[1]), losses: Number(mWL[2]), streak: null };
+  }
+  const mStreak = s.match(/(\d+)\s*连胜/);
+  if (mStreak) {
+    const n = Number(mStreak[1]);
+    return { wins: n, losses: 0, streak: n };
+  }
+  const mOnlyWin = s.match(/(\d+)\s*胜/);
+  if (mOnlyWin) {
+    return { wins: Number(mOnlyWin[1]), losses: 0, streak: null };
+  }
+  return null;
+}
+
+function findOrCreatePlayerByNameInWorld(world, rawIgn, role, clubTag, db = null) {
+  const cleanIgn = String(rawIgn || '').trim();
+  if (!cleanIgn || /^(?:待定|暂无|无|空缺)$/.test(cleanIgn)) return null;
+  const lo = cleanIgn.toLowerCase();
+
+  // 1) 优先在当前动态世界 players 里按 id / ign / name / key 匹配
+  for (const [pk, p] of Object.entries(world.players || {})) {
+    if (!p) continue;
+    if (
+      String(pk).toLowerCase() === lo ||
+      String(p.id || '').toLowerCase() === lo ||
+      String(p.ign || '').toLowerCase() === lo ||
+      String(p.name || '').toLowerCase() === lo
+    ) {
+      return pk;
+    }
+  }
+
+  // 2) 再查 esports_db.json 真实人物库
+  const found = db ? findDbPersonByIgn(db, cleanIgn) : null;
+  if (found && found.key) {
+    const pk = found.key;
+    if (world.players[pk]) return pk;
+    const dbP = found.person;
+    const sn = world.meta?.currentSeasonNum || 15;
+    const sid = seasonNumToId(sn);
+    const curYear = world.meta?.currentYear || 2025;
+    const st = dbP?.seasonStats?.[sid];
+    const allOvrs = Object.values(dbP?.seasonStats || {}).map((x) => Number(x?.ovr) || 76);
+    const baseOvr = Number(st?.ovr) || (allOvrs.length ? Math.round(allOvrs[allOvrs.length - 1]) : 78);
+    const peakOvr = allOvrs.length ? Math.max(...allOvrs) : Math.min(94, baseOvr + 4);
+    const birthYear = parseBirthYearFromSummary(dbP?.summary, curYear - 20);
+    const reg = world.clubs?.[clubTag]?.region || world.meta?.userRegion || 'LPL';
+    const defNat = reg === 'LCK' ? 'KR' : reg === 'LEC' ? 'EU' : reg === 'LCS' ? 'NA' : reg === 'PCS' ? 'TW' : 'CN';
+    world.players[pk] = {
+      key: pk,
+      id: dbP?.id || cleanIgn,
+      ign: dbP?.id || cleanIgn,
+      name: dbP?.name || cleanIgn,
+      role: ROLES.includes(role) ? role : inferPersonRole(dbP, 'MID', sn),
+      nationality: inferPersonNationality(dbP, defNat, pk),
+      clubTag: null,
+      ovr: baseOvr,
+      potential: Math.min(99, Math.max(peakOvr, baseOvr + 3)),
+      age: Math.max(17, curYear - birthYear),
+      birthYear,
+      retired: false,
+      morale: 0,
+      condition: 94,
+      contractYears: 2,
+      salary: estimatePlayerSalary(baseOvr, sn),
+      careerTitles: 0,
+      isGeneratedRookie: false,
+      signatures: (dbP?.signatures || []).slice(0, 4),
+    };
+    return pk;
+  }
+
+  // 3) 若为剧情原创选手，创建干净档案
+  const pk = `story_${lo.replace(/[^a-z0-9_\u4e00-\u9fa5]/g, '_')}`;
+  if (!world.players[pk]) {
+    const sn = world.meta?.currentSeasonNum || 15;
+    const curYear = world.meta?.currentYear || 2025;
+    const reg = world.clubs?.[clubTag]?.region || world.meta?.userRegion || 'LPL';
+    world.players[pk] = {
+      key: pk,
+      id: cleanIgn,
+      ign: cleanIgn,
+      name: cleanIgn,
+      role: ROLES.includes(role) ? role : 'MID',
+      nationality: reg === 'LCK' ? 'KR' : 'CN',
+      clubTag: null,
+      ovr: 80,
+      potential: 88,
+      age: 19,
+      birthYear: curYear - 19,
+      retired: false,
+      morale: 0,
+      condition: 94,
+      contractYears: 2,
+      salary: estimatePlayerSalary(80, sn),
+      careerTitles: 0,
+      isGeneratedRookie: true,
+      signatures: [],
+    };
+  }
+  return pk;
+}
+
+function assignPlayerToClubStarterSlot(world, clubTag, lane, playerKey) {
+  const club = world?.clubs?.[clubTag];
+  const p = world?.players?.[playerKey];
+  if (!club || !p || !ROLES.includes(lane)) return false;
+
+  // 若该选手原在别的俱乐部，先干净迁出（原队用合规替补顶上，避免空阵）
+  if (p.clubTag && p.clubTag !== clubTag && world.clubs?.[p.clubTag]) {
+    const oldClub = world.clubs[p.clubTag];
+    oldClub.bench = (oldClub.bench || []).filter((k) => k !== playerKey);
+    for (const r of ROLES) {
+      if (oldClub.roster?.[r] === playerKey) {
+        oldClub.roster[r] = null;
+        const subIdx = oldClub.bench.findIndex((bk) => world.players[bk]?.role === r) >= 0
+          ? oldClub.bench.findIndex((bk) => world.players[bk]?.role === r)
+          : oldClub.bench.findIndex((bk) => world.players[bk]);
+        if (subIdx >= 0) {
+          oldClub.roster[r] = oldClub.bench.splice(subIdx, 1)[0];
+        }
+      }
+    }
+  }
+
+  // 从自由市场移除
+  if (Array.isArray(world.freeAgents)) {
+    world.freeAgents = world.freeAgents.filter((k) => k !== playerKey);
+  }
+
+  // 若自己原本在本队替补或其他位置，先清出旧位置
+  club.bench = (club.bench || []).filter((k) => k !== playerKey);
+  for (const r of ROLES) {
+    if (r !== lane && club.roster?.[r] === playerKey) {
+      club.roster[r] = null;
+    }
+  }
+
+  // 把该位置原来的首发安全移到替补席（不删人、不丢数据）
+  const prevKey = club.roster?.[lane];
+  if (prevKey && prevKey !== playerKey) {
+    if (!club.bench.includes(prevKey)) club.bench.unshift(prevKey);
+  }
+
+  p.retired = false;
+  p.clubTag = clubTag;
+  club.roster[lane] = playerKey;
+  return true;
+}
+
+function advanceUserClubRecordToTarget(world, targetWins, targetLosses, targetStreak = null) {
+  const userTag = world?.meta?.userClubTag;
+  const club = userTag ? world.clubs?.[userTag] : null;
+  if (!club) return { applied: false, advancedMatches: 0 };
+
+  const tw = Math.max(0, Math.round(Number(targetWins) || 0));
+  const tl = Math.max(0, Math.round(Number(targetLosses) || 0));
+  const curW = Number(club.wins) || 0;
+  const curL = Number(club.losses) || 0;
+  let addW = Math.max(0, tw - curW);
+  let addL = Math.max(0, tl - curL);
+  const rng = makeEraRng((world.meta.rngState || 2026) + (tw * 37 + tl * 17));
+  let advancedMatches = 0;
+
+  // 若正文/老档总场次多于终端当前场次：同步消耗对应场次的未打赛程（并顺带推演期间 AI 队赛程，让全联盟积分榜真实对齐！）
+  if (addW + addL > 0 && Array.isArray(world.schedule)) {
+    // 若传入连胜（如 4 连胜），优先把负场排前面、连胜排最后
+    const outcomes = [];
+    if (targetStreak !== null && targetStreak > 0) {
+      for (let i = 0; i < addL; i++) outcomes.push(false);
+      for (let i = 0; i < addW; i++) outcomes.push(true);
+    } else if (targetStreak !== null && targetStreak < 0) {
+      for (let i = 0; i < addW; i++) outcomes.push(true);
+      for (let i = 0; i < addL; i++) outcomes.push(false);
+    } else {
+      for (let i = 0; i < addW; i++) outcomes.push(true);
+      for (let i = 0; i < addL; i++) outcomes.push(false);
+    }
+
+    let outIdx = 0;
+    for (let i = 0; i < world.schedule.length && outIdx < outcomes.length; i++) {
+      const m = world.schedule[i];
+      if (m.played) continue;
+      if (!m.isUserMatch) {
+        quickSimulateAiMatch(world, m, rng);
+        continue;
+      }
+      const userWon = outcomes[outIdx++];
+      const oppTag = m.blueTag === userTag ? m.redTag : m.blueTag;
+      const oppClub = world.clubs?.[oppTag];
+      const needWins = m.bo === 'BO5' ? 3 : m.bo === 'BO1' ? 1 : 2;
+      const loseGames = needWins >= 2 && rng() < 0.35 ? 1 : 0;
+      const bIsUser = m.blueTag === userTag;
+      const bw = bIsUser ? (userWon ? needWins : loseGames) : (userWon ? loseGames : needWins);
+      const rw = bIsUser ? (userWon ? loseGames : needWins) : (userWon ? needWins : loseGames);
+
+      m.played = true;
+      m.winnerTag = userWon ? userTag : oppTag;
+      m.scoreText = `${bw}:${rw}`;
+      club.wins += userWon ? 1 : 0;
+      club.losses += userWon ? 0 : 1;
+      club.gameWins += userWon ? needWins : loseGames;
+      club.gameLosses += userWon ? loseGames : needWins;
+      club.streak = userWon ? (club.streak >= 0 ? club.streak + 1 : 1) : (club.streak <= 0 ? club.streak - 1 : -1);
+      if (oppClub) {
+        oppClub.wins += userWon ? 0 : 1;
+        oppClub.losses += userWon ? 1 : 0;
+        oppClub.gameWins += userWon ? loseGames : needWins;
+        oppClub.gameLosses += userWon ? needWins : loseGames;
+        oppClub.streak = userWon ? (oppClub.streak <= 0 ? oppClub.streak - 1 : -1) : (oppClub.streak >= 0 ? oppClub.streak + 1 : 1);
+      }
+      world.meta.week = Math.max(world.meta.week || 1, m.week || 1);
+      world.currentMatchIndex = i + 1;
+      advancedMatches += 1;
+    }
+  }
+
+  // 最终严格校准到目标胜负与连胜（兼容跨赛段/手动下调/超出单循环场次的情况）
+  const changedFinal = club.wins !== tw || club.losses !== tl || (targetStreak !== null && club.streak !== targetStreak);
+  club.wins = tw;
+  club.losses = tl;
+  if (targetStreak !== null && Number.isFinite(Number(targetStreak))) {
+    club.streak = Math.round(Number(targetStreak));
+  } else if (tw > 0 && tl === 0) {
+    club.streak = Math.max(club.streak, tw);
+  }
+  if (club.gameWins < tw * 2 && advancedMatches === 0 && (tw > 0 || tl > 0)) {
+    club.gameWins = Math.max(club.gameWins, tw * 2);
+    club.gameLosses = Math.max(club.gameLosses, tl * 2);
+  }
+  world.meta.pendingStorySync = false;
+  return { applied: advancedMatches > 0 || changedFinal, advancedMatches };
+}
+
+/**
+ * Story-First 核心同步：从酒馆正文 MVU（stat_data）自动同步选手主角首发、自家/别队截胡转会、以及赛季战绩与积分榜！
+ * 完美解决「选手模式主角不在首发五虎 / 正文已截胡原首发 / 老档已有连胜战绩但终端仍显示 0-0」问题！
+ */
+export function syncEraWorldFromMvuContext(world, ctx, {
+  db = null,
+  syncRoster = true,
+  syncRecord = true,
+  syncStandings = true,
+  forceUserStarter = false,
+} = {}) {
+  if (!world?.meta || !world?.clubs || !ctx) return { ok: false, changed: false, changes: [] };
+  const userTag = world.meta.userClubTag;
+  const club = userTag ? world.clubs[userTag] : null;
+  if (!club) return { ok: false, changed: false, changes: [] };
+
+  const changes = [];
+  const mode = world.meta.mode || 'player';
+  const ign = String(ctx.ign || world.meta.userName || '').trim();
+  const realName = String(ctx.realName || ign).trim();
+  const ignLo = ign.toLowerCase();
+  const nameLo = realName.toLowerCase();
+  const isProtagName = (v) => {
+    const s = String(v || '').trim().toLowerCase();
+    if (!s || s === '待定') return false;
+    return (ignLo && (s === ignLo || s.includes(ignLo))) || (nameLo && nameLo !== ignLo && (s === nameLo || s.includes(nameLo)));
+  };
+
+  // 1) 选手模式主角档案注册与首发落位（把被截胡的原首发自动移到替补席！）
+  if (syncRoster && mode === 'player' && ign && ign !== '待定') {
+    const key = world.meta.userPlayerKey || '__user_player__';
+    world.meta.userPlayerKey = key;
+    const role = ROLES.includes(String(ctx.role || '').toUpperCase()) ? String(ctx.role).toUpperCase() : 'MID';
+    const abVals = Object.values(ctx.ability || {}).map((x) => Number(x)).filter((x) => Number.isFinite(x) && x > 0);
+    const calcFromAb = abVals.length ? Math.round(abVals.reduce((a, b) => a + b, 0) / abVals.length) : 82;
+    const ovr = Math.max(55, Math.min(99, Math.round(Number(ctx.playerEvalOvr) || calcFromAb || 82)));
+    const rawNat = String(ctx.nationality || '');
+    const nat = /韩|KR/i.test(rawNat) ? 'KR' : /台|TW/i.test(rawNat) ? 'TW' : /港|HK/i.test(rawNat) ? 'HK' : /越|VN/i.test(rawNat) ? 'VN' : /欧|EU/i.test(rawNat) ? 'EU' : /美|NA/i.test(rawNat) ? 'NA' : (club.region === 'LCK' ? 'KR' : 'CN');
+    const existing = world.players[key];
+    world.players[key] = {
+      ...(existing || {}),
+      key,
+      id: ign,
+      ign,
+      name: realName || ign,
+      role,
+      nationality: nat,
+      age: Number(ctx.age) || existing?.age || 19,
+      ovr,
+      potential: Math.max(ovr, existing?.potential || Math.min(99, ovr + 6)),
+      clubTag: club.tag,
+      retired: false,
+      morale: existing?.morale ?? 1,
+      condition: Number(ctx.condition) || existing?.condition || 94,
+      contractYears: existing?.contractYears || 2,
+      salary: existing?.salary ?? estimatePlayerSalary(ovr, world.meta.currentSeasonNum || 15),
+      careerTitles: existing?.careerTitles || 0,
+      isUserMainPlayer: true,
+      signatures: Array.isArray(ctx.signatures) && ctx.signatures.length ? ctx.signatures.slice(0, 6) : (existing?.signatures || []),
+    };
+
+    // 判断主角在 MVU 中是否为首发（若 ownLineup 显式写了主角，或队内地位/合同不是替补青训）
+    const ownLineup = ctx.ownLineup || {};
+    let targetLane = null;
+    for (const r of ROLES) {
+      if (isProtagName(ownLineup[r])) {
+        targetLane = r;
+        break;
+      }
+    }
+    const statusText = `${ctx.clubInfo?.队内地位 || ''} ${ctx.contract?.定位 || ''} ${ctx.contract?.类型 || ''}`;
+    const explicitBench = /(?:替补|饮水机|二队|青训|LDL|次级)/.test(statusText) && !/(?:首发|主力|核心|一队主力)/.test(statusText);
+    const shouldStart = Boolean(forceUserStarter || targetLane || !explicitBench);
+    const finalLane = targetLane || role;
+
+    if (shouldStart) {
+      const prevStarterKey = club.roster?.[finalLane];
+      const prevStarterName = prevStarterKey && prevStarterKey !== key ? (world.players[prevStarterKey]?.id || prevStarterKey) : '';
+      if (prevStarterKey !== key) {
+        assignPlayerToClubStarterSlot(world, club.tag, finalLane, key);
+        changes.push(
+          prevStarterName
+            ? `主角「${ign}」已落位 ${club.tag} ${finalLane} 首发（原首发 ${prevStarterName} 移入替补）`
+            : `主角「${ign}」已落位 ${club.tag} ${finalLane} 首发`
+        );
+      }
+    } else if (!Object.values(club.roster || {}).includes(key) && !(club.bench || []).includes(key)) {
+      club.bench = club.bench || [];
+      club.bench.unshift(key);
+      changes.push(`主角「${ign}」已登记入 ${club.tag} 替补席`);
+    }
+  }
+
+  // 2) 同步 MVU 自家 5 路首发（如正文截胡/换上了其他队友）
+  if (syncRoster && ctx.ownLineup && typeof ctx.ownLineup === 'object') {
+    for (const lane of ROLES) {
+      const rawName = String(ctx.ownLineup[lane] || '').trim();
+      if (!rawName || /^(?:待定|暂无|无)$/.test(rawName)) continue;
+      if (mode === 'player' && isProtagName(rawName)) continue; // 已在步骤 1 处理
+      const curKey = club.roster?.[lane];
+      const curP = curKey ? world.players[curKey] : null;
+      const curMatch = curP && (
+        String(curP.id || '').toLowerCase() === rawName.toLowerCase() ||
+        String(curP.name || '').toLowerCase() === rawName.toLowerCase()
+      );
+      if (curMatch) continue;
+      const targetKey = findOrCreatePlayerByNameInWorld(world, rawName, lane, club.tag, db);
+      if (targetKey && targetKey !== curKey) {
+        const oldName = curP?.id || '';
+        assignPlayerToClubStarterSlot(world, club.tag, lane, targetKey);
+        changes.push(`${club.tag} ${lane} 首发已同步为 ${world.players[targetKey]?.id || rawName}${oldName ? `（原 ${oldName} 转替补）` : ''}`);
+      }
+    }
+  }
+
+  // 3) 同步 MVU 世界.战队变动（其他战队在正文里发生的转会/截胡）
+  if (syncRoster && ctx.transfersByTeam && typeof ctx.transfersByTeam === 'object') {
+    for (const [rawTeam, lanes] of Object.entries(ctx.transfersByTeam)) {
+      const tTag = String(rawTeam || '').toUpperCase();
+      const targetClub = world.clubs?.[tTag];
+      if (!targetClub || !lanes || typeof lanes !== 'object') continue;
+      for (const [lane, rawName] of Object.entries(lanes)) {
+        if (!ROLES.includes(lane) || !rawName) continue;
+        if (tTag === club.tag && mode === 'player' && isProtagName(rawName)) continue;
+        const curKey = targetClub.roster?.[lane];
+        const curP = curKey ? world.players[curKey] : null;
+        if (curP && (String(curP.id || '').toLowerCase() === String(rawName).toLowerCase() || String(curP.name || '').toLowerCase() === String(rawName).toLowerCase())) {
+          continue;
+        }
+        const pk = findOrCreatePlayerByNameInWorld(world, rawName, lane, tTag, db);
+        if (pk && pk !== curKey) {
+          assignPlayerToClubStarterSlot(world, tTag, lane, pk);
+          changes.push(`蝴蝶效应转会：${world.players[pk]?.id || rawName} → ${tTag} (${lane})`);
+        }
+      }
+    }
+  }
+
+  // 4) 同步 MVU 所属战队.赛季战绩（仅在正文战绩场次多于终端当前场次时自动推进对齐，绝不倒退已有终端战绩）
+  if (syncRecord) {
+    const recRaw = ctx.clubInfo?.赛季战绩 || ctx.clubInfo?.战绩 || '';
+    const parsedRec = parseSeasonRecordText(recRaw);
+    if (parsedRec) {
+      const mvuTotal = parsedRec.wins + parsedRec.losses;
+      const curTotal = (Number(club.wins) || 0) + (Number(club.losses) || 0);
+      if (mvuTotal > curTotal) {
+        const res = advanceUserClubRecordToTarget(world, parsedRec.wins, parsedRec.losses, parsedRec.streak);
+        if (res.applied) {
+          changes.push(`${club.tag} 赛季战绩已对齐为 ${parsedRec.wins}胜${parsedRec.losses}负（同步推进 ${res.advancedMatches} 场赛程）`);
+        }
+      }
+    }
+  }
+
+  // 5) 同步 MVU 联赛.积分榜（若正文 AI 维护了各队战绩数组）
+  if (syncStandings && Array.isArray(ctx.statDataRaw?.联赛?.积分榜)) {
+    for (const row of ctx.statDataRaw.联赛.积分榜) {
+      const rTag = String(row?.战队 || row?.队伍 || row?.tag || '').trim().toUpperCase();
+      if (!rTag || rTag === club.tag || !world.clubs?.[rTag]) continue;
+      const parsed = parseSeasonRecordText(row?.战绩 ?? row);
+      if (!parsed) continue;
+      const tc = world.clubs[rTag];
+      if ((parsed.wins + parsed.losses) > ((tc.wins || 0) + (tc.losses || 0))) {
+        tc.wins = parsed.wins;
+        tc.losses = parsed.losses;
+        if (tc.gameWins < parsed.wins * 2) tc.gameWins = parsed.wins * 2;
+        if (tc.gameLosses < parsed.losses * 2) tc.gameLosses = parsed.losses * 2;
+        changes.push(`积分榜同步：${rTag} ${parsed.wins}-${parsed.losses}`);
+      }
+    }
+  }
+
+  return { ok: true, changed: changes.length > 0, changes };
+}
+
+/**
+ * Story-First 老档/正文手动校准：玩家可直接补录当前胜负/连胜，或一键把自己/截胡选手落位首发，10 秒对齐老档！
+ */
+export function calibrateEraClubStateManually(world, {
+  wins = null,
+  losses = null,
+  streak = null,
+  putUserInStarter = false,
+  userRole = null,
+  userIgn = null,
+  userOvr = null,
+  replaceSlots = null,
+  db = null,
+} = {}) {
+  if (!world?.meta || !world?.clubs) return { ok: false, reason: 'NO_WORLD' };
+  const userTag = world.meta.userClubTag;
+  const club = userTag ? world.clubs[userTag] : null;
+  if (!club) return { ok: false, reason: 'NO_CLUB' };
+
+  const notes = [];
+  if (putUserInStarter) {
+    const key = world.meta.userPlayerKey || '__user_player__';
+    world.meta.userPlayerKey = key;
+    const role = ROLES.includes(String(userRole || '').toUpperCase()) ? String(userRole).toUpperCase() : (world.players[key]?.role || 'MID');
+    const ign = String(userIgn || world.meta.userName || world.players[key]?.id || '主角').trim();
+    const ovr = Number.isFinite(Number(userOvr)) && Number(userOvr) > 0 ? Math.max(55, Math.min(99, Math.round(Number(userOvr)))) : (world.players[key]?.ovr || 85);
+    const existing = world.players[key];
+    world.players[key] = {
+      ...(existing || {}),
+      key,
+      id: ign,
+      ign,
+      name: existing?.name || ign,
+      role,
+      nationality: existing?.nationality || (club.region === 'LCK' ? 'KR' : 'CN'),
+      age: existing?.age || 19,
+      ovr,
+      potential: Math.max(ovr, existing?.potential || Math.min(99, ovr + 5)),
+      clubTag: club.tag,
+      retired: false,
+      morale: existing?.morale ?? 1,
+      condition: existing?.condition ?? 95,
+      contractYears: existing?.contractYears || 2,
+      salary: existing?.salary ?? estimatePlayerSalary(ovr, world.meta.currentSeasonNum || 15),
+      careerTitles: existing?.careerTitles || 0,
+      isUserMainPlayer: world.meta.mode === 'player',
+      signatures: existing?.signatures || [],
+    };
+    const prevKey = club.roster?.[role];
+    const prevName = prevKey && prevKey !== key ? (world.players[prevKey]?.id || '') : '';
+    assignPlayerToClubStarterSlot(world, club.tag, role, key);
+    notes.push(`已将「${ign}」排入 ${club.tag} ${role} 首发${prevName ? `（${prevName} 已移入替补席）` : ''}`);
+  }
+
+  if (replaceSlots && typeof replaceSlots === 'object') {
+    for (const lane of ROLES) {
+      const rawName = String(replaceSlots[lane] || '').trim();
+      if (!rawName) continue;
+      const curKey = club.roster?.[lane];
+      const curP = curKey ? world.players[curKey] : null;
+      if (curP && (String(curP.id || '').toLowerCase() === rawName.toLowerCase() || String(curP.name || '').toLowerCase() === rawName.toLowerCase())) {
+        continue;
+      }
+      const pk = findOrCreatePlayerByNameInWorld(world, rawName, lane, club.tag, db);
+      if (pk && pk !== curKey) {
+        assignPlayerToClubStarterSlot(world, club.tag, lane, pk);
+        notes.push(`${lane} 首发已校准为 ${world.players[pk]?.id || rawName}`);
+      }
+    }
+  }
+
+  const hasW = wins !== null && wins !== undefined && wins !== '' && Number.isFinite(Number(wins));
+  const hasL = losses !== null && losses !== undefined && losses !== '' && Number.isFinite(Number(losses));
+  const hasS = streak !== null && streak !== undefined && streak !== '' && Number.isFinite(Number(streak));
+  if (hasW || hasL || hasS) {
+    const tw = hasW ? Math.max(0, Math.round(Number(wins))) : (club.wins || 0);
+    const tl = hasL ? Math.max(0, Math.round(Number(losses))) : (club.losses || 0);
+    const ts = hasS ? Math.round(Number(streak)) : null;
+    const res = advanceUserClubRecordToTarget(world, tw, tl, ts);
+    notes.push(`${club.tag} 战绩已校准为 ${tw}胜${tl}负${ts !== null ? `（${ts >= 0 ? `${ts}连胜` : `${Math.abs(ts)}连败`}）` : ''}${res.advancedMatches > 0 ? `，并同步推进 ${res.advancedMatches} 场赛程` : ''}`);
+  }
+
+  return { ok: true, notes, club };
+}
