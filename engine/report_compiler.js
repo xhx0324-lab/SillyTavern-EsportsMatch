@@ -485,6 +485,7 @@ export function compileCoachMatchDirective({
   warningMsg = '',
   fired = false,
   extraNote = '',
+  isScrim = false,
 } = {}) {
   const activeCoach = resolveActiveClubCoach(world);
   const isVipBox = activeCoach.isVipBox;
@@ -494,6 +495,36 @@ export function compileCoachMatchDirective({
   const userWon = String(winnerTag || '').toUpperCase() === String(clubTag || '').toUpperCase();
   const mgrName = world?.clubs?.[clubTag]?.manager?.name || '俱乐部经理';
   const os = world?.ownerState || {};
+  const scrim = Boolean(isScrim || match?.isScrim);
+
+  if (scrim) {
+    const scrimLines = [
+      isVipBox
+        ? `[内部训练赛老板督战复盘战报 · 严格保密 · 唯一事实源]`
+        : `[内部训练赛教练组复盘战报 · 严格保密 · 唯一事实源]`,
+      isVipBox
+        ? `本场为【俱乐部内部训练赛（Scrims · 保密）】！请以 **${clubTag} ${os.jobTitle || '俱乐部老板'}「${userName}」** 在基地训练室旁听督战的视角，描写在任主教练 **「${coachName}」** 带队试阵与赛后训练室内部复盘对话。`
+        : `本场为【俱乐部内部训练赛（Scrims · 保密）】！请以 **${clubTag} ${world?.userCoach?.jobTitle || '主教练'}「${coachName}」** 视角，紧接描写训练室内试阵 BP、局间调教与赛后白板复盘，严禁篡改下方对局事实！`,
+      ``,
+      `### 一、训练赛硬性战果（不计入正式积分榜）`,
+      `- **年代与性质**：${world?.meta?.currentYear || 2025}（${world?.meta?.currentSeason || 'S15'}）· 内部训练赛（Scrims · 严格保密 · ${match?.bo || 'BO3'}）`,
+      `- **对阵与比分**：${match?.blueTag} ${scoreText} ${match?.redTag}（**${winnerTag} 胜出**，我方 ${clubTag} ${userWon ? '试阵奏效拿下胜利' : '暴露问题遗憾落败'}）`,
+      bpSummary ? `- **试阵 BP 记录**：${bpSummary}` : '',
+      tacticalNote ? `- **赛前战术演练**：${tacticalNote}` : '',
+      coachDuelSummaries.length ? `- **双方教练组试阵博弈**：\n${coachDuelSummaries.map((d, i) => `  - 第 ${i + 1} 局：${d}`).join('\n')}` : '',
+      gameSummaries.length ? `- **各小局复盘要点**：\n${gameSummaries.map((g, i) => `  - 第 ${i + 1} 局：${g}`).join('\n')}` : '',
+      lockerRoomLogs.length ? `- **训练室局间调整**：\n${lockerRoomLogs.map((l, i) => `  - 局间 ${i + 1}：${l}`).join('\n')}` : '',
+      ``,
+      `### 二、训练赛绝密红线（严禁越界）`,
+      `- 本场为基地内部保密训练赛，**无观众、无官方直播、无解说席**！`,
+      `- **严禁输出 \`<hupu_rating>\`、\`<tieba_rating>\`、官方解说反应、粉丝舆论、赞助商风波、人气二路直播间与 B 站复盘切片！**`,
+      `- 请聚焦于训练室内的战术复盘、队员沟通摩擦、新阵磨合与下一场正式赛的备战准备；演完即可停笔。`,
+    ];
+    if (extraNote && String(extraNote).trim()) {
+      scrimLines.push(`- **玩家补充剧情要求**：${String(extraNote).trim()}`);
+    }
+    return scrimLines.filter((l) => l !== undefined && l !== '').join('\n');
+  }
 
   const lines = isVipBox
     ? [
@@ -594,11 +625,28 @@ export function compileCoachSingleGameDirective({
   bpSummary = '',
   coachDuelSummary = '',
   lockerActionText = '',
+  isScrim = false,
 } = {}) {
   const activeCoach = resolveActiveClubCoach(world);
   const coachName = activeCoach.name || '主教练';
   const userName = world?.meta?.userName || '主角';
   const clubTag = world?.meta?.userClubTag || match?.blueTag || '主队';
+  const scrim = Boolean(isScrim || match?.isScrim);
+  if (scrim) {
+    return [
+      `[内部训练赛单局复盘战报 · 严格保密 · 唯一事实源]`,
+      `本场为【俱乐部内部训练赛（Scrims · 保密）】！请以 **${clubTag} ${activeCoach.isVipBox ? `${world?.ownerState?.jobTitle || '俱乐部老板'}「${userName}」旁听督战` : `${world?.userCoach?.jobTitle || '主教练'}「${coachName}」`}** 的视角，紧接描写第 ${gameNum} 局训练赛打完后，队员在基地训练室内摘下耳机、白板复盘与下一局试阵调整！`,
+      ``,
+      `- **训练赛局分**：${world?.meta?.currentYear || 2025} 内部训练赛（保密 · ${match?.bo || 'BO3'}）· 第 ${gameNum} 局结束，当前比分 **${match?.blueTag} ${scoreBlue} : ${scoreRed} ${match?.redTag}**`,
+      `- **本局赛果与 MVP**：${gameBrief}`,
+      bpSummary ? `- **本局试阵 BP**：${bpSummary}` : '',
+      coachDuelSummary ? `- **教练组试阵博弈**：${coachDuelSummary}` : '',
+      lockerActionText ? `- **训练室局间布置**：${lockerActionText}` : '',
+      `- **【训练赛保密红线】** 无观众、无官方直播、无解说席，严禁输出 \`<hupu_rating>\`、\`<tieba_rating>\` 或公开弹幕！写完训练室局间复盘即可停笔。`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
   if (activeCoach.isVipBox) {
     return [
       `[前端老板 VIP 包厢单局与局间战报 · 唯一事实源]`,

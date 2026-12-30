@@ -703,6 +703,12 @@ function renderProfileHomeTab(app, perms, theme) {
     </button>`;
   }
 
+  const scrimBtnHtml = !isUnemployed
+    ? `<button class="em-btn" style="width:100%;padding:8px;margin-top:6px;border-color:rgba(56,189,248,0.45);color:#7dd3fc;font-weight:800;" data-act="open-scrim-modal" title="自由约战任意队伍打内部保密训练赛，绝不改动正式赛程与积分榜">
+         🧪 约场内部训练赛（Scrims · 不记积分榜）
+       </button>`
+    : '';
+
   const history = career.careerHistory || [];
 
   return `
@@ -740,6 +746,7 @@ function renderProfileHomeTab(app, perms, theme) {
 
     <div class="em-v3-card" style="margin-bottom:10px;">
       ${matchCtaHtml}
+      ${scrimBtnHtml}
       ${renderBatchSimBar(app)}
       <div class="em-v3-app-shortcuts">
         <button class="em-btn" data-act="open-db-wide">📚 联盟资料库 (${Object.keys(app.esportsDb?.people || {}).length})</button>
@@ -1010,7 +1017,10 @@ function renderScheduleTab(app) {
     <div class="em-v3-card" style="margin-bottom:10px;">
       <div class="em-v3-card-hdr">
         <strong>⚔️ ${esc(userTag || '我方')} 本赛段待打赛程 (${ov.userUpcoming.length})</strong>
-        <span class="em-v3-muted">第 ${ov.week} 周</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="em-btn" style="padding:2px 8px;font-size:11px;border-color:rgba(56,189,248,0.5);color:#7dd3fc;" data-act="open-scrim-modal">🧪 约训练赛</button>
+          <span class="em-v3-muted">第 ${ov.week} 周</span>
+        </div>
       </div>
       ${
         ov.userUpcoming.length
@@ -1686,6 +1696,71 @@ export function renderUnifiedTerminalView(app) {
       ${renderBatchSimResultModal(app)}
       ${renderOwnerStorySyncModal(app)}
       ${renderEraCalibrateModal(app)}
+      ${renderScrimSetupModal(app)}
+    </div>
+  `;
+}
+
+function renderScrimSetupModal(app) {
+  if (!app.showScrimModal) return '';
+  const world = app.eraWorld;
+  const userTag = world?.meta?.userClubTag || app.config?.blueTeamTag || 'RNG';
+  const userRegion = world?.meta?.userRegion || 'LPL';
+  const allClubs = world
+    ? Object.values(world.clubs || {}).filter((c) => c && c.tag && c.tag !== userTag)
+    : [];
+  const sameReg = allClubs.filter((c) => c.region === userRegion).sort((a, b) => a.tag.localeCompare(b.tag));
+  const otherReg = allClubs.filter((c) => c.region !== userRegion).sort((a, b) => String(a.region).localeCompare(String(b.region)) || a.tag.localeCompare(b.tag));
+  const fallbackTags = ['BLG', 'TES', 'JDG', 'EDG', 'RNG', 'IG', 'WBG', 'T1', 'GEN', 'HLE', 'DK', 'G2'].filter((t) => t !== userTag);
+  const defaultOpp = app.scrimDraft?.opponentTag || sameReg[0]?.tag || otherReg[0]?.tag || fallbackTags[0] || 'T1';
+  const defaultBo = app.scrimDraft?.bo || 'BO3';
+  const defaultSide = app.scrimDraft?.userSide || 'BLUE';
+
+  return `
+    <div class="em-v3-social-popup-backdrop" data-act="close-scrim-modal">
+      <div class="em-v3-social-popup" style="max-width:420px;width:92vw;" onclick="event.stopPropagation()">
+        <div class="em-v3-card-hdr" style="margin-bottom:8px;">
+          <strong>🧪 约场内部训练赛（Scrims）</strong>
+          <button class="em-btn" style="padding:2px 8px;" data-act="close-scrim-modal">✕</button>
+        </div>
+        <div style="font-size:11.5px;color:#7dd3fc;background:rgba(14,165,233,0.12);border:1px solid rgba(56,189,248,0.35);border-radius:6px;padding:8px;margin-bottom:10px;line-height:1.5;">
+          🔒 <strong>严格保密 · 独立于正式联赛</strong>：可随时任选本赛区或跨赛区强队试阵约战，打完<strong>绝不改动正式赛程、积分榜、资金或下课考核</strong>；生成的战报自动开启训练赛保密红线，严禁输出虎扑/抗吧评分与公开解说。
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div>
+            <label style="font-size:11.5px;color:#9ba7b8;display:block;margin-bottom:3px;">约战对手俱乐部</label>
+            <select id="em-scrim-opp" class="em-v3-select">
+              ${
+                allClubs.length
+                  ? `${sameReg.length ? `<optgroup label="${esc(userRegion)} 本赛区战队">${sameReg.map((c) => `<option value="${esc(c.tag)}" ${c.tag === defaultOpp ? 'selected' : ''}>${esc(c.tag)}（${esc(c.name || c.tag)}）</option>`).join('')}</optgroup>` : ''}
+                     ${otherReg.length ? `<optgroup label="跨赛区国际强队约战">${otherReg.map((c) => `<option value="${esc(c.tag)}" ${c.tag === defaultOpp ? 'selected' : ''}>[${esc(c.region)}] ${esc(c.tag)}（${esc(c.name || c.tag)}）</option>`).join('')}</optgroup>` : ''}`
+                  : fallbackTags.map((t) => `<option value="${esc(t)}" ${t === defaultOpp ? 'selected' : ''}>${esc(t)}</option>`).join('')
+              }
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div>
+              <label style="font-size:11.5px;color:#9ba7b8;display:block;margin-bottom:3px;">训练赛赛制</label>
+              <select id="em-scrim-bo" class="em-v3-select">
+                <option value="BO1" ${defaultBo === 'BO1' ? 'selected' : ''}>BO1（单局试阵）</option>
+                <option value="BO3" ${defaultBo === 'BO3' ? 'selected' : ''}>BO3（常规训练块）</option>
+                <option value="BO5" ${defaultBo === 'BO5' ? 'selected' : ''}>BO5（高强度满打）</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11.5px;color:#9ba7b8;display:block;margin-bottom:3px;">我方阵营（${esc(userTag)}）</label>
+              <select id="em-scrim-side" class="em-v3-select">
+                <option value="BLUE" ${defaultSide === 'BLUE' ? 'selected' : ''}>蓝色方（先选）</option>
+                <option value="RED" ${defaultSide === 'RED' ? 'selected' : ''}>红色方（后手康特）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button class="em-btn" style="flex:1;" data-act="close-scrim-modal">取消</button>
+          <button class="em-btn em-btn-gold" style="flex:2;font-weight:900;" data-act="confirm-start-scrim">⚔️ 立即开打内部训练赛</button>
+        </div>
+      </div>
     </div>
   `;
 }

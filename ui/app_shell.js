@@ -352,6 +352,8 @@ export class EsportsMatchApp {
     this.showSettingsMenu = false;
     this.showEraWizard = false;
     this.showOffseasonModal = false;
+    this.showScrimModal = false;
+    this.scrimDraft = null;
     this.eraSetupDraft = null;
     this.offseasonDraft = null;
     this.activeCoachMatch = null;
@@ -690,6 +692,7 @@ export class EsportsMatchApp {
     this.showCoachHireModal = false;
     this.showCustomClubModal = false;
     this.showEraCalibrateModal = false;
+    this.showScrimModal = false;
     this.awaitingCoachStoryReply = false;
     this.lastCoachDirective = '';
     this.stopCoachAutoWatch();
@@ -1847,7 +1850,7 @@ export class EsportsMatchApp {
           <button class="em-v3-nav-btn ${this.showDbPanel ? 'active' : ''}" data-act="toggle-db-panel">📚 资料库 (${dbCount})</button>
         </div>
         <div class="em-v3-top-actions">
-          ${this.isScrim && this.activeNavTab === 'MATCH' ? `<button class="em-btn" data-act="toggle-scrim-override" style="border-color:#38bdf8;color:#7dd3fc;padding:4px 8px;" title="已自动识别为训练赛，点击切回正式赛">🧪 训练赛</button>` : ''}
+          ${this.activeNavTab === 'MATCH' && !this.coachMatchSession ? `<button class="em-btn" data-act="toggle-scrim-override" style="${this.isScrim ? 'border-color:#38bdf8;color:#7dd3fc;' : ''}padding:4px 8px;" title="${this.isScrim ? '当前为内部训练赛（不记积分榜、禁出虎扑/抗吧），点击切回正式赛' : '一键切为内部训练赛（自由选对手、不记正式积分榜、保密复盘）'}">${this.isScrim ? '🧪 训练赛模式' : '🧪 切训练赛'}</button>` : ''}
           <button class="em-btn ${this.showSettingsMenu ? 'em-btn-gold' : ''}" data-act="toggle-settings-menu">⚙️ 设置</button>
           <button class="em-btn em-btn-close-hl" data-act="close">✕ 收起</button>
         </div>
@@ -1969,15 +1972,28 @@ export class EsportsMatchApp {
     `;
   }
 
-  syncPlayerMatchFromEraWorld(targetMatch = null) {
+  syncPlayerMatchFromEraWorld(targetMatch = null, { preserveScrim = false, forceOfficial = false } = {}) {
     const world = this.eraWorld;
     if (!world) return false;
     const userTag = world.meta?.userClubTag;
     const club = userTag ? world.clubs?.[userTag] : null;
-    const m = targetMatch
-      || (this.activeCoachMatch && !this.activeCoachMatch.played ? this.activeCoachMatch : null)
-      || world.schedule?.find((x) => !x.played && x.isUserMatch)
-      || null;
+    let detectedScrim = false;
+    if (!forceOfficial) {
+      try {
+        const recentChat = getRecentChatText(6);
+        detectedScrim = detectMatchTypeFromChatText(recentChat, {
+          mvuPhase: this.ctx?.phase,
+          mvuTournament: this.ctx?.tournament,
+        }) === 'scrim';
+      } catch (_) {}
+    }
+    const wantScrim = !forceOfficial && (Boolean(preserveScrim) || Boolean(this.isScrim) || detectedScrim);
+    const m = wantScrim
+      ? null
+      : (targetMatch
+          || (this.activeCoachMatch && !this.activeCoachMatch.played ? this.activeCoachMatch : null)
+          || world.schedule?.find((x) => !x.played && x.isUserMatch)
+          || null);
 
     const userKey = world.meta?.userPlayerKey || '__user_player__';
     const userP = world.players?.[userKey] || null;
@@ -1989,16 +2005,16 @@ export class EsportsMatchApp {
     const fallbackOpp = Object.values(world.clubs || {}).find((c) => c.region === world.meta?.userRegion && c.tag !== userTag)?.tag || this.config.redTeamTag;
     const redTag = m?.redTag || (blueTag === userTag ? fallbackOpp : userTag);
     const userSide = String(blueTag || '').toUpperCase() === String(userTag || '').toUpperCase() ? 'BLUE' : 'RED';
-    const bo = m?.bo || 'BO3';
+    const bo = m?.bo || this.config.bo || 'BO3';
 
-    const isSameMatch = Boolean(m && this.activeEraPlayerMatch && this.activeEraPlayerMatch.id === m.id && this.stage !== 'SETUP' && !this.isCurrentSeriesOver());
-    this.activeEraPlayerMatch = m;
-    if (m) this.activeCoachMatch = m;
+    const isSameMatch = Boolean(!wantScrim && m && this.activeEraPlayerMatch && this.activeEraPlayerMatch.id === m.id && this.stage !== 'SETUP' && !this.isCurrentSeriesOver());
+    this.activeEraPlayerMatch = wantScrim ? null : m;
+    if (m && !wantScrim) this.activeCoachMatch = m;
 
     if (!isSameMatch) {
       this.config.seasonId = world.meta?.currentSeason || this.config.seasonId;
       this.config.date = m?.dateStr || `${world.meta?.currentYear || 2025}-03-15`;
-      this.config.tournament = m?.eventName || '常规赛';
+      this.config.tournament = wantScrim ? '内部训练赛（Scrims · 保密）' : (m?.eventName || '常规赛');
       this.config.bo = bo;
       this.config.fearless = (world.meta?.currentSeasonNum || 15) >= 15;
       this.config.userSide = userSide;
@@ -2006,7 +2022,8 @@ export class EsportsMatchApp {
       this.config.userIgn = userIgn;
       this.config.blueTeamTag = blueTag;
       this.config.redTeamTag = redTag;
-      this.isScrim = false;
+      this.isScrim = wantScrim;
+      if (wantScrim) this.showManualOverride = true;
       this.series = { bo, gameNum: 1, scoreBlue: 0, scoreRed: 0, fearlessUsedIds: [], prevGameSummary: null, gameHistory: [] };
       this.seriesSubNote = '';
       this.viewingHistoryGameNum = null;
@@ -2028,13 +2045,102 @@ export class EsportsMatchApp {
     return true;
   }
 
-  startCoachMatchSession(match) {
+  startScrimMatch({ opponentTag = '', bo = 'BO3', userSide = 'BLUE' } = {}) {
+    if (this.eraWorld && !this.guardCanStartMatch({ checkStorySync: false })) return false;
+    const world = this.eraWorld;
+    const userTag = world?.meta?.userClubTag || (this.config.userSide === 'RED' ? this.config.redTeamTag : this.config.blueTeamTag) || 'RNG';
+    const fallbackOpp = world
+      ? (Object.values(world.clubs || {}).find((c) => c.region === world.meta?.userRegion && c.tag !== userTag)?.tag
+          || Object.values(world.clubs || {}).find((c) => c.tag !== userTag)?.tag
+          || 'T1')
+      : (userTag === 'BLG' ? 'T1' : 'BLG');
+    const oppTag = (opponentTag && opponentTag !== userTag) ? opponentTag : fallbackOpp;
+    const normSide = userSide === 'RED' ? 'RED' : 'BLUE';
+    const normBo = ['BO1', 'BO3', 'BO5'].includes(bo) ? bo : 'BO3';
+    const blueTag = normSide === 'BLUE' ? userTag : oppTag;
+    const redTag = normSide === 'BLUE' ? oppTag : userTag;
+
+    this.scrimDraft = { opponentTag: oppTag, bo: normBo, userSide: normSide };
+    this.showScrimModal = false;
+
+    if (world && resolveMatchDayControlMode(world) !== 'player_micro') {
+      const scrimMatch = {
+        id: `scrim_${Date.now()}`,
+        isScrim: true,
+        eventName: '内部训练赛（Scrims · 保密）',
+        roundName: '基地约战试阵',
+        dateStr: `${world.meta?.currentYear || 2025}-${String(Math.min(12, Math.max(1, Number(world.meta?.currentMonth) || 3))).padStart(2, '0')}-15`,
+        blueTag,
+        redTag,
+        bo: normBo,
+        played: false,
+        isUserMatch: true,
+      };
+      this.startCoachMatchSession(scrimMatch, { isScrim: true });
+      this.toast(`🧪 已约战 ${oppTag} 开启内部保密训练赛（${normBo}，不记正式积分榜）！`);
+      return true;
+    }
+
+    this.coachBpMode = false;
+    this.coachMatchSession = null;
+    this.activeEraPlayerMatch = null;
+    this.isScrim = true;
+
+    if (world) {
+      const userKey = world.meta?.userPlayerKey || '__user_player__';
+      const club = world.clubs?.[userTag];
+      const userP = world.players?.[userKey] || null;
+      const starterLane = club ? ROLES.find((r) => club.roster?.[r] === userKey) : null;
+      this.config.seasonId = world.meta?.currentSeason || this.config.seasonId;
+      this.config.date = `${world.meta?.currentYear || 2025}-03-15`;
+      this.config.userRole = starterLane || userP?.role || this.config.userRole || 'MID';
+      this.config.userIgn = userP?.id || world.meta?.userName || this.config.userIgn || '主角';
+      this.config.fearless = (world.meta?.currentSeasonNum || 15) >= 15;
+    }
+
+    this.config.tournament = '内部训练赛（Scrims · 保密）';
+    this.config.bo = normBo;
+    this.config.userSide = normSide;
+    this.config.blueTeamTag = blueTag;
+    this.config.redTeamTag = redTag;
+    this.series = { bo: normBo, gameNum: 1, scoreBlue: 0, scoreRed: 0, fearlessUsedIds: [], prevGameSummary: null, gameHistory: [] };
+    this.seriesSubNote = '';
+    this.viewingHistoryGameNum = null;
+    this.stage = 'SETUP';
+    this.showManualOverride = true;
+
+    if (world) {
+      this.customRosterOverrides = {};
+      for (const [side, tag] of [['BLUE', blueTag], ['RED', redTag]]) {
+        const c = world.clubs?.[tag];
+        if (!c) continue;
+        const key = resolveRosterOverrideKey(side, tag, blueTag, redTag);
+        this.customRosterOverrides[key] = {};
+        for (const r of ROLES) {
+          const p = world.players?.[c.roster?.[r]];
+          if (p?.id) this.customRosterOverrides[key][r] = p.id;
+        }
+      }
+    }
+
+    this.activeNavTab = 'MATCH';
+    this.shellMode = 'WIDE';
+    this.showDbPanel = false;
+    this.showSettingsMenu = false;
+    this.toast(`🧪 已约战 ${oppTag} 开启内部保密训练赛（${normBo}，不记正式积分榜）！`);
+    this.render();
+    return true;
+  }
+
+  startCoachMatchSession(match, { isScrim = false } = {}) {
     if (!this.eraWorld || !match) return;
     this.stopCoachAutoWatch();
     this.coachBpMode = false;
-    this.isScrim = false; // 教练正式联赛严禁残留正文里的训练赛误标！
+    const scrim = Boolean(isScrim || match?.isScrim);
+    this.isScrim = scrim; // 正式联赛清零残留，内部训练赛完整保留保密标记！
     this.coachMatchSession = {
       match,
+      isScrim: scrim,
       phase: 'PRE_BP', // PRE_BP | WATCH | LOCKER_ROOM | SERIES_END
       gameNum: 1,
       scoreBlue: 0,
@@ -2266,25 +2372,35 @@ export class EsportsMatchApp {
       const scoreText = `${cm.scoreBlue}:${cm.scoreRed}`;
       const plan = world.userCoach?.nextMatchPlan || { earlyPlan: 'OBJ_CONTROL', fightPlan: 'HARD_ENGAGE' };
       const tacNote = `${COACH_EARLY_PLANS[plan.earlyPlan]?.label || '野区控图'} + ${COACH_FIGHT_PLANS[plan.fightPlan]?.label || '正面强开'}`;
-      const rec = recordUserMatchResult(world, {
-        matchId: cm.match.id,
-        winnerTag: seriesWinner,
-        scoreText,
-        mvpIgn: cm.sim.mvp?.ign || '',
-        summaryNote: `${cm.match.dateStr} ${cm.match.eventName}：${cm.match.blueTag} ${scoreText} ${cm.match.redTag}（${seriesWinner} 胜）`,
-      });
-      const perms = getIdentityPermissions(world);
-      if (world.userCoach && perms.canControlCoachBp) {
-        const duelWon = Boolean(cm.sim.coachDuel && (cm.sim.coachDuel.bpPowerDelta || 0) > 0);
-        const evTxt = `${cm.match.eventName || ''} ${cm.match.roundName || ''}`;
-        const isPlayoffs = /季后赛|淘汰赛|MSI|世界赛|先锋赛/i.test(evTxt);
-        const isFinals = /决赛|总决赛/i.test(evTxt);
-        const isTitle = rec.userWon && isFinals;
-        applyCoachMatchGrowth(world, { won: rec.userWon, isPlayoffs, isFinals, wonCoachDuel: duelWon, isTitle });
+      const isScrimSeries = Boolean(cm.isScrim || cm.match?.isScrim);
+      const userWon = String(seriesWinner || '').toUpperCase() === String(world.meta.userClubTag || '').toUpperCase();
+      if (isScrimSeries) {
+        // 内部训练赛严格隔离：绝不改动正式积分榜、赛程、资金、信任度、下课判定或强制同步锁！
+        cm.userWon = userWon;
+        cm.warningMsg = '';
+        cm.fired = false;
+      } else {
+        const rec = recordUserMatchResult(world, {
+          matchId: cm.match.id,
+          winnerTag: seriesWinner,
+          scoreText,
+          mvpIgn: cm.sim.mvp?.ign || '',
+          summaryNote: `${cm.match.dateStr} ${cm.match.eventName}：${cm.match.blueTag} ${scoreText} ${cm.match.redTag}（${seriesWinner} 胜）`,
+        });
+        const perms = getIdentityPermissions(world);
+        if (world.userCoach && perms.canControlCoachBp) {
+          const duelWon = Boolean(cm.sim.coachDuel && (cm.sim.coachDuel.bpPowerDelta || 0) > 0);
+          const evTxt = `${cm.match.eventName || ''} ${cm.match.roundName || ''}`;
+          const isPlayoffs = /季后赛|淘汰赛|MSI|世界赛|先锋赛/i.test(evTxt);
+          const isFinals = /决赛|总决赛/i.test(evTxt);
+          const isTitle = rec.userWon && isFinals;
+          applyCoachMatchGrowth(world, { won: rec.userWon, isPlayoffs, isFinals, wonCoachDuel: duelWon, isTitle });
+        }
+        cm.userWon = rec.userWon;
+        cm.warningMsg = rec.warningMsg || '';
+        cm.fired = Boolean(rec.fired);
+        this.activeCoachMatch = null;
       }
-      cm.userWon = rec.userWon;
-      cm.warningMsg = rec.warningMsg || '';
-      cm.fired = Boolean(rec.fired);
       cm.directive = compileCoachMatchDirective({
         world,
         match: cm.match,
@@ -2297,12 +2413,14 @@ export class EsportsMatchApp {
         bpSummary: cm.bpSummaries.join('；'),
         warningMsg: cm.warningMsg,
         fired: cm.fired,
+        isScrim: isScrimSeries,
       });
       this.lastCoachDirective = cm.directive;
-      this.activeCoachMatch = null;
       cm.phase = 'SERIES_END';
-      this.persistEraWorld();
-      this.refreshLiveDbInjection();
+      if (!isScrimSeries) {
+        this.persistEraWorld();
+        this.refreshLiveDbInjection();
+      }
       return this.render();
     }
 
@@ -2887,11 +3005,19 @@ export class EsportsMatchApp {
             <strong>当前赛季机制（自动读变量锁定）：</strong>
             ${mech.summaryTags.map((t) => `<span style="display:inline-block;white-space:nowrap;padding:2px 7px;border:1px solid #0ac8f9;color:#8ceaff;font-size:11px;border-radius:3px;">${esc(t)}</span>`).join('')}
           </div>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="em-btn ${this.isScrim ? 'em-btn-blue' : ''}" data-act="toggle-scrim-override">${this.isScrim ? '🧪 当前：内部训练赛（切回正式赛）' : '🧪 切换为内部训练赛（不记积分榜）'}</button>
             <button class="em-btn" data-act="sync-card">↻ 同步角色卡变量</button>
             <button class="em-btn" data-act="toggle-manual">${this.showManualOverride ? '▲ 收起手动调整' : '⚙️ 手动切换赛季/对阵（预览用）'}</button>
           </div>
         </div>
+        ${
+          this.isScrim
+            ? `<div style="margin-top:8px;padding:7px 10px;border-radius:6px;border:1px solid rgba(56,189,248,0.45);background:rgba(14,165,233,0.12);color:#7dd3fc;font-size:12px;">
+                 🧪 <strong>内部训练赛模式（Scrims · 保密）</strong>：可自由切换任意对手战队与赛制，打完<strong>绝不改动正式积分榜与赛程</strong>，生成的战报严禁输出虎扑/抗吧评分与官方解说。
+               </div>`
+            : ''
+        }
         ${
           this.showManualOverride
             ? `<div class="em-setup-cfg-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px;">
@@ -4137,8 +4263,19 @@ export class EsportsMatchApp {
           this.activeEraPlayerMatch = null;
         }
         if (key === 'bo') this.series.bo = val;
-        if (key === 'blueTeamTag') delete this.customRosterOverrides['SIDE:BLUE'];
-        if (key === 'redTeamTag') delete this.customRosterOverrides['SIDE:RED'];
+        if (key === 'blueTeamTag' || key === 'redTeamTag') {
+          const side = key === 'blueTeamTag' ? 'BLUE' : 'RED';
+          delete this.customRosterOverrides[`SIDE:${side}`];
+          const eraClub = this.eraWorld?.clubs?.[val];
+          if (eraClub) {
+            const ovKey = resolveRosterOverrideKey(side, val, this.config.blueTeamTag, this.config.redTeamTag);
+            this.customRosterOverrides[ovKey] = {};
+            for (const r of ROLES) {
+              const p = this.eraWorld.players?.[eraClub.roster?.[r]];
+              if (p?.id) this.customRosterOverrides[ovKey][r] = p.id;
+            }
+          }
+        }
         if (key === 'date') {
           const s = this.seasons[this.config.seasonId];
           const fmt = resolveMatchFormat({
@@ -4482,6 +4619,7 @@ export class EsportsMatchApp {
             bpSummary: cm.bpSummaries[cm.bpSummaries.length - 1] || '',
             coachDuelSummary: (cm.coachDuelSummaries || [])[cm.coachDuelSummaries.length - 1] || '',
             lockerActionText: lockerPreview,
+            isScrim: Boolean(cm.isScrim || cm.match?.isScrim),
           });
           const res = await sendDirectiveToSillyTavern(singleDir, null);
           this.toast(res.ok ? `📤 已发送第 ${cm.gameNum} 局与局间休息室战报给酒馆 AI！` : res.message);
@@ -4501,6 +4639,24 @@ export class EsportsMatchApp {
           this.showSettingsMenu = false;
           soundEngine.playClick();
           return this.render();
+        }
+        if (act === 'open-scrim-modal') {
+          this.showScrimModal = true;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'close-scrim-modal') {
+          this.showScrimModal = false;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'confirm-start-scrim') {
+          const opp = this.shellEl.querySelector('#em-scrim-opp')?.value || '';
+          const bo = this.shellEl.querySelector('#em-scrim-bo')?.value || 'BO3';
+          const side = this.shellEl.querySelector('#em-scrim-side')?.value || 'BLUE';
+          soundEngine.playClick();
+          this.startScrimMatch({ opponentTag: opp, bo, userSide: side });
+          return;
         }
         if (act === 'open-match-wide') {
           this.coachBpMode = false;
@@ -5584,7 +5740,7 @@ export class EsportsMatchApp {
             });
             this.toast(r.message);
             if (r.ok) {
-              this.awaitingCoachStoryReply = true;
+              if (!this.coachMatchSession?.isScrim) this.awaitingCoachStoryReply = true;
               this.close();
             }
           });
@@ -6011,8 +6167,19 @@ export class EsportsMatchApp {
 
         if (act === 'toggle-scrim-override') {
           this.isScrim = !this.isScrim;
-          if (this.isScrim) this.activeEraPlayerMatch = null;
-          this.toast(this.isScrim ? '已切换为内部训练赛模式（禁出虎扑/抗吧）' : '已手动切回正式公开赛模式');
+          if (this.isScrim) {
+            this.activeEraPlayerMatch = null;
+            this.config.tournament = '内部训练赛（Scrims · 保密）';
+            this.showManualOverride = true;
+            this.toast('🧪 已切换为内部训练赛模式（不记积分榜 · 禁出虎扑/抗吧 · 可自由换对手）');
+          } else {
+            if (this.eraWorld) {
+              this.syncPlayerMatchFromEraWorld(null, { forceOfficial: true });
+            } else {
+              this.config.tournament = 'LPL 常规赛';
+            }
+            this.toast('⚔️ 已切回正式公开赛模式');
+          }
           return this.render();
         }
         if (act === 'to-bp-report') return this.enterBpReportStage();
@@ -6207,7 +6374,7 @@ export class EsportsMatchApp {
             const r = await sendDirectiveToSillyTavern(txt, g?.simRef ? buildMvuSyncPatch(g.simRef) : null);
             if (r.ok && g) {
               g.sent = true;
-              if (this.eraWorld?.meta?.pendingStorySync) this.awaitingCoachStoryReply = true;
+              if (!this.isScrim && this.eraWorld?.meta?.pendingStorySync) this.awaitingCoachStoryReply = true;
               this.viewingHistoryGameNum = null;
             }
             this.toast(r.message);
@@ -6316,7 +6483,7 @@ export class EsportsMatchApp {
             if (r.ok) {
               const curH = (this.series.gameHistory || []).find((x) => x.gameNum === this.series.gameNum);
               if (curH) curH.sent = true;
-              if (this.eraWorld?.meta?.pendingStorySync && this.isCurrentSeriesOver()) {
+              if (!this.isScrim && this.eraWorld?.meta?.pendingStorySync && this.isCurrentSeriesOver()) {
                 this.awaitingCoachStoryReply = true;
               }
             }

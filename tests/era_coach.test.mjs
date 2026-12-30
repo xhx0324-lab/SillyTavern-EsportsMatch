@@ -61,6 +61,7 @@ import {
 import { buildLiveDbIndex, buildAiContextInjection, buildEraWorldAiPromptBlock, buildSeasonLoreAiBlock } from '../engine/live_db.js';
 import {
   compileCoachMatchDirective,
+  compileCoachSingleGameDirective,
   compileCoachOffseasonDirective,
   compileOffseasonNegotiationDirective,
   compileCareerTransitionDirective,
@@ -2374,4 +2375,176 @@ test('BP-05(12): 玩家反馈专项（S12 JDG 选手档截胡 Hope 落位首发 
   const edgLossBefore = w2.clubs.EDG.losses;
   calibrateEraClubStateManually(w2, { wins: 5, losses: 0, streak: 5, defeatedOpponents: 'EDG, LNG', db });
   assert.equal(w2.clubs.EDG.losses, edgLossBefore, '重复校准同一击败对手必须幂等，不重复扣负场');
+});
+
+test('BP-05(13): 玩家反馈专项 — 内部训练赛（Scrims）全模式自由约战、保密红线与正式赛程/积分榜零污染', async () => {
+  const wPlayer = createEraWorld({
+    startSeason: 'S12', mode: 'player', worldlineMode: 'free',
+    userClubTag: 'JDG', userName: '妮娅',
+    seasons, db, milestones, rookieClasses, regionalEraClubs, seed: 20261240,
+  });
+  const wCoach = createEraWorld({
+    startSeason: 'S12', mode: 'coach', worldlineMode: 'free',
+    userClubTag: 'JDG', userName: '红米教练',
+    seasons, db, milestones, rookieClasses, regionalEraClubs, seed: 20261241,
+  });
+
+  // 1) 手机主页 & 赛程页必须提供「🧪 约场内部训练赛」入口与弹窗
+  const mockApp = {
+    eraWorld: wPlayer,
+    ctx: { identityMode: 'player', ign: '妮娅', role: 'MID' },
+    config: { seasonId: 'S12', blueTeamTag: 'JDG', redTeamTag: 'T1', bo: 'BO3', userSide: 'BLUE' },
+    seasons, esportsDb: db, eraMilestones: milestones, rookieClasses, clubThemes,
+    phoneSubTab: 'profile',
+    showScrimModal: true,
+    scrimDraft: { opponentTag: 'T1', bo: 'BO3', userSide: 'BLUE' },
+    musicPlayer: new TerminalMusicPlayer(),
+    emAsset: (p) => `assets/em/${p}`,
+  };
+  const homeHtml = renderUnifiedTerminalView(mockApp);
+  assert.ok(homeHtml.includes('open-scrim-modal'), '小手机主页必须有约场内部训练赛入口');
+  assert.ok(homeHtml.includes('em-scrim-opp') && homeHtml.includes('confirm-start-scrim'), '训练赛约战弹窗必须渲染对手选择与确认按钮');
+  assert.ok(homeHtml.includes('绝不改动正式赛程'), '弹窗必须清晰告知训练赛不影响正式赛程与积分榜');
+
+  mockApp.phoneSubTab = 'schedule';
+  mockApp.showScrimModal = false;
+  const schedHtml = renderUnifiedTerminalView(mockApp);
+  assert.ok(schedHtml.includes('open-scrim-modal'), '赛季赛程页必须有约训练赛快捷按钮');
+
+  // 2) 教练/老板模式内部训练赛战报严格遵守保密红线，严禁输出公开评分与解说
+  const scrimMatch = {
+    id: 'scrim_test_1',
+    isScrim: true,
+    eventName: '内部训练赛（Scrims · 保密）',
+    roundName: '基地约战试阵',
+    dateStr: '2022-03-15',
+    blueTag: 'JDG',
+    redTag: 'T1',
+    bo: 'BO1',
+    played: false,
+    isUserMatch: true,
+  };
+  const scrimDir = compileCoachMatchDirective({
+    world: wCoach,
+    match: scrimMatch,
+    winnerTag: 'JDG',
+    scoreText: '1:0',
+    gameSummaries: ['JDG 胜（29分钟，人头 16:9，MVP：JDG Kanavi）'],
+    isScrim: true,
+  });
+  assert.ok(scrimDir.includes('[内部训练赛') && scrimDir.includes('严格保密'), '教练训练赛战报必须带保密抬头');
+  assert.ok(scrimDir.includes('严禁输出 `<hupu_rating>`') && scrimDir.includes('不计入正式积分榜'), '教练训练赛战报必须强约束禁出虎扑/抗吧评分');
+
+  const scrimSingle = compileCoachSingleGameDirective({
+    world: wCoach,
+    match: scrimMatch,
+    gameNum: 1,
+    scoreBlue: 1,
+    scoreRed: 0,
+    gameBrief: 'JDG 胜',
+    isScrim: true,
+  });
+  assert.ok(scrimSingle.includes('[内部训练赛单局复盘战报') && scrimSingle.includes('严禁输出 `<hupu_rating>`'), '单局训练赛复盘战报同样必须带保密红线');
+
+  // 3) 真实 EsportsMatchApp 端到端校验：选手/教练开启训练赛 + 教练完赛绝不污染正式积分榜与赛程！
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  const origLS = globalThis.localStorage;
+  const lsStore = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
+    setItem: (k, v) => lsStore.set(k, String(v)),
+    removeItem: (k) => lsStore.delete(k),
+  };
+  const mkFakeEl = () => ({
+    id: '', className: '', innerHTML: '', textContent: '', value: '',
+    style: {}, dataset: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, getAttribute: () => null,
+    appendChild() {}, remove() {},
+    addEventListener() {}, removeEventListener() {},
+    querySelector: () => null, querySelectorAll: () => [],
+    getBoundingClientRect: () => ({ left: 10, top: 10, width: 100, height: 40 }),
+  });
+  globalThis.document = {
+    body: { appendChild() {}, querySelector: () => null },
+    createElement: () => mkFakeEl(),
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {}, removeEventListener() {},
+  };
+  globalThis.window = { innerWidth: 1280, innerHeight: 800, addEventListener() {}, removeEventListener() {} };
+
+  try {
+    const { EsportsMatchApp } = await import('../ui/app_shell.js');
+    const dataDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
+    const loadJ = (f) => JSON.parse(fs.readFileSync(path.join(dataDir, f), 'utf8'));
+    const app = new EsportsMatchApp({
+      champions: loadJ('champions.json'),
+      seasons,
+      seasonMeta: loadJ('season_meta.json'),
+      highlightIndex: loadJ('highlight_videos.json'),
+      esportsDb: db,
+      eraMilestones: milestones,
+      rookieClasses,
+      clubThemes,
+      regionalEraClubs,
+      personAvatars: loadJ('person_avatars.json'),
+      seasonLore,
+      mountRoot: globalThis.document.body,
+    });
+    app.render = () => {};
+    app.toast = () => {};
+    app.persistEraWorld = () => {};
+    app.refreshLiveDbInjection = () => {};
+
+    // 3a) 选手模式发起训练赛
+    app.eraWorld = wPlayer;
+    const okP = app.startScrimMatch({ opponentTag: 'T1', bo: 'BO3', userSide: 'BLUE' });
+    assert.equal(okP, true, '选手模式应可随时发起内部训练赛');
+    assert.equal(app.isScrim, true);
+    assert.equal(app.activeEraPlayerMatch, null, '选手训练赛必须解绑正式赛程');
+    assert.equal(app.config.blueTeamTag, 'JDG');
+    assert.equal(app.config.redTeamTag, 'T1');
+    assert.equal(app.config.bo, 'BO3');
+    // 顶部栏与备战页始终可见训练赛切换按钮
+    const navHtml = app.renderV3TopNav();
+    assert.ok(navHtml.includes('toggle-scrim-override'), '赛场顶部栏必须常驻训练赛切换按钮');
+    app.isScrim = false;
+    const navOffHtml = app.renderV3TopNav();
+    assert.ok(navOffHtml.includes('toggle-scrim-override') && navOffHtml.includes('切训练赛'), '处于正式赛时顶部栏也必须提供一键切训练赛按钮');
+    // 同步动态世界时若 preserveScrim=true，绝不可冲掉训练赛状态
+    app.isScrim = true;
+    app.syncPlayerMatchFromEraWorld(null, { preserveScrim: true });
+    assert.equal(app.isScrim, true, 'syncPlayerMatchFromEraWorld 不得误清训练赛标记');
+    assert.equal(app.activeEraPlayerMatch, null);
+
+    // 3b) 教练模式发起 BO1 训练赛并打完结算：正式积分榜、赛程、pendingStorySync 必须零变动！
+    app.eraWorld = wCoach;
+    const nextLeagueMatch = wCoach.schedule.find((m) => !m.played && m.isUserMatch);
+    app.activeCoachMatch = nextLeagueMatch;
+    const winsBefore = wCoach.clubs.JDG.wins;
+    const lossesBefore = wCoach.clubs.JDG.losses;
+    const playedCountBefore = wCoach.schedule.filter((m) => m.played).length;
+
+    const okC = app.startScrimMatch({ opponentTag: 'T1', bo: 'BO1', userSide: 'BLUE' });
+    assert.equal(okC, true, '教练模式应可随时发起内部训练赛');
+    assert.equal(app.coachMatchSession?.isScrim, true);
+    app.launchCoachQuickBpAndWatch();
+    app.skipCoachWatchToEnd();
+    app.finishCurrentCoachGame();
+
+    assert.equal(app.coachMatchSession.phase, 'SERIES_END', 'BO1 训练赛应顺利结算');
+    assert.equal(wCoach.clubs.JDG.wins, winsBefore, '训练赛打完绝不可改动正式胜场');
+    assert.equal(wCoach.clubs.JDG.losses, lossesBefore, '训练赛打完绝不可改动正式负场');
+    assert.equal(wCoach.schedule.filter((m) => m.played).length, playedCountBefore, '训练赛打完绝不可推进正式赛程');
+    assert.equal(Boolean(wCoach.meta.pendingStorySync), false, '训练赛打完绝不可触发正式赛剧情同步锁');
+    assert.equal(app.activeCoachMatch, nextLeagueMatch, '训练赛打完绝不可清空原本排好的下一场正式联赛');
+    assert.ok(app.coachMatchSession.directive.includes('严格保密') && app.coachMatchSession.directive.includes('严禁输出 `<hupu_rating>`'), '教练训练赛完赛战报必须严格保密');
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+    globalThis.localStorage = origLS;
+  }
 });
