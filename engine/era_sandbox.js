@@ -1017,10 +1017,12 @@ export function buildSplitSchedule(world) {
   let matchSeq = 1;
   for (const [region, tags] of Object.entries(byRegion)) {
     if (tags.length < 2) continue;
-    // 首年按历史豪门/战力序列（焦点强强对话自然分布），后续赛季按战力与上季战绩种子蛇形排布
-    const ordered = isInitialSeason
-      ? [...tags].sort((a, b) => getClubAverageOvr(world, b) - getClubAverageOvr(world, a))
-      : [...tags].sort((a, b) => (world.clubs[b]?.titles?.length || 0) - (world.clubs[a]?.titles?.length || 0) || getClubAverageOvr(world, b) - getClubAverageOvr(world, a) || (rng() - 0.5));
+    // 确定性洗牌打乱首尾序列，避免前 5 周全是前 5 强单方面暴打倒数 5 名导致满屏 5-0 (+10) 全胜榜！
+    const ordered = [...tags];
+    for (let i = ordered.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
+    }
     const maxRounds = Math.min(ordered.length - 1, 7);
     const teams = ordered.length % 2 === 0 ? ordered : [...ordered, '__BYE__'];
     const half = teams.length / 2;
@@ -1093,11 +1095,12 @@ function quickSimulateAiMatch(world, match, rng) {
   const rAvg = getClubAverageOvr(world, match.redTag);
   const boNum = match.bo === 'BO5' ? 5 : match.bo === 'BO1' ? 1 : 3;
   const needWins = Math.ceil(boNum / 2);
+  // 真实竞技 Logistic 单局胜率曲线（高 6 分约 80% 单局胜率，保留 2:1 丢小局与小概率爆冷，告别满屏 5-0 +10 零封机器！）
+  const pBlue = Math.max(0.10, Math.min(0.90, 1 / (1 + Math.exp(-(bAvg - rAvg) / 4.2))));
   let bw = 0;
   let rw = 0;
   while (bw < needWins && rw < needWins) {
-    const diff = (bAvg - rAvg) + (rng() - 0.5) * 10;
-    if (diff >= 0) bw += 1;
+    if (rng() < pBlue) bw += 1;
     else rw += 1;
   }
   const winnerTag = bw > rw ? match.blueTag : match.redTag;
@@ -2924,6 +2927,7 @@ export function calibrateEraClubStateManually(world, {
   wins = null,
   losses = null,
   streak = null,
+  defeatedOpponents = [],
   putUserInStarter = false,
   userRole = null,
   userIgn = null,
@@ -2997,6 +3001,49 @@ export function calibrateEraClubStateManually(world, {
     const ts = hasS ? Math.round(Number(streak)) : null;
     const res = advanceUserClubRecordToTarget(world, tw, tl, ts);
     notes.push(`${club.tag} 战绩已校准为 ${tw}胜${tl}负${ts !== null ? `（${ts >= 0 ? `${ts}连胜` : `${Math.abs(ts)}连败`}）` : ''}${res.advancedMatches > 0 ? `，并同步推进 ${res.advancedMatches} 场赛程` : ''}`);
+  }
+
+  // 处理老档指定「已击败过的对手」（例如 EDG, LNG）：优先标已打且将对方从伪全胜扣回真实负场（支持幂等，重复保存不重复扣分！）
+  const rawDefeated = Array.isArray(defeatedOpponents)
+    ? defeatedOpponents
+    : String(defeatedOpponents || '').split(/[,，、;\s\/]+/);
+  const defeatedList = [...new Set(rawDefeated.map((x) => String(x || '').trim().toUpperCase()).filter((t) => t && t !== userTag && world.clubs?.[t]))];
+  if (defeatedList.length) {
+    world.meta.calibratedDefeatedOpps = Array.isArray(world.meta.calibratedDefeatedOpps) ? world.meta.calibratedDefeatedOpps : [];
+    const appliedOpps = [];
+    for (const oppTag of defeatedList) {
+      const oppClub = world.clubs[oppTag];
+      if (!oppClub) continue;
+      const alreadyBeatInSched = (world.schedule || []).some(
+        (m) => m.played && m.winnerTag === userTag && ((m.blueTag === userTag && m.redTag === oppTag) || (m.redTag === userTag && m.blueTag === oppTag))
+      );
+      if (alreadyBeatInSched || world.meta.calibratedDefeatedOpps.includes(oppTag)) continue;
+
+      const pendingMatch = (world.schedule || []).find(
+        (m) => !m.played && ((m.blueTag === userTag && m.redTag === oppTag) || (m.redTag === userTag && m.blueTag === oppTag))
+      );
+      if (pendingMatch) {
+        pendingMatch.played = true;
+        pendingMatch.winnerTag = userTag;
+        pendingMatch.scoreText = pendingMatch.blueTag === userTag ? '2:0' : '0:2';
+      }
+      // 若对方已有后台模拟出的伪全胜/多胜场，将 1 场胜转换为 1 场负（保持总场次合理）；否则直接 +1 负
+      if ((oppClub.wins || 0) > 0 && (oppClub.wins + oppClub.losses) >= (club.wins + club.losses)) {
+        oppClub.wins -= 1;
+        oppClub.losses += 1;
+        oppClub.gameWins = Math.max(0, (oppClub.gameWins || 0) - 2);
+        oppClub.gameLosses = (oppClub.gameLosses || 0) + 2;
+      } else {
+        oppClub.losses = (oppClub.losses || 0) + 1;
+        oppClub.gameLosses = (oppClub.gameLosses || 0) + 2;
+      }
+      oppClub.streak = oppClub.streak <= 0 ? oppClub.streak - 1 : -1;
+      world.meta.calibratedDefeatedOpps.push(oppTag);
+      appliedOpps.push(oppTag);
+    }
+    if (appliedOpps.length) {
+      notes.push(`已将老档击败过的对手 ${appliedOpps.join('、')} 同步记为对阵 ${club.tag} 落败`);
+    }
   }
 
   return { ok: true, notes, club };

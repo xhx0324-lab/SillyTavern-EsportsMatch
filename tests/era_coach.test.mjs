@@ -2360,12 +2360,18 @@ test('BP-05(12): 玩家反馈专项（S12 JDG 选手档截胡 Hope 落位首发 
     seasons, db, milestones, rookieClasses, regionalEraClubs, seed: 20261231,
   });
   const cal = calibrateEraClubStateManually(w2, {
-    wins: 4, losses: 0, streak: 4,
+    wins: 5, losses: 0, streak: 5,
+    defeatedOpponents: 'EDG, LNG',
     putUserInStarter: true, userRole: 'ADC', userIgn: '老档主角', userOvr: 91,
     db,
   });
   assert.equal(cal.ok, true);
   assert.equal(w2.clubs.JDG.roster.ADC, '__user_player__');
-  assert.equal(w2.clubs.JDG.wins, 4);
-  assert.equal(w2.clubs.JDG.streak, 4);
+  assert.equal(w2.clubs.JDG.wins, 5);
+  assert.equal(w2.clubs.JDG.streak, 5);
+  assert.ok(w2.clubs.EDG.losses >= 1, '校准已击败 EDG 后，EDG 绝不可保持 0 负伪全胜');
+  assert.ok(w2.clubs.LNG.losses >= 1, '校准已击败 LNG 后，LNG 绝不可保持 0 负伪全胜');
+  const edgLossBefore = w2.clubs.EDG.losses;
+  calibrateEraClubStateManually(w2, { wins: 5, losses: 0, streak: 5, defeatedOpponents: 'EDG, LNG', db });
+  assert.equal(w2.clubs.EDG.losses, edgLossBefore, '重复校准同一击败对手必须幂等，不重复扣负场');
 });

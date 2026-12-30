@@ -1732,6 +1732,10 @@ function renderEraCalibrateModal(app) {
               <input id="em-cal-streak" type="number" min="-20" max="40" class="em-v3-input" value="${Number(club.streak) || 0}" />
             </label>
           </div>
+          <label style="display:block;font-size:11px;color:#cbd5e1;margin-top:6px;">
+            已击败过的对手（可选，逗号或空格分隔，如 <code style="color:#ffd875;">EDG, LNG</code>，自动扣除对方伪全胜）
+            <input id="em-cal-beat-opps" type="text" class="em-v3-input" value="" placeholder="例：EDG, LNG" style="margin-top:3px;" />
+          </label>
         </div>
 
         ${isPlayerMode ? `

@@ -4941,6 +4941,7 @@ export class EsportsMatchApp {
           const winsVal = this.shellEl.querySelector('#em-cal-wins')?.value;
           const lossesVal = this.shellEl.querySelector('#em-cal-losses')?.value;
           const streakVal = this.shellEl.querySelector('#em-cal-streak')?.value;
+          const beatOppsVal = this.shellEl.querySelector('#em-cal-beat-opps')?.value || '';
           const putUser = Boolean(this.shellEl.querySelector('#em-cal-put-user')?.checked);
           const uIgn = this.shellEl.querySelector('#em-cal-user-ign')?.value?.trim() || '';
           const uRole = this.shellEl.querySelector('#em-cal-user-role')?.value || null;
@@ -4954,6 +4955,7 @@ export class EsportsMatchApp {
             wins: winsVal,
             losses: lossesVal,
             streak: streakVal,
+            defeatedOpponents: beatOppsVal,
             putUserInStarter: putUser,
             userIgn: uIgn,
             userRole: uRole,
