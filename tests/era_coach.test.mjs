@@ -2674,7 +2674,7 @@ test('BP-05(14): 玩家反馈专项 — 郭皓真实头像入库 + S5-S16 著名
 test('BP-05(15): 玩家反馈与举一反三全套回归（S1-S16零断链商店/D-F双槽无闪现/手机端商店双Tab吸底条/刷新自动恢复赛场/去词条污染写实战报与S1-S8防1557剧透）', async () => {
   const { SHOP_ITEMS_BY_ID, getSeasonShopItems, getSeasonItemFrom, buyShopItem } = await import('../engine/shop_data.js');
   const { createSimState } = await import('../engine/sim_engine.js');
-  const { resolveSeasonMechanics } = await import('../engine/match_rules.js');
+  const { ROLES, resolveSeasonMechanics } = await import('../engine/match_rules.js');
   const { compileMatchDirective, compileStageDirective } = await import('../engine/report_compiler.js');
 
   // 1) 全 S1–S16 商店配方断链清零校验（含 S13 兰德里不冒出 S14 命定灰烬/小灰烬，S15 正常保留命定灰烬可买！）
@@ -2819,6 +2819,173 @@ test('BP-05(15): 玩家反馈与举一反三全套回归（S1-S16零断链商店
     appAfterReload.abandonActiveMatch();
     const appAfterAbandon = makeApp();
     assert.equal(appAfterAbandon.hasActiveInProgressMatch(), false, '放弃当前对局后刷新绝不可死灰复燃');
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+    globalThis.localStorage = origLS;
+  }
+});
+
+test('BP-06: V3.1 Wave 1 体验与剧情双精修回归（独立模块 shop_panel/bp_panel + 手机BP顶部5v5头像条 + 一键打完剩余波次 + MVU只读差异确认卡 + 全战报写实去数值词条）', async () => {
+  const { previewMvuSyncDiff } = await import('../engine/era_sandbox.js');
+  const { renderShopModalView } = await import('../ui/shop_panel.js');
+  const { renderBpThreeColView } = await import('../ui/bp_panel.js');
+  const { compileBpDirective, compileMatchDirective } = await import('../engine/report_compiler.js');
+  const { ROLES, resolveSeasonMechanics } = await import('../engine/match_rules.js');
+  const { createSimState } = await import('../engine/sim_engine.js');
+
+  assert.equal(typeof renderShopModalView, 'function', 'ui/shop_panel.js 必须导出独立渲染函数');
+  assert.equal(typeof renderBpThreeColView, 'function', 'ui/bp_panel.js 必须导出独立渲染函数');
+
+  // A4: MVU 只读差异检测（绝不偷改 world）+ 确认卡渲染 + 忽略去噪
+  const w = createEraWorld({
+    startSeason: 'S12', mode: 'player', worldlineMode: 'free',
+    userClubTag: 'JDG', userName: '夜雨声烦',
+    seasons, db, milestones, rookieClasses, regionalEraClubs, seed: 20261270,
+  });
+  const winsBefore = w.clubs.JDG.wins;
+  const starterBefore = w.clubs.JDG.roster.ADC;
+  const mvuCtx = {
+    fromLiveCard: true,
+    ign: '夜雨声烦',
+    role: 'ADC',
+    playerEvalOvr: 92,
+    clubInfo: { 战队名称: 'JDG', 赛季战绩: '3胜0负（3连胜）' },
+    ownLineup: { TOP: '369', JUG: 'Kanavi', MID: 'Yagao', ADC: '夜雨声烦', SUP: 'MISSING' },
+  };
+  const diff = previewMvuSyncDiff(w, mvuCtx, { db });
+  assert.equal(diff.hasDiff, true, '存在新首发与3连胜时 previewMvuSyncDiff 必须探测到差异');
+  assert.ok(diff.changes.length >= 2 && diff.sig.length > 0);
+  assert.equal(w.clubs.JDG.wins, winsBefore, 'previewMvuSyncDiff 必须严格只读，绝不可提前修改胜场');
+  assert.equal(w.clubs.JDG.roster.ADC, starterBefore, 'previewMvuSyncDiff 必须严格只读，绝不可提前修改首发');
+
+  const phoneApp = {
+    eraWorld: w,
+    ctx: mvuCtx,
+    config: { seasonId: 'S12', blueTeamTag: 'JDG', redTeamTag: 'TES', bo: 'BO3', userSide: 'BLUE' },
+    seasons, esportsDb: db, eraMilestones: milestones, rookieClasses, clubThemes,
+    phoneSubTab: 'profile',
+    mvuSyncPreview: diff,
+    dismissedMvuDiffSig: '',
+    musicPlayer: new TerminalMusicPlayer(),
+    emAsset: (p) => `assets/em/${p}`,
+  };
+  const homeWithDiff = renderUnifiedTerminalView(phoneApp);
+  assert.ok(homeWithDiff.includes('mvu-banner-apply') && homeWithDiff.includes('mvu-banner-dismiss'), '主页必须渲染蓝金色 MVU 同步确认卡');
+  phoneApp.dismissedMvuDiffSig = diff.sig;
+  const homeDismissed = renderUnifiedTerminalView(phoneApp);
+  assert.equal(homeDismissed.includes('mvu-banner-apply'), false, '点暂不同步后，相同差异签名本轮不得再弹窗打扰');
+
+  // A5: BP 战报与赛后语音/装备事件在写实赛场风下自动去游戏化数值词条
+  const bpDir = compileBpDirective({
+    bp: {
+      bans: { BLUE: ['Azir'], RED: ['Ahri'] },
+      picks: {
+        BLUE: ROLES.map((r) => ({ role: r, champId: 'Gnar', player: { ign: `B_${r}`, isProtagonist: r === 'TOP' } })),
+        RED: ROLES.map((r) => ({ role: r, champId: 'Ornn', player: { ign: `R_${r}`, isProtagonist: false } })),
+      },
+      fearless: false,
+    },
+    loadouts: { BLUE: {}, RED: {} },
+    matchMeta: { tournament: 'LPL 常规赛', round: '第 1 局', bo: 'BO3', blueTag: 'JDG', redTag: 'TES' },
+    mechanics: resolveSeasonMechanics('S12', '2022-03-15'),
+    championsById: {},
+    coaches: { BLUE: { name: 'Homme', coachStats: { draft: 97, macro: 96, style: '体系大师' } }, RED: { name: 'BSYY', coachStats: { draft: 82, macro: 84, style: '进攻' } } },
+    promptStyle: 'realistic',
+  });
+  assert.equal(bpDir.includes('BP 97'), false, '写实风 BP 战报绝不可泄露「BP 97」系统面板数字');
+  assert.ok(bpDir.includes('执教风格：体系大师'), '写实风 BP 战报应保留自然执教风格描述');
+
+  const dataDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
+  const loadJ = (f) => JSON.parse(fs.readFileSync(path.join(dataDir, f), 'utf8'));
+  const champs = loadJ('champions.json');
+  const mkP = (role, ign, champId, ovr, isProtag = false) => ({
+    role, ign, fullName: `JDG ${ign}`, champId, champName: champs.find((c) => c.id === champId)?.name || champId,
+    ovr, proficiency: 90, condition: 95, isProtagonist: isProtag,
+    ability: { 进攻: ovr, 防守: ovr, 发育: ovr, 团战: ovr, 支援: ovr, 操作: ovr, 反应: ovr, 意识: ovr, 沟通: ovr, 适应: ovr },
+  });
+  const sim = createSimState({
+    matchMeta: { tournament: '2022 LPL 春季赛', round: '常规赛', bo: 'BO3', blueTag: 'JDG', redTag: 'TES' },
+    mechanics: resolveSeasonMechanics('S12', '2022-03-15'),
+    userSide: 'BLUE', userRole: 'ADC', realismMode: 'REALISTIC',
+    bluePlayers: ROLES.map((r) => mkP(r, `B_${r}`, 'Kaisa', 88, r === 'ADC')),
+    redPlayers: ROLES.map((r) => mkP(r, `R_${r}`, 'Ezreal', 87, false)),
+    seed: 20261275,
+  });
+  sim.winner = 'BLUE';
+  sim.minute = 28;
+  sim.events.push({
+    minute: 12, title: '小龙团', userChoice: '争夺小龙', enemyChoice: '侧翼包夹', summary: '蓝方打出0换2',
+    voiceCallOutcome: { text: '响应 Kanavi 指挥集体进场（+1.1 协同）' },
+    itemEvents: ['👁️ 控制守卫立功：提前照出敌方打野绕后动向（+1.4 战力）'],
+  });
+  const mDir = compileMatchDirective({ sim, bp: { bans: { BLUE: [], RED: [] } }, championsById: {}, promptStyle: 'realistic' });
+  assert.equal(mDir.includes('+1.1 协同'), false, '写实风战报语音描述不得残留「+1.1 协同」系统数值');
+  assert.equal(mDir.includes('+1.4 战力'), false, '写实风战报装备事件不得残留「+1.4 战力」系统数值');
+
+  // A2 + A3: 手机端 BP 紧凑头像条 & 局内一键打完剩余波次按钮渲染校验
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  const origLS = globalThis.localStorage;
+  const lsStore = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
+    setItem: (k, v) => lsStore.set(k, String(v)),
+    removeItem: (k) => lsStore.delete(k),
+  };
+  const mkFakeEl = () => ({
+    id: '', className: '', innerHTML: '', textContent: '', value: '',
+    style: {}, dataset: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, getAttribute: () => null,
+    appendChild() {}, remove() {},
+    addEventListener() {}, removeEventListener() {},
+    querySelector: () => null, querySelectorAll: () => [],
+    getBoundingClientRect: () => ({ left: 10, top: 10, width: 100, height: 40 }),
+  });
+  globalThis.document = {
+    body: { appendChild() {}, querySelector: () => null },
+    createElement: () => mkFakeEl(),
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {}, removeEventListener() {},
+  };
+  globalThis.window = { innerWidth: 390, innerHeight: 844, addEventListener() {}, removeEventListener() {} };
+
+  try {
+    const { EsportsMatchApp } = await import('../ui/app_shell.js');
+    const app = new EsportsMatchApp({
+      champions: champs,
+      seasons,
+      seasonMeta: loadJ('season_meta.json'),
+      highlightIndex: loadJ('highlight_videos.json'),
+      esportsDb: db,
+      eraMilestones: milestones,
+      rookieClasses,
+      clubThemes,
+      regionalEraClubs,
+      personAvatars: loadJ('person_avatars.json'),
+      seasonLore,
+      mountRoot: globalThis.document.body,
+    });
+    app.eraWorld = w;
+    app.syncPlayerMatchFromEraWorld();
+    app.startBpStage();
+    const bpHtml = app.renderBpThreeCol();
+    assert.ok(bpHtml.includes('em-bp-mobile-strip') && bpHtml.includes('toggle-mobile-bp-rosters'), '手机端 BP 必须渲染顶部紧凑 5v5 头像条与展开切换按钮');
+
+    app.sim = createSimState({
+      matchMeta: { tournament: '2022 LPL 春季赛', round: '常规赛', bo: 'BO3', blueTag: 'JDG', redTag: 'TES' },
+      mechanics: resolveSeasonMechanics('S12', '2022-03-15'),
+      userSide: 'BLUE', userRole: 'ADC', realismMode: 'REALISTIC',
+      bluePlayers: ROLES.map((r) => mkP(r, `B_${r}`, 'Kaisa', 88, r === 'ADC')),
+      redPlayers: ROLES.map((r) => mkP(r, `R_${r}`, 'Ezreal', 87, false)),
+      seed: 20261276,
+    });
+    app.stage = 'SIM';
+    const simHtml = app.renderSimStage();
+    assert.ok(simHtml.includes('sim-fast-finish'), '局内赛场必须提供「⏩ 打完剩余波次」一键演完按钮');
   } finally {
     globalThis.document = origDoc;
     globalThis.window = origWin;

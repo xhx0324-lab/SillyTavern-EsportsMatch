@@ -2933,6 +2933,28 @@ export function syncEraWorldFromMvuContext(world, ctx, {
 }
 
 /**
+ * 纯只读 MVU 同步差异预览（绝不修改真实 world）：
+ * 打开小手机时自动探测正文最新楼层 MVU 与当前动态世界的实质差异，供顶部温和确认卡展示。
+ */
+export function previewMvuSyncDiff(world, ctx, { db = null } = {}) {
+  if (!world?.meta || !world?.clubs || !ctx?.fromLiveCard) {
+    return { hasDiff: false, changes: [], sig: '' };
+  }
+  try {
+    const dryWorld = JSON.parse(JSON.stringify(world));
+    const res = syncEraWorldFromMvuContext(dryWorld, ctx, { db });
+    const changes = res?.ok && res?.changed && Array.isArray(res.changes) ? res.changes : [];
+    return {
+      hasDiff: changes.length > 0,
+      changes,
+      sig: changes.join('|'),
+    };
+  } catch (_) {
+    return { hasDiff: false, changes: [], sig: '' };
+  }
+}
+
+/**
  * Story-First 老档/正文手动校准：玩家可直接补录当前胜负/连胜，或一键把自己/截胡选手落位首发，10 秒对齐老档！
  */
 export function calibrateEraClubStateManually(world, {

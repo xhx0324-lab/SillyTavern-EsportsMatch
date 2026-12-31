@@ -720,6 +720,21 @@ function renderProfileHomeTab(app, perms, theme) {
        </div>`
     : '';
 
+  const mvuDiff = app.mvuSyncPreview;
+  const mvuSyncBanner = mvuDiff?.hasDiff && mvuDiff.sig !== app.dismissedMvuDiffSig
+    ? `<div style="margin-bottom:8px;padding:9px 10px;border-radius:8px;border:1px solid rgba(251,191,36,0.55);background:linear-gradient(135deg,rgba(245,158,11,0.16),rgba(14,165,233,0.12));">
+         <div style="font-size:12px;font-weight:900;color:#fde68a;margin-bottom:4px;">✨ 检测到正文新进展（点确认才写入，绝不误改存档）</div>
+         <div style="font-size:11px;color:#e2e8f0;line-height:1.5;margin-bottom:7px;">
+           ${mvuDiff.changes.slice(0, 3).map((c) => `• ${esc(c)}`).join('<br/>')}
+           ${mvuDiff.changes.length > 3 ? `<br/><span style="color:#94a3b8;">…另有 ${mvuDiff.changes.length - 3} 项变动</span>` : ''}
+         </div>
+         <div style="display:flex;gap:6px;">
+           <button class="em-btn em-btn-gold" style="flex:2;padding:7px;font-weight:900;" data-act="mvu-banner-apply">✅ 一键同步进扩展</button>
+           <button class="em-btn" style="flex:1;padding:7px;" data-act="mvu-banner-dismiss">暂不同步</button>
+         </div>
+       </div>`
+    : '';
+
   const history = career.careerHistory || [];
 
   return `
@@ -757,6 +772,7 @@ function renderProfileHomeTab(app, perms, theme) {
 
     <div class="em-v3-card" style="margin-bottom:10px;">
       ${activeMatchBanner}
+      ${mvuSyncBanner}
       ${matchCtaHtml}
       ${scrimBtnHtml}
       ${renderBatchSimBar(app)}

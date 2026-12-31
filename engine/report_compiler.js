@@ -30,7 +30,9 @@ export function compileBpDirective({
   sideSelectionNote = '',
   subNote = '',
   isScrim = false,
+  promptStyle = 'realistic',
 }) {
+  const isMemePrompt = promptStyle === 'meme';
   const champName = (id) => championsById?.[id]?.name || id || '未选';
   const fmtBans = (arr) => arr.filter(Boolean).map(champName).join('、') || '无';
   const blueTag = matchMeta.blueTag || 'BLUE';
@@ -65,7 +67,9 @@ export function compileBpDirective({
     ``,
     `### 二、禁用与最终阵容（含基石符文与召唤师技能）`,
     coaches?.BLUE || coaches?.RED
-      ? `- **双方主教练**：蓝方 ${coaches?.BLUE ? `${coaches.BLUE.name}（BP ${coaches.BLUE.coachStats?.draft ?? 82} / 运营 ${coaches.BLUE.coachStats?.macro ?? 82} · ${coaches.BLUE.coachStats?.style || '均衡'}）` : '待定'} ｜ 红方 ${coaches?.RED ? `${coaches.RED.name}（BP ${coaches.RED.coachStats?.draft ?? 82} / 运营 ${coaches.RED.coachStats?.macro ?? 82} · ${coaches.RED.coachStats?.style || '均衡'}）` : '待定'}`
+      ? (isMemePrompt
+          ? `- **双方主教练**：蓝方 ${coaches?.BLUE ? `${coaches.BLUE.name}（BP ${coaches.BLUE.coachStats?.draft ?? 82} / 运营 ${coaches.BLUE.coachStats?.macro ?? 82} · ${coaches.BLUE.coachStats?.style || '均衡'}）` : '待定'} ｜ 红方 ${coaches?.RED ? `${coaches.RED.name}（BP ${coaches.RED.coachStats?.draft ?? 82} / 运营 ${coaches.RED.coachStats?.macro ?? 82} · ${coaches.RED.coachStats?.style || '均衡'}）` : '待定'}`
+          : `- **双方主教练**：蓝方 ${coaches?.BLUE ? `${coaches.BLUE.name}（执教风格：${coaches.BLUE.coachStats?.style || '均衡'}）` : '待定'} ｜ 红方 ${coaches?.RED ? `${coaches.RED.name}（执教风格：${coaches.RED.coachStats?.style || '均衡'}）` : '待定'}`)
       : '',
     `- **蓝方 ${blueTag} Ban**：${fmtBans(bp.bans.BLUE)}`,
     `- **红方 ${redTag} Ban**：${fmtBans(bp.bans.RED)}`,
@@ -276,13 +280,17 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
         );
       }
       if (ev.voiceCallOutcome?.text) {
-        extraParts.push(`   · 队内语音指挥：${ev.voiceCallOutcome.text}`);
+        const vcTxt = isMemePrompt ? ev.voiceCallOutcome.text : sanitizeCoachDuelForRealistic(ev.voiceCallOutcome.text);
+        extraParts.push(`   · 队内语音指挥：${vcTxt}`);
       }
       if (ev.barrelDragNote) {
         extraParts.push(`   · 团队局势注记：${ev.barrelDragNote}`);
       }
       if (ev.itemEvents?.length) {
-        extraParts.push(`   · 装备/视野事件：${ev.itemEvents.join('；')}`);
+        const itemStr = isMemePrompt
+          ? ev.itemEvents.join('；')
+          : ev.itemEvents.map((s) => sanitizeCoachDuelForRealistic(s)).join('；');
+        extraParts.push(`   · 装备/视野事件：${itemStr}`);
       }
       if (ev.kills?.length) extraParts.push(`   · 关键击杀：${ev.kills.slice(0, 3).join('；')}`);
       return `${idx + 1}. ${ev.summary}${extraParts.length ? '\n' + extraParts.join('\n') : ''}`;
@@ -442,7 +450,9 @@ export function compileStageDirective({
               ? `   · 选手特性触发：${ev.playerTraits.map((pt) => `${pt.fullName}【${pt.badge}】— ${pt.callout}`).join('；')}`
               : `   · 选手临场表现：${ev.playerTraits.map((pt) => summarizePlayerTraitRealistic(pt)).join('；')}`)
           : '',
-        ev.voiceCallOutcome?.text ? `   · 队内语音指挥：${ev.voiceCallOutcome.text}` : '',
+        ev.voiceCallOutcome?.text
+          ? `   · 队内语音指挥：${isMemePrompt ? ev.voiceCallOutcome.text : sanitizeCoachDuelForRealistic(ev.voiceCallOutcome.text)}`
+          : '',
         ev.barrelDragNote ? `   · 团队局势注记：${ev.barrelDragNote}` : '',
         `   · 战况摘要：${ev.summary}`,
         ev.kills?.length ? `   · 关键击杀：${ev.kills.join('；')}` : '',
@@ -451,7 +461,9 @@ export function compileStageDirective({
               ? `   · 英雄专属高光：${ev.championMechanics.map((cm) => `${cm.playerIgn}(${cm.champName}) 触发【${cm.title}】— ${cm.desc}`).join('；')}`
               : `   · 关键英雄操作：${ev.championMechanics.map((cm) => summarizeChampMechRealistic(cm)).join('；')}`)
           : '',
-        ev.itemEvents?.length ? `   · 装备与视野事件：${ev.itemEvents.join('；')}` : '',
+        ev.itemEvents?.length
+          ? `   · 装备与视野事件：${isMemePrompt ? ev.itemEvents.join('；') : ev.itemEvents.map((s) => sanitizeCoachDuelForRealistic(s)).join('；')}`
+          : '',
       ].filter(Boolean);
       return sub.join('\n');
     })
