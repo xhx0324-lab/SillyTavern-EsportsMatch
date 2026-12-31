@@ -738,6 +738,9 @@ export function createSimState({
   const protagonist = userRoster.find((p) => p.isProtagonist) || userRoster.find((p) => p.role === userRole) || userRoster[0];
   const nodes = buildMatchNodes(mechanics, userRole);
 
+  const protagLoadout = loadouts?.[userSide]?.[userRole] || null;
+  const hasFlashSpell = !protagLoadout || protagLoadout.spellD === 'Flash' || protagLoadout.spellF === 'Flash';
+
   const sim = {
     matchMeta,
     mechanics,
@@ -775,7 +778,8 @@ export function createSimState({
       unspentGold: protagonist ? protagonist.gold : 500,
       inventoryIds: [],
       manualShopUsed: false,
-      flashReady: true,
+      hasFlash: hasFlashSpell,
+      flashReady: hasFlashSpell,
       itemEvents: [],
     },
     minute: 0,
@@ -1396,10 +1400,15 @@ export function resolveSpecialChoice(sim, actionId) {
           enemyJug.gold += 300;
           sim.teams[enemySide].kills += 1;
         }
-        sim.shop.flashReady = false;
+        const hasFlash = sim.shop.hasFlash !== false;
+        if (hasFlash) sim.shop.flashReady = false;
         const msg = invState.hasControlWard
-          ? `⚠️ 贪线吃塔皮被敌方打野绕后强杀（虽交闪现仍阵亡，敌方 ${enemyJug?.ign || '打野'} 拿走 300G）`
-          : `⚠️ 没插真眼又贪线吃塔皮！被敌方打野 ${enemyJug?.ign || '打野'} 无视野绕后抓死，被迫交闪还送人头！`;
+          ? (hasFlash
+              ? `⚠️ 贪线吃塔皮被敌方打野绕后强杀（虽交闪现仍阵亡，敌方 ${enemyJug?.ign || '打野'} 拿走 300G）`
+              : `⚠️ 贪线吃塔皮被敌方打野绕后强杀（虽拉满技能拉扯仍未能脱身，敌方 ${enemyJug?.ign || '打野'} 拿走 300G）`)
+          : (hasFlash
+              ? `⚠️ 没插真眼又贪线吃塔皮！被敌方打野 ${enemyJug?.ign || '打野'} 无视野绕后抓死，被迫交闪还送人头！`
+              : `⚠️ 没插真眼又贪线吃塔皮！被敌方打野 ${enemyJug?.ign || '打野'} 无视野绕后抓死，未能脱身！`);
         sim.shop.itemEvents.push(msg);
         return { ok: true, finished: false, caught: true, message: msg };
       } else {
@@ -1577,7 +1586,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     protag._unspentGold = sim.isCoachWatchMode ? 0 : Math.max(0, Number(sim.shop?.unspentGold) || 0);
   }
   const invEval = evaluateInventoryCombatState(sim.shop?.inventoryIds || []);
-  const invState = { ...invEval.flags, flashReady: sim.shop?.flashReady !== false };
+  const hasFlash = sim.shop?.hasFlash !== false;
+  const invState = { ...invEval.flags, hasFlash, flashReady: hasFlash && sim.shop?.flashReady !== false };
   const itemEventLogs = [];
   let itemEventBonus = 0;
 
@@ -1615,9 +1625,13 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       const saveName = invState.hasZhonya ? '中娅沙漏' : invState.hasGA ? '守护天使' : invState.hasQss ? '水银饰带' : '饮魔刀';
       itemEventBonus += 1.6;
       itemEventLogs.push(`🛡️ 关键保命装生效：【${saveName}】关键时刻规避敌方集火秒杀，团战容错拉满（+1.6 战力）`);
-    } else if (sim.shop?.manualShopUsed && !invState.flashReady && rng() < 0.36) {
+    } else if (sim.shop?.manualShopUsed && !invState.flashReady && rng() < (hasFlash ? 0.36 : 0.24)) {
       itemEventBonus -= 1.5;
-      itemEventLogs.push('💀 无保命装且无闪现：团战被敌方开团手精准锁头，未能拉出足够输出（-1.5 战力）');
+      itemEventLogs.push(
+        hasFlash
+          ? '💀 无保命装且无闪现：团战被敌方开团手精准锁头，未能拉出足够输出（-1.5 战力）'
+          : '💀 无保命装且未携带闪现：团战被敌方开团手精准强开留人，生存容错偏低（-1.5 战力）'
+      );
     }
   }
   if (!sim.isCoachWatchMode && invState.hasElixir && stageGroup >= 3) {
@@ -1633,7 +1647,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   if (sim.shop && itemEventLogs.length) {
     sim.shop.itemEvents.push(...itemEventLogs);
   }
-  if (sim.shop && !sim.shop.flashReady && rng() < 0.75) {
+  if (sim.shop && hasFlash && !sim.shop.flashReady && rng() < 0.75) {
     sim.shop.flashReady = true;
   }
 

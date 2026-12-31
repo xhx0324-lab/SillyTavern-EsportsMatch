@@ -182,7 +182,36 @@ export function compileSeriesSummarySection({
 /**
  * 第 2 轮：比赛进程与赛后结算导演指令
  */
-export function compileMatchDirective({ sim, bp, championsById, seasonInfo = null, extraNote = '', genderBendMode = '关闭', defeatGbConfig = null, isScrim = false, seriesHistory = null, seriesOver = false }) {
+/**
+ * 写实赛场风（默认）去游戏化转译辅助：
+ * 前端模拟器和数值演算照常保留全部特性/英雄机制，但发给正文 AI 的战报默认剥离“摇到999”“如来神掌一拍三”“特性触发”“+3.5战力”等系统/梗词，
+ * 避免正文与教练复盘出戏！若玩家在设置中手动切为 'meme'（高燃玩梗风），则原样保留趣味词条。
+ */
+function sanitizeCoachDuelForRealistic(text) {
+  return String(text || '')
+    .replace(/（[^）]*[+-]\d+(?:\.\d+)?[^）]*）/g, '')
+    .replace(/\([^)]*[+-]\d+(?:\.\d+)?[^)]*\)/g, '')
+    .replace(/特质触发[:：]?/g, '执教风格体现：')
+    .replace(/优势特质|弱点词条/g, '执教特点')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function summarizePlayerTraitRealistic(pt) {
+  const raw = `${pt?.badge || ''} ${pt?.callout || ''}`;
+  const isNegative = /333|红温|上头|送|断电|崩|拉胯|失误|暴毙|下饭|犯罪|迷路|昏头|急眼|心态/i.test(raw);
+  if (isNegative) {
+    return `${pt.fullName} 本波站位与进场偏急躁、出现明显决策失误，给对手留下突破口`;
+  }
+  return `${pt.fullName} 本波临场操作与对线/团战手感极佳，关键节点压制力拉满`;
+}
+
+function summarizeChampMechRealistic(cm) {
+  return `${cm.playerIgn}(${cm.champName}) 本波抓准技能衔接与地形时机打出关键团战发挥（请按真实职业比赛口吻自然描写具体操作，勿直套固定梗名）`;
+}
+
+export function compileMatchDirective({ sim, bp, championsById, seasonInfo = null, extraNote = '', genderBendMode = '关闭', defeatGbConfig = null, isScrim = false, seriesHistory = null, seriesOver = false, promptStyle = 'realistic' }) {
+  const isMemePrompt = promptStyle === 'meme';
   const m = sim.matchMeta;
   const mech = sim.mechanics;
   const blue = sim.teams.BLUE;
@@ -195,8 +224,10 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     team.players
       .map((p) => {
         const itemText = (p.items || []).length ? `｜出装：${p.items.map((it) => it.name).join('+')}` : '';
-        const traitTag = p.traitShortTag ? `｜特性:${p.traitShortTag}` : '';
-        const moraleIcon = (p.morale || 0) >= 2 ? '🔥爆棚' : (p.morale || 0) === 1 ? '✨火热' : (p.morale || 0) <= -2 ? '💢红温' : (p.morale || 0) === -1 ? '🧊偏凉' : '';
+        const traitTag = isMemePrompt && p.traitShortTag ? `｜特性:${p.traitShortTag}` : '';
+        const moraleIcon = isMemePrompt
+          ? ((p.morale || 0) >= 2 ? '🔥爆棚' : (p.morale || 0) === 1 ? '✨火热' : (p.morale || 0) <= -2 ? '💢红温' : (p.morale || 0) === -1 ? '🧊偏凉' : '')
+          : ((p.morale || 0) >= 2 ? '状态极佳' : (p.morale || 0) === 1 ? '手感火热' : (p.morale || 0) <= -2 ? '心态波动' : (p.morale || 0) === -1 ? '略显紧绷' : '');
         const moraleText = moraleIcon ? `｜状态:${moraleIcon}` : '';
         return `- ${p.roleCn} **${p.fullName}**${p.isProtagonist ? '★' : ''}｜${p.champName}｜KDA ${p.k}/${p.d}/${p.a}｜参团 ${p.kp ?? 0}%｜伤害 ${p.damage}(${p.dmgShare ?? 0}%)｜视野 ${p.vision ?? 0}｜补刀 ${p.cs}｜经济 ${(p.gold / 1000).toFixed(1)}k｜官方分 ${p.lolRating ?? p.rating ?? '-'} / 社区基准 ${p.rating ?? '-'}${traitTag}${moraleText}${itemText}`;
       })
@@ -232,12 +263,16 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
       if (ev.dualTrack?.text) extraParts.push(`   · 双轨结果：${ev.dualTrack.text}`);
       if (ev.playerTraits?.length) {
         extraParts.push(
-          `   · 选手特性触发：${ev.playerTraits.map((pt) => `${pt.fullName}【${pt.badge}】— ${pt.callout}`).join('；')}`
+          isMemePrompt
+            ? `   · 选手特性触发：${ev.playerTraits.map((pt) => `${pt.fullName}【${pt.badge}】— ${pt.callout}`).join('；')}`
+            : `   · 选手临场表现：${ev.playerTraits.map((pt) => summarizePlayerTraitRealistic(pt)).join('；')}`
         );
       }
       if (ev.championMechanics?.length) {
         extraParts.push(
-          `   · 英雄专属高光：${ev.championMechanics.map((cm) => `${cm.playerIgn}(${cm.champName})触发「${cm.title}」`).join('；')}`
+          isMemePrompt
+            ? `   · 英雄专属高光：${ev.championMechanics.map((cm) => `${cm.playerIgn}(${cm.champName})触发「${cm.title}」`).join('；')}`
+            : `   · 关键英雄操作：${ev.championMechanics.map((cm) => summarizeChampMechRealistic(cm)).join('；')}`
         );
       }
       if (ev.voiceCallOutcome?.text) {
@@ -254,9 +289,15 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     })
     .join('\n');
 
+  const seasonNumVal = Number(mech?.seasonNum) || 15;
+  const speedrunLabel = seasonNumVal >= 9
+    ? '🔥 【名场面速通 · 1557 级极速平推】（约 16 分钟极速碾压终结，请渲染全场观众与解说震惊失声、对手心态受挫的压迫感！）'
+    : '🔥 【极速碾压终局】（约 16 分钟平推对手基地，请重点渲染一边倒的速通压迫感与全场哗然！注意当前早于 2019 年，严禁提及“1557”等未来梗！）';
   const specialEndingMap = {
-    SPEEDRUN_1557: '🔥 【名场面速通 · 1557 级极速平推】（请重点渲染 16 分钟极速碾压、全场观众与解说震惊失声、对手心态崩盘！）',
-    BLADDER_50M: '⏱️ 【50 分钟史诗大膀胱局】（全员六神装+合剂+65 秒复活时间，请重点渲染令人窒息的后期运营与屏息团战！）',
+    SPEEDRUN_1557: speedrunLabel,
+    BLADDER_50M: isMemePrompt
+      ? '⏱️ 【50 分钟史诗大膀胱局】（全员六神装+合剂+65 秒复活时间，请重点渲染令人窒息的后期运营与屏息团战！）'
+      : '⏱️ 【50 分钟超长拉锯焦灼局】（全员六神装+合剂+超长复活时间，请重点渲染令人窒息的后期运营与决胜团战！）',
     NEXUS_50HP: '💥 【基地 50 滴血史诗翻盘/绝命换家】（主水晶仅剩 50 滴血时的绝境瞬间，请拉满全场沸腾与解说破音的史诗张力！）',
     MID_STOMP: '⚡ 【中期大龙一波碾压终结】',
   };
@@ -302,6 +343,9 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
     `### 四、正文描写与输出要求`,
     `- 正文叙事遵循角色卡原命名规则（直接写选手 ID 或对话中的真名/昵称，不必在正文里反复加战队前缀）。`,
     `- 围绕关键转折团战与主角（${ROLE_CN[sim.userRole] || sim.userRole}）第一视角操作描写，不要流水账复读全部数字。`,
+    !isMemePrompt
+      ? `- **【写实赛场文风红线】** 请严格以真实职业电竞赛事解说与俱乐部日常口吻撰写赛场描写与更衣室复盘；**严禁在正文旁白、教练复盘或选手对话中直出“触发特性”“摇到999”“红温爆棚”“如来神掌一拍三”等游戏化词条或固定贴吧梗名**（网络热梗仅限赛后虎扑/贴吧网友评论区自然玩梗）。`
+      : '',
     ...(isScrim
       ? [
           `- **【训练赛绝密红线（严禁越界）】** 本局为俱乐部内部训练赛，无观众、无官方直播！**严禁输出 \`<hupu_rating>\`、\`<tieba_rating>\`、官方解说反应、人气二路直播间与 B 站复盘切片！**`,
@@ -355,7 +399,9 @@ export function compileStageDirective({
   seasonInfo = null,
   extraNote = '',
   isScrim = false,
+  promptStyle = 'realistic',
 }) {
+  const isMemePrompt = promptStyle === 'meme';
   const totalEv = sim?.events?.length || 0;
   if (!totalEv) return '';
 
@@ -392,14 +438,18 @@ export function compileStageDirective({
         `   · 双方决策对拼：我方「${ev.userChoice}」 vs 敌方「${ev.enemyChoice}」${ev.tacticDuel?.summary ? ` → ${ev.tacticDuel.summary}` : ''}`,
         ev.dualTrack?.text ? `   · 双轨结果：${ev.dualTrack.text}` : '',
         ev.playerTraits?.length
-          ? `   · 选手特性触发：${ev.playerTraits.map((pt) => `${pt.fullName}【${pt.badge}】— ${pt.callout}`).join('；')}`
+          ? (isMemePrompt
+              ? `   · 选手特性触发：${ev.playerTraits.map((pt) => `${pt.fullName}【${pt.badge}】— ${pt.callout}`).join('；')}`
+              : `   · 选手临场表现：${ev.playerTraits.map((pt) => summarizePlayerTraitRealistic(pt)).join('；')}`)
           : '',
         ev.voiceCallOutcome?.text ? `   · 队内语音指挥：${ev.voiceCallOutcome.text}` : '',
         ev.barrelDragNote ? `   · 团队局势注记：${ev.barrelDragNote}` : '',
         `   · 战况摘要：${ev.summary}`,
         ev.kills?.length ? `   · 关键击杀：${ev.kills.join('；')}` : '',
         ev.championMechanics?.length
-          ? `   · 英雄专属高光：${ev.championMechanics.map((cm) => `${cm.playerIgn}(${cm.champName}) 触发【${cm.title}】— ${cm.desc}`).join('；')}`
+          ? (isMemePrompt
+              ? `   · 英雄专属高光：${ev.championMechanics.map((cm) => `${cm.playerIgn}(${cm.champName}) 触发【${cm.title}】— ${cm.desc}`).join('；')}`
+              : `   · 关键英雄操作：${ev.championMechanics.map((cm) => summarizeChampMechRealistic(cm)).join('；')}`)
           : '',
         ev.itemEvents?.length ? `   · 装备与视野事件：${ev.itemEvents.join('；')}` : '',
       ].filter(Boolean);
@@ -432,6 +482,9 @@ export function compileStageDirective({
     ``,
     `### 三、正文描写与【强制阶段停笔门禁】`,
     `- 篇幅与细节由当前预设自由发挥（绝不限制字数），请充分刻画主角（${ROLE_CN[sim.userRole] || sim.userRole}）第一视角微操、兵线/视野博弈与队内麦克风语音。`,
+    !isMemePrompt
+      ? `- **【写实赛场文风红线】** 请以真实职业比赛口吻自然描写操作与团战，严禁在正文和队内语音里直出“触发特性”“摇到999”“如来神掌一拍三”等游戏词条名。`
+      : '',
     isScrim
       ? `- **【训练赛保密红线】** 无观众、无官方直播、无解说席，严禁出现公开弹幕与评分面板！`
       : `- 解说席参考当季解说（${castHint}），无需输出 \`<live_panel>\` / \`<map_tracker>\` / \`<game_scoreboard>\`。`,
@@ -486,7 +539,10 @@ export function compileCoachMatchDirective({
   fired = false,
   extraNote = '',
   isScrim = false,
+  promptStyle = 'realistic',
 } = {}) {
+  const isMemePrompt = promptStyle === 'meme';
+  const cleanCoachDuels = isMemePrompt ? coachDuelSummaries : coachDuelSummaries.map(sanitizeCoachDuelForRealistic);
   const activeCoach = resolveActiveClubCoach(world);
   const isVipBox = activeCoach.isVipBox;
   const coachName = activeCoach.name || '主教练';
@@ -511,7 +567,7 @@ export function compileCoachMatchDirective({
       `- **对阵与比分**：${match?.blueTag} ${scoreText} ${match?.redTag}（**${winnerTag} 胜出**，我方 ${clubTag} ${userWon ? '试阵奏效拿下胜利' : '暴露问题遗憾落败'}）`,
       bpSummary ? `- **试阵 BP 记录**：${bpSummary}` : '',
       tacticalNote ? `- **赛前战术演练**：${tacticalNote}` : '',
-      coachDuelSummaries.length ? `- **双方教练组试阵博弈**：\n${coachDuelSummaries.map((d, i) => `  - 第 ${i + 1} 局：${d}`).join('\n')}` : '',
+      cleanCoachDuels.length ? `- **双方教练组试阵博弈**：\n${cleanCoachDuels.map((d, i) => `  - 第 ${i + 1} 局：${d}`).join('\n')}` : '',
       gameSummaries.length ? `- **各小局复盘要点**：\n${gameSummaries.map((g, i) => `  - 第 ${i + 1} 局：${g}`).join('\n')}` : '',
       lockerRoomLogs.length ? `- **训练室局间调整**：\n${lockerRoomLogs.map((l, i) => `  - 局间 ${i + 1}：${l}`).join('\n')}` : '',
       ``,
@@ -536,7 +592,7 @@ export function compileCoachMatchDirective({
         `- **最终比分**：${match?.blueTag} ${scoreText} ${match?.redTag}（**${winnerTag} 获胜**，我方 ${clubTag} ${userWon ? '拿下胜利' : '遗憾落败'}）`,
         `- **在任执教主教练**：**${coachName}**（专职主帅，信任度 ${activeCoach.trust}/100；非主角本人上台 BP）`,
         bpSummary ? `- **BP 博弈记录**：${bpSummary}` : '',
-        coachDuelSummaries.length ? `- **双帅博弈记录**：\n${coachDuelSummaries.map((d, i) => `  - 第 ${i + 1} 局：${d}`).join('\n')}` : '',
+        cleanCoachDuels.length ? `- **双帅博弈记录**：\n${cleanCoachDuels.map((d, i) => `  - 第 ${i + 1} 局：${d}`).join('\n')}` : '',
         gameSummaries.length ? `- **各小局战况要点**：\n${gameSummaries.map((g, i) => `  - 第 ${i + 1} 局：${g}`).join('\n')}` : '',
         lockerRoomLogs.length ? `- **BO 局间休息室动态**：\n${lockerRoomLogs.map((l, i) => `  - 局间 ${i + 1}：${l}`).join('\n')}` : '',
         ``,
@@ -556,7 +612,7 @@ export function compileCoachMatchDirective({
         `- **最终比分**：${match?.blueTag} ${scoreText} ${match?.redTag}（**${winnerTag} 获胜**，我方 ${clubTag} ${userWon ? '拿下胜利' : '遗憾落败'}）`,
         bpSummary ? `- **BP 博弈记录**：${bpSummary}` : '',
         tacticalNote ? `- **赛前战术板部署**：${tacticalNote}` : '',
-        coachDuelSummaries.length ? `- **双帅博弈与教练特质触发**：\n${coachDuelSummaries.map((d, i) => `  - 第 ${i + 1} 局：${d}`).join('\n')}` : '',
+        cleanCoachDuels.length ? `- **双帅博弈与执教临场**：\n${cleanCoachDuels.map((d, i) => `  - 第 ${i + 1} 局：${d}`).join('\n')}` : '',
         gameSummaries.length ? `- **各小局战况要点**：\n${gameSummaries.map((g, i) => `  - 第 ${i + 1} 局：${g}`).join('\n')}` : '',
         lockerRoomLogs.length ? `- **BO 局间休息室名场面**：\n${lockerRoomLogs.map((l, i) => `  - 局间 ${i + 1}：${l}`).join('\n')}` : '',
         ``,
@@ -626,7 +682,10 @@ export function compileCoachSingleGameDirective({
   coachDuelSummary = '',
   lockerActionText = '',
   isScrim = false,
+  promptStyle = 'realistic',
 } = {}) {
+  const isMemePrompt = promptStyle === 'meme';
+  const cleanDuel = isMemePrompt ? coachDuelSummary : sanitizeCoachDuelForRealistic(coachDuelSummary);
   const activeCoach = resolveActiveClubCoach(world);
   const coachName = activeCoach.name || '主教练';
   const userName = world?.meta?.userName || '主角';
@@ -640,7 +699,7 @@ export function compileCoachSingleGameDirective({
       `- **训练赛局分**：${world?.meta?.currentYear || 2025} 内部训练赛（保密 · ${match?.bo || 'BO3'}）· 第 ${gameNum} 局结束，当前比分 **${match?.blueTag} ${scoreBlue} : ${scoreRed} ${match?.redTag}**`,
       `- **本局赛果与 MVP**：${gameBrief}`,
       bpSummary ? `- **本局试阵 BP**：${bpSummary}` : '',
-      coachDuelSummary ? `- **教练组试阵博弈**：${coachDuelSummary}` : '',
+      cleanDuel ? `- **教练组试阵博弈**：${cleanDuel}` : '',
       lockerActionText ? `- **训练室局间布置**：${lockerActionText}` : '',
       `- **【训练赛保密红线】** 无观众、无官方直播、无解说席，严禁输出 \`<hupu_rating>\`、\`<tieba_rating>\` 或公开弹幕！写完训练室局间复盘即可停笔。`,
     ]
@@ -656,7 +715,7 @@ export function compileCoachSingleGameDirective({
       `- **本局赛果与 MVP**：${gameBrief}`,
       `- **在任主帅**：**${coachName}**（由主帅全权执行 BP 与战术布置，老板不亲自上台 BP）`,
       bpSummary ? `- **本局 BP 对弈**：${bpSummary}` : '',
-      coachDuelSummary ? `- **双帅博弈**：${coachDuelSummary}` : '',
+      cleanDuel ? `- **双帅博弈**：${cleanDuel}` : '',
       lockerActionText ? `- **局间休息室动态**：${lockerActionText}` : '',
       `- 本段局间剧情写完即可停笔，玩家将在扩展内继续观战下一局。`,
     ]
@@ -670,7 +729,7 @@ export function compileCoachSingleGameDirective({
     `- **赛事与局分**：${world?.meta?.currentYear || 2025} ${match?.eventName || '联赛'}（${match?.bo || 'BO3'}）· 第 ${gameNum} 局结束，当前大比分 **${match?.blueTag} ${scoreBlue} : ${scoreRed} ${match?.redTag}**`,
     `- **本局赛果与 MVP**：${gameBrief}`,
     bpSummary ? `- **本局 BP 对弈**：${bpSummary}` : '',
-    coachDuelSummary ? `- **双帅博弈与特质触发**：${coachDuelSummary}` : '',
+    cleanDuel ? `- **双帅博弈与临场博弈**：${cleanDuel}` : '',
     lockerActionText ? `- **局间休息室布置**：${lockerActionText}` : '',
     `- 本段局间休息室剧情写完即可停笔，玩家将在扩展内继续下一局 BP 与观战（严禁越权替主角打下一局或操作英雄）。`,
   ]

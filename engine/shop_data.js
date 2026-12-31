@@ -86,22 +86,52 @@ export function getEffectiveItemTier(item, seasonNum = 15) {
   return item.tier === 'MYTHIC' ? 'LEGENDARY' : (item.tier || 'LEGENDARY');
 }
 
-export function getSeasonShopItems(seasonNum = 15) {
+export function isItemAvailableInSeason(item, seasonNum = 15) {
+  if (!item) return false;
   const s = Math.min(16, Math.max(1, Number(seasonNum) || 15));
-  return SHOP_ITEMS.filter(
-    (it) =>
-      s >= (it.fromS || 1) &&
-      s <= (it.toS || 16) &&
-      !(Array.isArray(it.excludedSeasons) && it.excludedSeasons.includes(s))
+  return (
+    s >= (item.fromS || 1) &&
+    s <= (item.toS || 16) &&
+    !(Array.isArray(item.excludedSeasons) && item.excludedSeasons.includes(s))
   );
+}
+
+export function getSeasonShopItems(seasonNum = 15) {
+  return SHOP_ITEMS.filter((it) => isItemAvailableInSeason(it, seasonNum));
+}
+
+/**
+ * 按当前赛季解析真实可购买的合成子件：
+ * 若某件老版本已存在的大件在现代配方里引用了更晚赛季才上线的小件（如 S3-S13 兰德里引用 S14 命定灰烬/小灰烬，或燃烧宝石引用 S14 荧尘），
+ * 自动递归展开为当季实际已上线的底层散件，彻底杜绝“合成树里画着买不了的幽灵小件”！
+ */
+export function getSeasonItemFrom(item, seasonNum = 15) {
+  if (!item || !Array.isArray(item.from) || !item.from.length) return [];
+  const resolved = [];
+  const expand = (compId, depth = 0) => {
+    if (depth > 4) return;
+    const sub = SHOP_ITEMS_BY_ID[String(compId)];
+    if (!sub) return;
+    if (isItemAvailableInSeason(sub, seasonNum)) {
+      resolved.push(String(sub.id));
+      return;
+    }
+    if (Array.isArray(sub.from) && sub.from.length) {
+      for (const grandSubId of sub.from) {
+        expand(grandSubId, depth + 1);
+      }
+    }
+  };
+  for (const cid of item.from) expand(cid, 0);
+  return resolved;
 }
 
 /**
  * 递归计算合成差价（完全还原 LOL 商店：拥有直接子件或更底层散件都会自动抵扣差价并标记消耗）
  */
-export function calcEffectiveItemCost(item, inventoryIds = []) {
+export function calcEffectiveItemCost(item, inventoryIds = [], seasonNum = null) {
   if (!item) return { cost: 99999, consumedIndices: [] };
-  const from = item.from || [];
+  const from = seasonNum != null ? getSeasonItemFrom(item, seasonNum) : (item.from || []);
   if (!from.length) return { cost: item.cost, consumedIndices: [] };
 
   const used = new Set();
@@ -115,8 +145,9 @@ export function calcEffectiveItemCost(item, inventoryIds = []) {
       return;
     }
     const compItem = SHOP_ITEMS_BY_ID[String(compId)];
-    if (compItem && Array.isArray(compItem.from) && compItem.from.length) {
-      for (const subId of compItem.from) {
+    const subList = seasonNum != null ? getSeasonItemFrom(compItem, seasonNum) : (compItem?.from || []);
+    if (compItem && Array.isArray(subList) && subList.length) {
+      for (const subId of subList) {
         consumeRecursive(subId);
       }
     }
@@ -132,8 +163,7 @@ export function buyShopItem(inventoryIds = [], gold = 0, itemId, opts = {}) {
   const item = SHOP_ITEMS_BY_ID[String(itemId)];
   if (!item) return { ok: false, reason: '装备不存在' };
   const seasonNum = Number(opts.seasonNum) || 15;
-  const effSeason = Math.min(16, Math.max(1, seasonNum));
-  if (effSeason < (item.fromS || 1) || effSeason > (item.toS || 16) || (item.excludedSeasons || []).includes(effSeason)) {
+  if (!isItemAvailableInSeason(item, seasonNum)) {
     return { ok: false, reason: `【时代商店校验】「${item.name}」在 S${seasonNum} 版本尚未上线或已移除！` };
   }
   if (item.requiresFeatsQuest && !opts.featsUnlocked) {
@@ -150,7 +180,7 @@ export function buyShopItem(inventoryIds = [], gold = 0, itemId, opts = {}) {
   // 唯一鞋类与唯一成装校验（防止刷买 6 双鞋或 6 件同款传说装无限叠加战力；消耗品除外）
   const isConsumable = item.category === 'consumable' || Boolean(item.flags?.isControlWard || item.flags?.isElixir);
   const isBootItem = item.category === 'boots' || /^3006$|^3009$|^3020$|^3047$|^3111$|^3117$|^3158$|^3010$|^3013$|^3170$|^3171$|^3172$|^3173$|^3174$|^3175$|^3176$/.test(String(item.id));
-  const { cost, consumedIndices } = calcEffectiveItemCost(item, inventoryIds);
+  const { cost, consumedIndices } = calcEffectiveItemCost(item, inventoryIds, seasonNum);
   if (gold < cost) return { ok: false, reason: `金币不足（还差 ${cost - gold}G）` };
   const nextInv = inventoryIds.filter((_, i) => !consumedIndices.includes(i));
   if (isBootItem && nextInv.some((id) => {

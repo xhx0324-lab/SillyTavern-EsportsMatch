@@ -43,6 +43,7 @@ import {
   SHOP_ITEMS_BY_ID,
   getItemIconUrl,
   getSeasonShopItems,
+  getSeasonItemFrom,
   getEffectiveItemTier,
   isItemMythicInSeason,
   calcEffectiveItemCost,
@@ -349,6 +350,13 @@ export class EsportsMatchApp {
     this.inspectedClubTag = null;
     this.lockedThemeCode = '';
     try { this.lockedThemeCode = localStorage.getItem('em_v3_locked_theme_v1') || ''; } catch (_) {}
+    this.reportPromptStyle = 'realistic'; // 'realistic' (默认去词条污染) | 'meme' (保留特性/玩梗词条)
+    try {
+      const savedStyle = localStorage.getItem('em_report_prompt_style_v1');
+      if (savedStyle === 'realistic' || savedStyle === 'meme') this.reportPromptStyle = savedStyle;
+    } catch (_) {}
+    this.activeSpellSlot = 'F'; // 'D' | 'F'
+    this.shopMobileTab = 'CATALOG'; // 'CATALOG' | 'DETAIL'
     this.showSettingsMenu = false;
     this.showEraWizard = false;
     this.showOffseasonModal = false;
@@ -383,6 +391,7 @@ export class EsportsMatchApp {
     } else if (this.eraWorld?.meta?.mode === 'owner') {
       this.terminalIdentity = 'owner';
     }
+    this.restoreActiveMatchSnapshot(this.currentChatId);
   }
 
   /**
@@ -730,6 +739,7 @@ export class EsportsMatchApp {
       isScrim: Boolean(this.isScrim),
       seriesHistory: this.series.gameHistory,
       seriesOver: this.isCurrentSeriesOver(),
+      promptStyle: this.reportPromptStyle || 'realistic',
     });
     const curH = (this.series.gameHistory || []).find((x) => x.gameNum === this.series.gameNum);
     if (curH) curH.directive = this.matchDirective;
@@ -764,6 +774,112 @@ export class EsportsMatchApp {
     return `${this.config?.blueTeamTag || ''} vs ${this.config?.redTeamTag || ''} · 第 ${this.series?.gameNum || 1} 局（${stageMap[this.stage] || '进行中'}）`;
   }
 
+  getActiveMatchStorageKey(chatId = this.currentChatId) {
+    return `em_active_match_v1::${String(chatId || 'preview_default')}`;
+  }
+
+  persistActiveMatchSnapshot() {
+    if (typeof localStorage === 'undefined') return;
+    const key = this.getActiveMatchStorageKey(this.currentChatId);
+    try {
+      if (!this.hasActiveInProgressMatch()) {
+        localStorage.removeItem(key);
+        return;
+      }
+      const payload = {
+        v: 1,
+        savedAt: Date.now(),
+        stage: this.stage,
+        config: this.config,
+        series: this.series,
+        bp: this.bp,
+        bpCoaches: this.bpCoaches,
+        loadouts: this.loadouts,
+        bpDirective: this.bpDirective,
+        matchDirective: this.matchDirective,
+        bpExtraNote: this.bpExtraNote,
+        matchExtraNote: this.matchExtraNote,
+        isScrim: Boolean(this.isScrim),
+        activeEraPlayerMatchId: this.activeEraPlayerMatch?.id || null,
+        sim: this.sim,
+        coachMatchSession: this.coachMatchSession,
+        coachBpMode: Boolean(this.coachBpMode),
+        customRosterOverrides: this.customRosterOverrides,
+        sideSelectionNote: this.sideSelectionNote,
+      };
+      localStorage.setItem(key, JSON.stringify(payload));
+    } catch (_) {}
+  }
+
+  restoreActiveMatchSnapshot(chatId = this.currentChatId) {
+    if (typeof localStorage === 'undefined') return false;
+    const key = this.getActiveMatchStorageKey(chatId);
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return false;
+      const snap = JSON.parse(raw);
+      if (!snap || typeof snap !== 'object' || snap.v !== 1) return false;
+      // 超过 72 小时的陈旧残留快照自动清理
+      if (snap.savedAt && Date.now() - Number(snap.savedAt) > 72 * 3600 * 1000) {
+        localStorage.removeItem(key);
+        return false;
+      }
+      if (snap.config && typeof snap.config === 'object') this.config = { ...this.config, ...snap.config };
+      if (snap.series && typeof snap.series === 'object') this.series = { ...this.series, ...snap.series };
+      if (snap.stage) this.stage = snap.stage;
+      this.bp = snap.bp || null;
+      this.bpCoaches = snap.bpCoaches || null;
+      if (snap.loadouts) this.loadouts = snap.loadouts;
+      this.bpDirective = snap.bpDirective || '';
+      this.matchDirective = snap.matchDirective || '';
+      this.bpExtraNote = snap.bpExtraNote || '';
+      this.matchExtraNote = snap.matchExtraNote || '';
+      this.isScrim = Boolean(snap.isScrim);
+      this.sim = snap.sim || null;
+      this.coachMatchSession = snap.coachMatchSession || null;
+      this.coachBpMode = Boolean(snap.coachBpMode);
+      if (snap.customRosterOverrides && typeof snap.customRosterOverrides === 'object') {
+        this.customRosterOverrides = snap.customRosterOverrides;
+      }
+      this.sideSelectionNote = snap.sideSelectionNote || '';
+      if (snap.activeEraPlayerMatchId && this.eraWorld?.schedule) {
+        this.activeEraPlayerMatch = this.eraWorld.schedule.find((m) => m.id === snap.activeEraPlayerMatchId) || null;
+      } else {
+        this.activeEraPlayerMatch = null;
+      }
+      if (!this.hasActiveInProgressMatch()) {
+        localStorage.removeItem(key);
+        return false;
+      }
+      return true;
+    } catch (_) {
+      try { localStorage.removeItem(key); } catch (__) {}
+      return false;
+    }
+  }
+
+  abandonActiveMatch() {
+    this.stopCoachAutoWatch();
+    this.bp = null;
+    this.sim = null;
+    this.bpCoaches = null;
+    this.bpDirective = '';
+    this.matchDirective = '';
+    this.coachMatchSession = null;
+    this.coachBpMode = false;
+    this.showShopModal = false;
+    this.activeClashPopup = null;
+    this.stage = 'SETUP';
+    this.series = { bo: this.config?.bo || 'BO3', gameNum: 1, scoreBlue: 0, scoreRed: 0, fearlessUsedIds: [], prevGameSummary: null, gameHistory: [] };
+    this.activeNavTab = 'TERMINAL';
+    this.shellMode = 'PHONE';
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.removeItem(this.getActiveMatchStorageKey(this.currentChatId));
+    } catch (_) {}
+    this.toast('🗑️ 已放弃并清空未完成的对局进度');
+    this.render();
+  }
+
   reloadEraWorldForActiveChat() {
     const nextChatId = getCurrentChatId();
     if (nextChatId !== this.currentChatId) {
@@ -775,6 +891,7 @@ export class EsportsMatchApp {
       this.eraWorld = loadEraWorldFromStorage(this.currentChatId);
       if (this.eraWorld) backfillWorldNationalities(this.eraWorld, this.esportsDb);
       this.resetEraSessionUiState();
+      this.restoreActiveMatchSnapshot(this.currentChatId);
     }
   }
 
@@ -1788,6 +1905,7 @@ export class EsportsMatchApp {
       isScrim: Boolean(this.isScrim),
       seriesHistory: this.series.gameHistory,
       seriesOver,
+      promptStyle: this.reportPromptStyle || 'realistic',
     });
     historyEntry.directive = this.matchDirective;
     if (seriesOver && !this.isScrim && this.eraWorld && this.activeEraPlayerMatch && !this.activeEraPlayerMatch.played) {
@@ -1883,6 +2001,7 @@ export class EsportsMatchApp {
           <button class="em-v3-nav-btn ${this.showDbPanel ? 'active' : ''}" data-act="toggle-db-panel">📚 资料库 (${dbCount})</button>
         </div>
         <div class="em-v3-top-actions">
+          ${this.activeNavTab === 'MATCH' && this.hasActiveInProgressMatch() ? `<button class="em-btn" data-act="abandon-active-match" style="border-color:rgba(239,68,68,0.55);color:#fca5a5;padding:4px 8px;" title="放弃当前进行中的 BP/对局并清空缓存快照">🗑️ 放弃本场</button>` : ''}
           ${this.activeNavTab === 'MATCH' && !this.coachMatchSession ? `<button class="em-btn" data-act="toggle-scrim-override" style="${this.isScrim ? 'border-color:#38bdf8;color:#7dd3fc;' : ''}padding:4px 8px;" title="${this.isScrim ? '当前为内部训练赛（不记积分榜、禁出虎扑/抗吧），点击切回正式赛' : '一键切为内部训练赛（自由选对手、不记正式积分榜、保密复盘）'}">${this.isScrim ? '🧪 训练赛模式' : '🧪 切训练赛'}</button>` : ''}
           <button class="em-btn ${this.showSettingsMenu ? 'em-btn-gold' : ''}" data-act="toggle-settings-menu">⚙️ 设置</button>
           <button class="em-btn em-btn-close-hl" data-act="close">✕ 收起</button>
@@ -1905,12 +2024,13 @@ export class EsportsMatchApp {
             .map((t) => `<option value="${esc(t.code)}" ${this.lockedThemeCode === t.code ? 'selected' : ''}>[${esc(t.region)}] ${esc(t.name)}</option>`)
             .join('')}
         </select>
-        <div class="em-v3-settings-title">🔊 音效、弹幕与年代存档</div>
+        <div class="em-v3-settings-title">🔊 音效、弹幕与战报提示词风格</div>
         <div class="em-v3-settings-grid">
           <button class="em-btn" data-act="toggle-sfx">${soundEngine.sfxEnabled ? '🔊 音效/语音：开' : '🔇 音效/语音：关'}</button>
           <button class="em-btn" data-act="toggle-bgm">${soundEngine.bgmEnabled ? '🎵 官方 BP 曲：开' : '🎵 官方 BP 曲：关'}</button>
           <button class="em-btn" data-act="import-bgm">📂 导入本地 BGM</button>
           <button class="em-btn" data-act="toggle-danmaku">${this.danmakuEnabled ? '💬 抗吧弹幕：开' : '💬 抗吧弹幕：关'}</button>
+          <button class="em-btn ${this.reportPromptStyle === 'realistic' ? 'em-btn-blue' : 'em-btn-gold'}" style="grid-column:span 2;" data-act="toggle-prompt-style" title="写实赛场风会去除给正文AI的「摇到999」「如来神掌一拍三」等游戏化词条名，防止正文复盘出戏">${this.reportPromptStyle === 'meme' ? '🔥 战报风格：高燃玩梗（保留特性/招式词条）' : '🎬 战报风格：写实赛场（默认 · 去词条污染正文）'}</button>
         </div>
         <div class="em-v3-divider"></div>
         <div class="em-v3-settings-title">💾 V3.0 年代沙盒独立存档（聊天 ID：${esc(this.currentChatId)}）</div>
@@ -2451,6 +2571,7 @@ export class EsportsMatchApp {
         warningMsg: cm.warningMsg,
         fired: cm.fired,
         isScrim: isScrimSeries,
+        promptStyle: this.reportPromptStyle || 'realistic',
       });
       this.lastCoachDirective = cm.directive;
       cm.phase = 'SERIES_END';
@@ -2524,6 +2645,7 @@ export class EsportsMatchApp {
   }
 
   render() {
+    this.persistActiveMatchSnapshot();
     if (!this.shellEl) return;
     const theme = resolveActiveTerminalTheme(this);
     const isPhoneLayout = this.shellMode === 'PHONE' && this.activeNavTab === 'TERMINAL' && !this.showDbPanel && !this.showOffseasonModal;
@@ -3279,10 +3401,33 @@ export class EsportsMatchApp {
           })
           .join('')}
       </div>
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;padding:6px 10px;background:#060e1b;border:1px solid rgba(200,170,110,0.25);">
+      <div class="em-spell-bar" style="display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap;padding:7px 10px;background:#060e1b;border:1px solid rgba(200,170,110,0.28);border-radius:6px;">
         <span style="font-size:12px;font-weight:800;color:#fff;">[${ROLE_CN[activeRole]}] ${esc(activeSlot.player.fullName)}</span>
-        <span style="font-size:11px;color:#9ba7b8;">召唤师技能 (D/F)：</span>
-        ${SUMMONER_SPELLS.map((sp) => `<button class="em-btn ${lo.spellF === sp.id || lo.spellD === sp.id ? 'em-btn-gold' : ''}" style="padding:2px 6px;display:inline-flex;align-items:center;gap:4px;" data-act="set-spellf" data-spell="${esc(sp.id)}"><img src="${esc(sp.icon)}" style="width:16px;height:16px;" />${esc(sp.name)}</button>`).join('')}
+        <div style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;">
+          ${(() => {
+            const spD = SUMMONER_SPELLS.find((x) => x.id === lo.spellD) || SUMMONER_SPELLS[0];
+            const spF = SUMMONER_SPELLS.find((x) => x.id === lo.spellF) || SUMMONER_SPELLS[1];
+            const activeSlotKey = this.activeSpellSlot === 'D' ? 'D' : 'F';
+            return `
+              <button class="em-btn ${activeSlotKey === 'D' ? 'em-btn-gold' : ''}" style="padding:3px 8px;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;" data-act="select-spell-slot" data-slot="D" title="点击选中 D 键槽位，再点右侧任意技能即可自由替换（支持不带闪现）">
+                <span style="color:#ffd875;">D</span><img src="${esc(spD.icon)}" style="width:17px;height:17px;border-radius:2px;" />${esc(spD.name)}
+              </button>
+              <button class="em-btn ${activeSlotKey === 'F' ? 'em-btn-gold' : ''}" style="padding:3px 8px;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;" data-act="select-spell-slot" data-slot="F" title="点击选中 F 键槽位，再点右侧任意技能即可自由替换">
+                <span style="color:#7ce6ff;">F</span><img src="${esc(spF.icon)}" style="width:17px;height:17px;border-radius:2px;" />${esc(spF.name)}
+              </button>
+              <button class="em-btn" style="padding:3px 7px;font-size:11px;" data-act="swap-spell-df" title="一键互换 D/F 键位（满足 D 闪 / F 闪习惯）">⇄ 互换</button>
+            `;
+          })()}
+        </div>
+        ${activeRole === 'JUG' && lo.spellD !== 'Smite' && lo.spellF !== 'Smite' ? `<span style="font-size:11px;color:#fbbf24;font-weight:800;">⚠️ 打野位当前未带惩戒</span>` : ''}
+        <div class="em-spell-picker-strip" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;width:100%;margin-top:4px;padding-top:5px;border-top:1px dashed rgba(200,170,110,0.2);">
+          <span style="font-size:11px;color:#9ba7b8;flex-shrink:0;">点选填入 <strong>${this.activeSpellSlot === 'D' ? 'D' : 'F'} 键</strong>：</span>
+          ${SUMMONER_SPELLS.map((sp) => {
+            const isD = lo.spellD === sp.id;
+            const isF = lo.spellF === sp.id;
+            return `<button class="em-btn ${isD || isF ? 'em-btn-gold' : ''}" style="padding:3px 7px;display:inline-flex;align-items:center;gap:4px;flex-shrink:0;font-size:11px;" data-act="set-spell" data-spell="${esc(sp.id)}"><img src="${esc(sp.icon)}" style="width:16px;height:16px;" />${esc(sp.name)}${isD ? '<small style="color:#ffd875;">(D)</small>' : isF ? '<small style="color:#7ce6ff;">(F)</small>' : ''}</button>`;
+          }).join('')}
+        </div>
       </div>
     `;
 
@@ -3880,7 +4025,8 @@ export class EsportsMatchApp {
     const invIds = sim.shop?.inventoryIds || [];
     const gold = sim.shop?.unspentGold ?? 0;
     const invEval = evaluateInventoryCombatState(invIds);
-    const invState = { ...invEval.flags, flashReady: sim.shop?.flashReady !== false };
+    const hasFlashSpell = sim.shop?.hasFlash !== false;
+    const invState = { ...invEval.flags, hasFlash: hasFlashSpell, flashReady: hasFlashSpell && sim.shop?.flashReady !== false };
     const q = (this.shopSearchQuery || '').trim().toLowerCase();
 
     const seasonItemIdSet = new Set(allSeasonItems.map((x) => String(x.id)));
@@ -3913,18 +4059,18 @@ export class EsportsMatchApp {
       (this.shopSelectedItemId && seasonItemIdSet.has(String(this.shopSelectedItemId)) ? SHOP_ITEMS_BY_ID[String(this.shopSelectedItemId)] : null) ||
       filtered[0] ||
       allSeasonItems[0];
-    const selCostInfo = selectedItem ? calcEffectiveItemCost(selectedItem, invIds) : { cost: 0, consumedIndices: [] };
+    const selCostInfo = selectedItem ? calcEffectiveItemCost(selectedItem, invIds, seasonNum) : { cost: 0, consumedIndices: [] };
     const selFeatsLocked = Boolean(selectedItem?.requiresFeatsQuest && !featsUnlocked);
     const selMythicLocked = Boolean(selectedItem && isItemMythicInSeason(selectedItem, seasonNum) && ownedMythicId);
     const canBuySel = selectedItem && !selFeatsLocked && !selMythicLocked && gold >= selCostInfo.cost && (invIds.length < 6 || selCostInfo.consumedIndices.length > 0);
 
-    // 递归渲染 1:1 LOL 树状合成图（最多展示 3 层：大件 -> 史诗件 -> 基础小件）
+    // 递归渲染 1:1 LOL 树状合成图（严格按当前赛季展开，绝不出现老赛季买不了的幽灵小件如 S13 命定灰烬！）
     const renderTreeNode = (itemId, depth = 0) => {
       const node = SHOP_ITEMS_BY_ID[String(itemId)];
-      if (!node) return '';
+      if (!node || !seasonItemIdSet.has(String(node.id))) return '';
       const owned = invIds.some((x) => String(x) === String(node.id));
       const isRoot = depth === 0;
-      const children = depth < 2 ? (node.from || []).filter((cid) => SHOP_ITEMS_BY_ID[String(cid)]) : [];
+      const children = depth < 2 ? getSeasonItemFrom(node, seasonNum).filter((cid) => seasonItemIdSet.has(String(cid))) : [];
       return `
         <div class="em-tree-branch">
           <div class="em-tree-node ${isRoot ? 'root' : ''} ${owned ? 'owned' : ''}" data-act="shop-select" data-item-id="${esc(node.id)}" title="${esc(node.name)} (${node.cost}G)">
@@ -3975,7 +4121,7 @@ export class EsportsMatchApp {
           <div class="em-shop-grid">
             ${list
               .map((it) => {
-                const cInfo = calcEffectiveItemCost(it, invIds);
+                const cInfo = calcEffectiveItemCost(it, invIds, seasonNum);
                 const isSel = selectedItem && String(selectedItem.id) === String(it.id);
                 const affordable = gold >= cInfo.cost;
                 const isOwned = invIds.some((x) => String(x) === String(it.id));
@@ -4022,17 +4168,23 @@ export class EsportsMatchApp {
             <span style="font-size:11.5px;color:#7ce6ff;">${esc(protag?.fullName || '')} · ${esc(protag?.champName || '')}</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <input type="text" id="em-shop-search" class="em-textarea" style="width:150px;padding:4px 8px;font-size:11.5px;" value="${esc(this.shopSearchQuery)}" placeholder="🔍 搜索装备名..." />
+            <input type="text" id="em-shop-search" class="em-textarea" style="width:140px;padding:4px 8px;font-size:11.5px;" value="${esc(this.shopSearchQuery)}" placeholder="🔍 搜索装备名..." />
+            <button class="em-btn em-btn-blue" style="padding:4px 8px;font-size:11px;font-weight:800;" data-act="shop-autobuy" title="按当前英雄与版本自动补齐最优推荐装备">⚡ 一键补装</button>
             <span style="font-size:13px;font-weight:900;color:#ffd875;padding:3px 10px;border-radius:4px;background:rgba(200,170,110,0.18);border:1px solid #dfc184;">💰 ${gold} G</span>
             <button class="em-btn em-btn-close-hl" style="padding:4px 10px;font-size:11px;" data-act="toggle-shop">✕ 关闭</button>
           </div>
         </div>
 
-        <div class="em-shop-cat-row">
-          ${SHOP_CATEGORIES.map((c) => `<button class="em-btn ${this.shopCategory === c.id ? 'em-btn-gold' : ''}" style="padding:3px 9px;font-size:11px;" data-act="shop-cat" data-cat="${esc(c.id)}">${esc(c.label)}</button>`).join('')}
+        <div class="em-shop-mobile-tabs">
+          <button class="em-btn ${this.shopMobileTab !== 'DETAIL' ? 'em-btn-gold' : ''}" data-act="shop-mobile-tab" data-tab="CATALOG">🛒 装备目录 (${filtered.length})</button>
+          <button class="em-btn ${this.shopMobileTab === 'DETAIL' ? 'em-btn-gold' : ''}" data-act="shop-mobile-tab" data-tab="DETAIL">🌳 合成树与背包 (${invIds.length}/6)</button>
         </div>
 
-        <div class="em-shop-body-3col">
+        <div class="em-shop-cat-row">
+          ${SHOP_CATEGORIES.map((c) => `<button class="em-btn ${this.shopCategory === c.id ? 'em-btn-gold' : ''}" style="padding:3px 9px;font-size:11px;flex-shrink:0;" data-act="shop-cat" data-cat="${esc(c.id)}">${esc(c.label)}</button>`).join('')}
+        </div>
+
+        <div class="em-shop-body-3col" data-mobile-tab="${this.shopMobileTab === 'DETAIL' ? 'DETAIL' : 'CATALOG'}">
           <div class="em-shop-stat-col">
             ${SHOP_STAT_FILTERS.map((f) => `<button class="em-stat-pill ${this.shopStatFilter === f.id ? 'active' : ''}" data-act="shop-stat" data-stat="${esc(f.id)}">${esc(f.label)}</button>`).join('')}
           </div>
@@ -4082,11 +4234,26 @@ export class EsportsMatchApp {
               <div style="font-size:10.5px;color:#b2bfd0;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
                 <span style="color:${invState.hasControlWard ? '#6ee7b7' : '#fca5a5'};">${invState.hasControlWard ? '👁️ 已带真眼（本波生效后消耗）' : '⚠️ 未带真眼'}</span>
                 <span style="color:${invState.hasZhonya || invState.hasGA || invState.hasQss || invState.hasMaw ? '#6ee7b7' : '#9ba7b8'};">${invState.hasZhonya || invState.hasGA || invState.hasQss || invState.hasMaw ? '🛡️ 已有保命装' : '⚔️ 纯输出'}</span>
-                <span style="color:${invState.flashReady ? '#ffd875' : '#9ba7b8'};">${invState.flashReady ? '⚡ 闪现就绪' : '⏳ 闪现冷却'}</span>
+                <span style="color:${invState.hasFlash ? (invState.flashReady ? '#ffd875' : '#9ba7b8') : '#7ce6ff'};">${invState.hasFlash ? (invState.flashReady ? '⚡ 闪现就绪' : '⏳ 闪现冷却') : '✨ 自定义无闪现组合'}</span>
               </div>
             </div>
           </div>
         </div>
+        ${
+          selectedItem
+            ? `<div class="em-shop-mobile-sticky-bar">
+                 <div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;">
+                   <img src="${esc(getItemIconUrl(selectedItem))}" style="width:32px;height:32px;border-radius:4px;border:1px solid #dfc184;flex-shrink:0;" />
+                   <div style="min-width:0;">
+                     <div style="font-size:12px;font-weight:900;color:#fff5dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(selectedItem.name)}</div>
+                     <div style="font-size:11px;color:${canBuySel ? '#6ee7b7' : '#fca5a5'};font-weight:700;">${selCostInfo.cost < selectedItem.cost ? `抵扣价 ${selCostInfo.cost}G` : `${selectedItem.cost}G`}</div>
+                   </div>
+                 </div>
+                 <button class="em-btn" style="padding:6px 8px;font-size:11px;flex-shrink:0;" data-act="shop-mobile-tab" data-tab="DETAIL">🌳 路线</button>
+                 <button class="em-btn em-btn-gold" style="padding:6px 12px;font-size:12px;font-weight:900;flex-shrink:0;" data-act="shop-buy" data-item-id="${esc(selectedItem.id)}" ${canBuySel ? '' : 'disabled'}>${canBuySel ? '💰 购买' : '不可买'}</button>
+               </div>`
+            : ''
+        }
       </div>
     `;
   }
@@ -4657,6 +4824,7 @@ export class EsportsMatchApp {
             coachDuelSummary: (cm.coachDuelSummaries || [])[cm.coachDuelSummaries.length - 1] || '',
             lockerActionText: lockerPreview,
             isScrim: Boolean(cm.isScrim || cm.match?.isScrim),
+            promptStyle: this.reportPromptStyle || 'realistic',
           });
           const res = await sendDirectiveToSillyTavern(singleDir, null);
           this.toast(res.ok ? `📤 已发送第 ${cm.gameNum} 局与局间休息室战报给酒馆 AI！` : res.message);
@@ -4701,6 +4869,16 @@ export class EsportsMatchApp {
           this.showDbPanel = false;
           this.showSettingsMenu = false;
           soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'abandon-active-match') {
+          soundEngine.playClick();
+          return this.abandonActiveMatch();
+        }
+        if (act === 'toggle-prompt-style') {
+          this.reportPromptStyle = this.reportPromptStyle === 'meme' ? 'realistic' : 'meme';
+          try { localStorage.setItem('em_report_prompt_style_v1', this.reportPromptStyle); } catch (_) {}
+          this.toast(this.reportPromptStyle === 'realistic' ? '🎬 已切为【写实赛场风】：战报自动去游戏化/去梗词条污染' : '🔥 已切为【高燃玩梗风】：战报保留选手特性与招式词条');
           return this.render();
         }
         if (act === 'open-match-wide') {
@@ -6211,9 +6389,28 @@ export class EsportsMatchApp {
           soundEngine.playClick();
           return this.render();
         }
-        if (act === 'set-spellf' && curLo) {
+        if (act === 'select-spell-slot') {
+          this.activeSpellSlot = el.getAttribute('data-slot') === 'D' ? 'D' : 'F';
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'swap-spell-df' && curLo) {
+          const tmp = curLo.spellD;
+          curLo.spellD = curLo.spellF;
+          curLo.spellF = tmp;
+          soundEngine.playClick();
+          return this.render();
+        }
+        if ((act === 'set-spell' || act === 'set-spellf') && curLo) {
           const sp = el.getAttribute('data-spell');
-          if (sp === 'Flash') { curLo.spellD = 'Flash'; } else { curLo.spellF = sp; }
+          const slotKey = act === 'set-spellf' ? 'F' : (this.activeSpellSlot === 'D' ? 'D' : 'F');
+          if (slotKey === 'D') {
+            if (curLo.spellF === sp) curLo.spellF = curLo.spellD;
+            curLo.spellD = sp;
+          } else {
+            if (curLo.spellD === sp) curLo.spellD = curLo.spellF;
+            curLo.spellF = sp;
+          }
           soundEngine.playSpell(sp);
           return this.render();
         }
@@ -6327,6 +6524,22 @@ export class EsportsMatchApp {
         }
         if (act === 'shop-cat') { this.shopCategory = el.getAttribute('data-cat') || 'ALL'; return this.render(); }
         if (act === 'shop-stat') { this.shopStatFilter = el.getAttribute('data-stat') || 'ALL'; return this.render(); }
+        if (act === 'shop-mobile-tab') {
+          this.shopMobileTab = el.getAttribute('data-tab') === 'DETAIL' ? 'DETAIL' : 'CATALOG';
+          soundEngine.playClick();
+          return this.render();
+        }
+        if (act === 'shop-autobuy' && this.sim) {
+          const beforeCount = (this.sim.shop?.inventoryIds || []).length;
+          const beforeGold = this.sim.shop?.unspentGold ?? 0;
+          protagonistAutoBuy(this.sim);
+          const afterGold = this.sim.shop?.unspentGold ?? 0;
+          const spent = beforeGold - afterGold;
+          soundEngine.playClick();
+          this.toast(spent > 0 ? `⚡ 一键补装完成！共花费 ${spent}G（当前 ${(this.sim.shop?.inventoryIds || []).length}/6 格）` : `当前金币 ${afterGold}G 暂无需补装或装备栏已满`);
+          if ((this.sim.shop?.inventoryIds || []).length !== beforeCount || spent > 0) this.shopSelectedBagSlot = null;
+          return this.render();
+        }
         if (act === 'shop-select') {
           this.shopSelectedItemId = el.getAttribute('data-item-id');
           this.shopSelectedBagSlot = null;
@@ -6380,6 +6593,7 @@ export class EsportsMatchApp {
             toEventIndex: toIdx,
             seasonInfo: this.seasons[this.config.seasonId],
             isScrim: Boolean(this.isScrim),
+            promptStyle: this.reportPromptStyle || 'realistic',
           });
           if (!stageDir) return this.toast('暂无可发送的阶段战报');
           const r = await sendDirectiveToSillyTavern(stageDir, null);

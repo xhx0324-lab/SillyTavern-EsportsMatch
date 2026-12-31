@@ -2660,10 +2660,165 @@ test('BP-05(14): 玩家反馈专项 — 郭皓真实头像入库 + S5-S16 著名
     app.activeNavTab = 'TERMINAL';
     app.shellMode = 'PHONE';
     const homeWithBanner = renderUnifiedTerminalView(app);
-    assert.ok(homeWithBanner.includes('resume-active-match') && homeWithBanner.includes('不重做 BP'), '小手机主页必须显示进行中比赛的直达续接横幅');
+    assert.ok(homeWithBanner.includes('resume-active-match') && homeWithBanner.includes('回到赛场继续') && homeWithBanner.includes('abandon-active-match'), '小手机主页必须显示进行中比赛的直达续接横幅与放弃出口');
     app.syncPlayerMatchFromEraWorld();
     assert.equal(app.stage, 'BP_REPORT', '重入比赛日同步逻辑绝不可冲掉进行中的 BP_REPORT');
     assert.equal(app.bp, bpRef);
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+    globalThis.localStorage = origLS;
+  }
+});
+
+test('BP-05(15): 玩家反馈与举一反三全套回归（S1-S16零断链商店/D-F双槽无闪现/手机端商店双Tab吸底条/刷新自动恢复赛场/去词条污染写实战报与S1-S8防1557剧透）', async () => {
+  const { SHOP_ITEMS_BY_ID, getSeasonShopItems, getSeasonItemFrom, buyShopItem } = await import('../engine/shop_data.js');
+  const { createSimState } = await import('../engine/sim_engine.js');
+  const { resolveSeasonMechanics } = await import('../engine/match_rules.js');
+  const { compileMatchDirective, compileStageDirective } = await import('../engine/report_compiler.js');
+
+  // 1) 全 S1–S16 商店配方断链清零校验（含 S13 兰德里不冒出 S14 命定灰烬/小灰烬，S15 正常保留命定灰烬可买！）
+  for (let sn = 1; sn <= 16; sn++) {
+    const avail = new Set(getSeasonShopItems(sn).map((x) => String(x.id)));
+    for (const it of getSeasonShopItems(sn)) {
+      for (const subId of getSeasonItemFrom(it, sn)) {
+        assert.ok(avail.has(String(subId)), `S${sn} 装备 ${it.id}(${it.name}) 的合成子件 ${subId} 必须在当季可买！`);
+      }
+    }
+  }
+  const s13LiandrySubs = getSeasonItemFrom(SHOP_ITEMS_BY_ID['6653'], 13);
+  assert.equal(s13LiandrySubs.includes('2508'), false, 'S13 兰德里合成树不得画出 S14 才上线的命定灰烬(2508)');
+  assert.ok(s13LiandrySubs.includes('1052'), 'S13 兰德里应自动展开为当季可买的增幅典籍(1052)');
+  const s15LiandrySubs = getSeasonItemFrom(SHOP_ITEMS_BY_ID['6653'], 15);
+  assert.ok(s15LiandrySubs.includes('2508'), 'S15 兰德里合成树应保留命定灰烬(2508)');
+  const buyS15Ashes = buyShopItem([], 1500, '2508', { seasonNum: 15 });
+  assert.equal(buyS15Ashes.ok, true, 'S15 应可直接购买命定灰烬(900G)');
+
+  // 2) 无闪现召唤师技能组合（如 TP+点燃）与 sim_engine 联动校验
+  const dataDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
+  const loadJ = (f) => JSON.parse(fs.readFileSync(path.join(dataDir, f), 'utf8'));
+  const champs = loadJ('champions.json');
+  const mkP = (role, ign, champId, ovr, isProtag = false) => ({
+    role, ign, fullName: `TES ${ign}`, champId, champName: champs.find((c) => c.id === champId)?.name || champId,
+    ovr, proficiency: 90, condition: 95, isProtagonist: isProtag,
+    ability: { 进攻: ovr, 防守: ovr, 发育: ovr, 团战: ovr, 支援: ovr, 操作: ovr, 反应: ovr, 意识: ovr, 沟通: ovr, 适应: ovr },
+  });
+  const simNoFlash = createSimState({
+    matchMeta: { tournament: '2017 LPL 夏季赛', round: '常规赛', bo: 'BO3', blueTag: 'TES', redTag: 'RNG' },
+    mechanics: resolveSeasonMechanics('S7', '2017-07-15'),
+    userSide: 'BLUE', userRole: 'TOP', realismMode: 'REALISTIC',
+    loadouts: { BLUE: { TOP: { spellD: 'Teleport', spellF: 'Ignite' } }, RED: {} },
+    bluePlayers: [
+      mkP('TOP', '369', 'Gnar', 90, true), mkP('JUG', 'Tian', 'LeeSin', 88), mkP('MID', 'Knight', 'Orianna', 90),
+      mkP('ADC', 'JackeyLove', 'Kaisa', 90), mkP('SUP', 'Meiko', 'Nautilus', 88),
+    ],
+    redPlayers: [
+      mkP('TOP', 'Letme', 'Ornn', 86), mkP('JUG', 'Mlxg', 'JarvanIV', 88), mkP('MID', 'Xiaohu', 'Taliyah', 88),
+      mkP('ADC', 'Uzi', 'Vayne', 94), mkP('SUP', 'Ming', 'Alistar', 89),
+    ],
+    seed: 20261260,
+  });
+  assert.equal(simNoFlash.shop.hasFlash, false, '主角携带 TP+点燃（无闪现）时 hasFlash 必须为 false');
+  assert.equal(simNoFlash.shop.flashReady, false, '无闪现时不得显示闪现就绪');
+
+  // 3) 写实赛场风（默认）战报去游戏词条污染 + S7 防 1557 未来梗剧透 + 可选高燃玩梗风
+  simNoFlash.winner = 'BLUE';
+  simNoFlash.minute = 16;
+  simNoFlash.specialEnding = 'SPEEDRUN_1557';
+  simNoFlash.teams.BLUE.players[0].traitShortTag = '🎲骰子999';
+  simNoFlash.events.push({
+    minute: 14, title: '先锋团战', userChoice: '正面强开', enemyChoice: '拉扯反打', summary: '蓝方打出1换3',
+    playerTraits: [{ fullName: 'TES 369', badge: '🎲 摇到 999 · 战神附体', callout: '369 今日摇出 999，团战宛如战神！' }],
+    championMechanics: [{ playerIgn: '369', champName: '纳尔', title: '如来神掌墙边拍晕三人', desc: '一记如来神掌拍晕三人！' }],
+  });
+  const realisticDir = compileMatchDirective({ sim: simNoFlash, bp: { bans: { BLUE: [], RED: [] } }, championsById: {}, promptStyle: 'realistic' });
+  assert.equal(realisticDir.includes('摇到 999'), false, '写实赛场风战报绝不可泄露「摇到 999」词条污染正文');
+  assert.equal(realisticDir.includes('如来神掌墙边拍晕三人'), false, '写实赛场风战报绝不可直出「如来神掌墙边拍晕三人」招式名');
+  assert.equal(realisticDir.includes('｜特性:'), false, '写实赛场风数据表绝不可输出「｜特性:」标签');
+  assert.equal(realisticDir.includes('1557 级'), false, 'S7(2017年)速通终局绝不可出现 2019 年才诞生的「1557 级」未来梗');
+  assert.ok(realisticDir.includes('写实赛场文风红线'), '写实赛场风战报必须附带去游戏化文风红线');
+
+  const realisticStageDir = compileStageDirective({ sim: simNoFlash, fromEventIndex: 0, toEventIndex: 0, promptStyle: 'realistic' });
+  assert.equal(realisticStageDir.includes('摇到 999'), false, '写实分阶段战报绝不可泄露特性词条');
+  assert.equal(realisticStageDir.includes('如来神掌墙边拍晕三人'), false, '写实分阶段战报绝不可泄露固定招式名');
+
+  const memeDir = compileMatchDirective({ sim: simNoFlash, bp: { bans: { BLUE: [], RED: [] } }, championsById: {}, promptStyle: 'meme' });
+  assert.ok(memeDir.includes('摇到 999') && memeDir.includes('如来神掌墙边拍晕三人'), '手动切换高燃玩梗风时应正常保留词条');
+
+  // 4) 刷新页面自动恢复活跃比赛快照 + 手机端商店 UI + 放弃本场清空快照
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  const origLS = globalThis.localStorage;
+  const lsStore = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (lsStore.has(k) ? lsStore.get(k) : null),
+    setItem: (k, v) => lsStore.set(k, String(v)),
+    removeItem: (k) => lsStore.delete(k),
+  };
+  const mkFakeEl = () => ({
+    id: '', className: '', innerHTML: '', textContent: '', value: '',
+    style: {}, dataset: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, getAttribute: () => null,
+    appendChild() {}, remove() {},
+    addEventListener() {}, removeEventListener() {},
+    querySelector: () => null, querySelectorAll: () => [],
+    getBoundingClientRect: () => ({ left: 10, top: 10, width: 100, height: 40 }),
+  });
+  globalThis.document = {
+    body: { appendChild() {}, querySelector: () => null },
+    createElement: () => mkFakeEl(),
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {}, removeEventListener() {},
+  };
+  globalThis.window = { innerWidth: 390, innerHeight: 844, addEventListener() {}, removeEventListener() {} };
+
+  try {
+    const { EsportsMatchApp } = await import('../ui/app_shell.js');
+    const makeApp = () => new EsportsMatchApp({
+      champions: champs,
+      seasons,
+      seasonMeta: loadJ('season_meta.json'),
+      highlightIndex: loadJ('highlight_videos.json'),
+      esportsDb: db,
+      eraMilestones: milestones,
+      rookieClasses,
+      clubThemes,
+      regionalEraClubs,
+      personAvatars: loadJ('person_avatars.json'),
+      seasonLore,
+      mountRoot: globalThis.document.body,
+    });
+
+    const app1 = makeApp();
+    app1.toast = () => {};
+    app1.persistEraWorld = () => {};
+    app1.refreshLiveDbInjection = () => {};
+    app1.stage = 'SIM';
+    app1.bp = { finished: true, bans: { BLUE: [], RED: [] }, picks: { BLUE: [], RED: [] }, userSide: 'BLUE' };
+    app1.sim = simNoFlash;
+    app1.series = { bo: 'BO3', gameNum: 2, scoreBlue: 1, scoreRed: 0, fearlessUsedIds: [], prevGameSummary: null, gameHistory: [] };
+    // 校验手机端商店 UI 含双 Tab、吸底购买条、一键补装、无闪现自定义标签
+    const shopHtml = app1.renderShopModal();
+    assert.ok(shopHtml.includes('em-shop-mobile-tabs') && shopHtml.includes('shop-autobuy') && shopHtml.includes('em-shop-mobile-sticky-bar'), '手机端商店必须渲染双Tab、一键补装与吸底购买条');
+    assert.ok(shopHtml.includes('自定义无闪现组合'), '无闪现对局商店底部不得虚假显示「闪现就绪」');
+
+    // 触发持久化并模拟酒馆整页刷新（重新 new 一个全新的 EsportsMatchApp 实例）
+    app1.persistActiveMatchSnapshot();
+    const appAfterReload = makeApp();
+    assert.equal(appAfterReload.hasActiveInProgressMatch(), true, '整页刷新后新实例必须自动恢复活跃比赛状态');
+    assert.equal(appAfterReload.stage, 'SIM', '刷新后必须精准恢复到 SIM 阶段');
+    assert.equal(appAfterReload.series.gameNum, 2, '刷新后必须精准恢复 BO3 第 2 局与比分');
+    assert.equal(appAfterReload.series.scoreBlue, 1);
+
+    // 放弃当前对局必须彻底清除快照，再次刷新不再弹出旧局
+    appAfterReload.toast = () => {};
+    appAfterReload.render = () => {};
+    appAfterReload.abandonActiveMatch();
+    const appAfterAbandon = makeApp();
+    assert.equal(appAfterAbandon.hasActiveInProgressMatch(), false, '放弃当前对局后刷新绝不可死灰复燃');
   } finally {
     globalThis.document = origDoc;
     globalThis.window = origWin;

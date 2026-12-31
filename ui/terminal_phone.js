@@ -711,9 +711,12 @@ function renderProfileHomeTab(app, perms, theme) {
 
   const activeMatchBanner = app.hasActiveInProgressMatch?.()
     ? `<div style="margin-bottom:8px;padding:9px 10px;border-radius:8px;border:1px solid rgba(56,189,248,0.55);background:linear-gradient(135deg,rgba(14,165,233,0.18),rgba(200,170,110,0.12));">
-         <div style="font-size:12px;font-weight:900;color:#7dd3fc;margin-bottom:4px;">⚡ 有进行中的比赛尚未结束（已完整保留 BP 与对局进度）</div>
+         <div style="font-size:12px;font-weight:900;color:#7dd3fc;margin-bottom:4px;">⚡ 有进行中的比赛尚未结束（已自动云端缓存，刷新页面也不丢！）</div>
          <div style="font-size:11.5px;color:#e2e8f0;margin-bottom:7px;">${esc(app.getActiveMatchResumeLabel?.() || '赛场进行中')}</div>
-         <button class="em-btn em-btn-gold" style="width:100%;padding:8px;font-weight:900;" data-act="resume-active-match">⚔️ 立即回到赛场继续（不重做 BP）</button>
+         <div style="display:flex;gap:6px;">
+           <button class="em-btn em-btn-gold" style="flex:2;padding:8px;font-weight:900;" data-act="resume-active-match">⚔️ 回到赛场继续</button>
+           <button class="em-btn" style="flex:1;padding:8px;border-color:rgba(239,68,68,0.55);color:#fca5a5;" data-act="abandon-active-match" title="放弃当前未打完的比赛并清空缓存">🗑️ 放弃</button>
+         </div>
        </div>`
     : '';
 
