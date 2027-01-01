@@ -3169,3 +3169,146 @@ test('BP-07: 社区深度源码拆解与老板收购经济全套回归（选手�
   const fullMatchText = compileMatchDirective({ sim: s14Sim, promptStyle: 'realistic' });
   assert.ok(fullMatchText.includes('这波我绕后TP切敌方双C并卡住河道地形'), '终局完整战报也必须保留玩家波次自定义打法');
 });
+
+test('BP-08: V3.1 Wave 2 完整国际赛/季后赛全赛制闭环 + 赛外观战二路推演 + 冠军皮肤与荣誉名人堂回归', async () => {
+  const {
+    ensureTournamentAndHofState,
+    setTournamentFormatMode,
+    startTournament,
+    simulateTournamentMatchQuick,
+    simulateTournamentMatchDetailed,
+    advanceTournamentOneRound,
+    completeCurrentTournamentAndTransition,
+    saveWorldsChampionSkins,
+  } = await import('../engine/tournament_engine.js');
+  const {
+    compileTournamentDrawDirective,
+    compileSpectatorBroadcastDirective,
+    compileWorldsChampionSkinsDirective,
+  } = await import('../engine/report_compiler.js');
+
+  // 1) 老档零破坏自愈：不含 tournament / hallOfFame 的旧存档反序列化自动补齐
+  const w15 = createEraWorld({
+    startSeason: 'S15', mode: 'player', userClubTag: 'BLG', userName: '星辰',
+    db, seasons, milestones, rookieClasses, regionalEraClubs, seed: 20270201,
+  });
+  const legacyRaw = JSON.parse(serializeEraWorld(w15));
+  delete legacyRaw.tournament;
+  delete legacyRaw.hallOfFame;
+  delete legacyRaw.meta.tournamentFormat;
+  const restored = deserializeEraWorld(legacyRaw);
+  assert.equal(restored.meta.tournamentFormat, 'compact', '旧档反序列化应默认紧凑高燃赛制');
+  assert.ok(Array.isArray(restored.hallOfFame.champions), '旧档应自动补齐 hallOfFame.champions');
+
+  // 2) 完整全赛制：S15 夏季 6 队双败季后赛 + 全球总决赛资格冒泡赛（GAUNTLET）全流程跑通
+  setTournamentFormatMode(w15, 'full');
+  const spFull = startTournament(w15, 'SUMMER_PLAYOFFS', { formatMode: 'full' });
+  assert.equal(spFull.ok, true);
+  assert.equal(w15.tournament.phase, 'DOUBLE_ELIM', '完整全赛制季后赛必须启用 6 队双败淘汰制');
+  let seenGauntlet = false;
+  let guard = 0;
+  while (!w15.tournament.finished && guard < 30) {
+    const pending = w15.tournament.matches.filter((m) => !m.played);
+    for (const pm of pending) simulateTournamentMatchQuick(w15, pm.id);
+    if (w15.tournament.phase === 'GAUNTLET') seenGauntlet = true;
+    guard++;
+  }
+  assert.equal(w15.tournament.finished, true, '6 队双败夏季季后赛 + 冒泡赛必须完整决出冠军');
+  assert.equal(seenGauntlet, true, '完整全赛制夏季季后赛结束后必须接续全球总决赛资格冒泡赛');
+  assert.ok(Array.isArray(w15.regionalSeeds?.LPL) && w15.regionalSeeds.LPL.length >= 4, '冒泡赛必须产出赛区 1~4 号世界赛种子');
+
+  // 3) 完整全赛制 S15 MSI（8队双败 BO5）与 先锋赛（First Stand）
+  const fsRes = startTournament(w15, 'FIRST_STAND', { formatMode: 'full' });
+  assert.equal(fsRes.ok, true);
+  assert.equal(w15.tournament.phase, 'GROUPS', '完整版先锋赛应先打 5 赛区循环赛');
+  guard = 0;
+  while (!w15.tournament.finished && guard < 25) {
+    advanceTournamentOneRound(w15, { stopOnUserMatch: false });
+    guard++;
+  }
+  assert.equal(w15.tournament.finished, true, '完整版先锋赛必须顺利决出冠军');
+
+  const msi15 = startTournament(w15, 'MSI', { formatMode: 'full' });
+  assert.equal(msi15.ok, true);
+  assert.equal(w15.tournament.phase, 'DOUBLE_ELIM', 'S15 完整版 MSI 必须为 8 队双败淘汰赛');
+  guard = 0;
+  while (!w15.tournament.finished && guard < 25) {
+    advanceTournamentOneRound(w15, { stopOnUserMatch: false });
+    guard++;
+  }
+  assert.equal(w15.tournament.finished, true, 'S15 完整版 8 队双败 MSI 必须决出冠军');
+
+  // 4) 完整全赛制 S15 全球总决赛（16队瑞士轮 → 抽签八强 BO5 → 决赛）+ 抽签指令 + 赛外观战二路解说详报推演！
+  const worlds15 = startTournament(w15, 'WORLDS', { formatMode: 'full' });
+  assert.equal(worlds15.ok, true);
+  assert.equal(w15.tournament.phase, 'SWISS', 'S15 完整版全球总决赛必须启用 16 队瑞士轮');
+  const drawDir = compileTournamentDrawDirective({ world: w15, tournament: w15.tournament });
+  assert.ok(drawDir.includes('前端大赛抽签仪式') && drawDir.includes('瑞士轮'), '抽签仪式指令必须完整输出瑞士轮对阵');
+
+  // 对一场瑞士轮/淘汰赛 AI 对决跑「📺 观战详报」（真实逐局模拟 + 10人KDA + Story First 边界声明）
+  const firstAiMatch = w15.tournament.matches.find((m) => !m.played && !m.isUserMatch) || w15.tournament.matches[0];
+  const detRes = simulateTournamentMatchDetailed(w15, firstAiMatch.id, { db });
+  assert.equal(detRes.ok, true);
+  assert.ok(detRes.report.games.length >= 1 && detRes.report.games[0].blueLine.includes('上单'), '观战详报必须真实跑出逐局 10 人 KDA 与数据');
+  const specDir = compileSpectatorBroadcastDirective({ world: w15, report: detRes.report });
+  assert.ok(specDir.includes('赛外观战 / 二路解说赛况实录') && specDir.includes('严禁强行替主角决定场外行为或心境'), '二路解说详报必须严守 Story First，只喂客观赛况不越权代写情绪');
+
+  let reachedKo = false;
+  guard = 0;
+  while (!w15.tournament.finished && guard < 30) {
+    if (w15.tournament.phase === 'KNOCKOUT') reachedKo = true;
+    advanceTournamentOneRound(w15, { stopOnUserMatch: false });
+    guard++;
+  }
+  assert.equal(reachedKo, true, '16 队瑞士轮打完必须晋级抽签八强淘汰赛');
+  assert.equal(w15.tournament.finished, true, 'S15 完整版全球总决赛必须完整决出世界冠军与 FMVP');
+  assert.ok(w15.tournament.championTag && w15.tournament.fmvp?.ign, '必须产出冠军与 FMVP');
+  assert.ok(w15.lastWorldsPerformance && w15.lastWorldsPerformance[w15.tournament.championTag] === 'CHAMPION', '必须写入世界赛成绩供休赛期转会连锁反应');
+
+  // 5) 完整全赛制 S12 全球总决赛（16队 4 组双循环小组赛 → 八强 BO5）
+  const w12 = createEraWorld({
+    startSeason: 'S12', mode: 'player', userClubTag: 'UP', userName: '围观选手',
+    db, seasons, milestones, rookieClasses, regionalEraClubs, seed: 20270202,
+  });
+  const worlds12 = startTournament(w12, 'WORLDS', { formatMode: 'full' });
+  assert.equal(worlds12.ok, true);
+  assert.equal(w12.tournament.phase, 'GROUPS', 'S12 完整版全球总决赛必须启用 4 组双循环小组赛');
+  assert.equal(w12.tournament.userQualified, false, '排名垫底未入选的 UP 绝不假保送，应进入赛外观战模式');
+  guard = 0;
+  while (!w12.tournament.finished && guard < 40) {
+    advanceTournamentOneRound(w12, { stopOnUserMatch: false });
+    guard++;
+  }
+  assert.equal(w12.tournament.finished, true, 'S12 完整版小组赛+淘汰赛必须跑通');
+
+  // 6) 冠军皮肤保存 + 名人堂渲染 + 休赛期可选德玛西亚杯
+  const skinSave = saveWorldsChampionSkins(w15, [
+    { role: 'TOP', ign: 'Bin', champName: '青钢影' },
+    { role: 'MID', ign: 'knight', champName: '阿狸' },
+  ]);
+  assert.equal(skinSave.ok, true);
+  const skinDir = compileWorldsChampionSkinsDirective({ world: w15, skinEntry: skinSave.entry, fmvpIgn: 'knight' });
+  assert.ok(skinDir.includes('全球总决赛夺冠盛典') && skinDir.includes('青钢影') && skinDir.includes('阿狸'), '冠军皮肤指令必须包含选定皮肤英雄');
+
+  const transToOff = completeCurrentTournamentAndTransition(w15);
+  assert.equal(transToOff.enteredOffseason, true, '世界赛结案后应平滑切入冬季转会休赛期');
+  const demRes = startTournament(w15, 'DEMACIA_CUP', { formatMode: 'compact' });
+  assert.equal(demRes.ok, true);
+  const mockApp = {
+    eraWorld: w15,
+    phoneSubTab: 'schedule',
+    leagueSubTab: 'hof',
+    config: { seasonId: 'S15' },
+    ctx: { teamTag: 'BLG', playerName: '星辰' },
+    esportsDb: db,
+    seasons,
+    clubThemes,
+    musicPlayer: new TerminalMusicPlayer(),
+    emAsset: (p) => `assets/em/${p}`,
+  };
+  const schedTourHtml = renderUnifiedTerminalView(mockApp);
+  assert.ok(schedTourHtml.includes('德玛西亚杯') && schedTourHtml.includes('tour-send-draw') && schedTourHtml.includes('tour-sim-detailed'), '赛程页必须渲染激活杯赛签表、抽签按钮与观战详报按钮');
+  mockApp.phoneSubTab = 'league';
+  const hofHtml = renderUnifiedTerminalView(mockApp);
+  assert.ok(hofHtml.includes('全年大满贯（Golden Road）进度') && hofHtml.includes('历届大赛冠军与 FMVP 殿堂') && hofHtml.includes('青钢影'), '联盟→名人堂子页必须展示大满贯进度、冠军榜与冠军皮肤展柜');
+});

@@ -1094,3 +1094,73 @@ export function compileBatchSimDigestDirective({ world, batchResult } = {}) {
     .filter(Boolean)
     .join('\n');
 }
+
+/**
+ * V3.1 Wave 2 (BP-08) · 大赛抽签仪式 / 签表落位剧情指令（Story First）
+ */
+export function compileTournamentDrawDirective({ world, tournament } = {}) {
+  const t = tournament || world?.tournament;
+  if (!t) return '';
+  const m = world?.meta || {};
+  const userClub = m.userClubTag || '';
+  const drawLines = (t.drawLines || []).length
+    ? t.drawLines.map((l, i) => `  ${i + 1}. ${l}`).join('\n')
+    : (t.matches || []).filter((x) => !x.played).slice(0, 8).map((x, i) => `  ${i + 1}. ${x.roundName}：${x.blueTag} vs ${x.redTag}（${x.bo}）`).join('\n');
+
+  return [
+    `[前端大赛抽签仪式 · 唯一事实源 · 故事优先]`,
+    `**${t.name}**（${t.subFormatLabel || t.formatMode}）正式完成抽签落位！请严格按照下方客观签表，描写抽签现场氛围、媒体舆论、贴吧虎扑热议与宿敌对阵看点：`,
+    `- **抽签对阵签表**：`,
+    drawLines,
+    `- **主角视角状态**：${t.userQualified ? `主角所在战队 **${userClub}** 已成功晋级本项大赛，请描写队内看到签表后的真实反应与备战讨论。` : `主角所在战队 **${userClub || '我方'}** 本次未获得参赛资格；请勿越权替主角定死情绪或行动，把主角是去现场观赛加油、开直播二路解说还是基地复盘的选择权完全留给玩家！`}`,
+  ].join('\n');
+}
+
+/**
+ * V3.1 Wave 2 (BP-08) · 赛外观战 / 直播二路解说专用：纯客观比赛进程与真实比分详报（绝不越权代写场外情绪！）
+ */
+export function compileSpectatorBroadcastDirective({ world, report } = {}) {
+  if (!report) return '';
+  const m = world?.meta || {};
+  const gameBlocks = (report.games || []).map((g) => {
+    const hl = (g.highlights || []).length ? `\n     · 关键转折：${g.highlights.join('；')}` : '';
+    return [
+      `  - **第 ${g.gameNum} 局**（${g.minute}分钟）：**${g.winnerTag} 胜**｜人头 ${report.blueTag} ${g.blueKills} : ${g.redKills} ${report.redTag}｜经济差 ${g.goldDiff >= 0 ? `${report.blueTag}+` : `${report.redTag}+`}${(Math.abs(g.goldDiff) / 1000).toFixed(1)}k｜MVP：${g.mvp}｜SVP：${g.svp}`,
+      `     · ${report.blueTag}：${g.blueLine}`,
+      `     · ${report.redTag}：${g.redLine}${hl}`,
+    ].join('\n');
+  });
+
+  return [
+    `[前端赛外观战 / 二路解说赛况实录 · 纯客观赛果唯一事实源]`,
+    `以下为 **${report.tournamentName} · ${report.roundName}**（${report.bo}）的真实模拟比赛进程与最终比分，供正文 AI 在玩家「现场观赛」「直播间二路解说」「基地看录像复盘」等剧情中作为客观赛况依据：`,
+    `- **对阵与最终大比分**：**${report.blueTag} ${report.scoreText} ${report.redTag}**（**${report.winnerTag}** 获胜晋级｜系列赛 MVP：**${report.seriesMvp}**）`,
+    `- **逐局真实进程与十人数据**：`,
+    gameBlocks.join('\n'),
+    `- **【Story First 边界铁律】**：请严格忠实于上述每局胜负、比分、KDA 与名场面进行赛况转播与解说还原；**严禁强行替主角决定场外行为或心境**，主角此刻是在现场观赛加油、开直播二路锐评，还是在基地看录像，完全承接玩家正文决定！`,
+  ].join('\n');
+}
+
+/**
+ * V3.1 Wave 2 (BP-08) · 全球总决赛夺冠颁奖 + 冠军皮肤定制导演指令
+ */
+export function compileWorldsChampionSkinsDirective({ world, skinEntry, fmvpIgn = '' } = {}) {
+  const m = world?.meta || {};
+  const clubTag = skinEntry?.clubTag || m.userClubTag || '冠军队';
+  const year = skinEntry?.year || m.currentYear || 2025;
+  const seasonId = skinEntry?.seasonId || m.currentSeason || 'S15';
+  const hof = world?.hallOfFame || {};
+  const isGoldenRoad = (hof.goldenRoadCompleted || []).some((g) => g.year === year && g.clubTag === clubTag);
+  const skinLines = (skinEntry?.skins || []).map(
+    (s) => `  - ${ROLE_CN[s.role] || s.role} **${s.ign}**：选定 **${s.champName}**${s.themeNote ? `（设计灵感：${s.themeNote}）` : ''}`
+  );
+
+  return [
+    `[前端全球总决赛夺冠盛典 & 冠军皮肤定制 · 唯一事实源]`,
+    `**${year} ${seasonId} 英雄联盟全球总决赛** 尘埃落定！**${clubTag}** 捧起召唤师奖杯${isGoldenRoad ? '，并正式达成史诗级 **全年大满贯（Golden Road）**' : ''}！`,
+    `- **总决赛 FMVP**：**${fmvpIgn || world?.tournament?.fmvp?.ign || m.userName}**`,
+    `- **冠军首发专属皮肤方案（将永久镌刻进荣誉名人堂）**：`,
+    skinLines.join('\n') || '  - 冠军首发五人商议各自本命招牌英雄冠军皮肤。',
+    `- **演绎要求**：请围绕金色雨降落、捧杯瞬间、FMVP 颁奖、赛后群访聊冠军皮肤选择与全球社区沸腾展开盛大而细腻的夺冠之夜剧情！`,
+  ].join('\n');
+}

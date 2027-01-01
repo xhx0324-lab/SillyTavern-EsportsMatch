@@ -51,6 +51,12 @@ import {
   renderBatchSimResultModal,
   renderOwnerStorySyncModal,
 } from './owner_view.js';
+import { getNextTournamentUserMatch } from '../engine/tournament_engine.js';
+import {
+  renderActiveTournamentCard,
+  renderTournamentPreferenceBar,
+  renderHallOfFameSubtab,
+} from './tournament_view.js';
 
 export const WORLDS_TRACKS = [
   { season: 'S1', title: 'S1 · 召唤师峡谷经典主题曲', file: 's01_classic.mp3' },
@@ -475,9 +481,10 @@ function renderProfileHomeTab(app, perms, theme) {
   const wealth = world ? (career.personalWealth ?? 0) : (ctx.personalWealth || 18);
   const pendingLock = Boolean(world?.meta?.pendingStorySync);
   const isLiveSt = isSillyTavernEnv();
-  const isOffseason = world?.meta?.splitIndex === 2;
+  const isOffseason = world?.meta?.splitIndex === 2 && !world?.tournament;
   const isUnemployed = isCoach && coach.jobStatus === 'free_agent';
-  const nextMatch = app.activeCoachMatch || world?.schedule?.find((m) => !m.played && m.isUserMatch) || null;
+  const nextTourMatch = world?.tournament ? getNextTournamentUserMatch(world) : null;
+  const nextMatch = app.activeCoachMatch || nextTourMatch || world?.schedule?.find((m) => !m.played && m.isUserMatch) || null;
   const ability = ctx.ability || {};
   const ovr = Object.keys(ability).length ? calcOvr(ability, ctx.role || 'MID') : 86;
   const logoHtml = theme?.icon
@@ -686,13 +693,22 @@ function renderProfileHomeTab(app, perms, theme) {
   } else if (world) {
     const matchLabel = nextMatch ? `（${esc(nextMatch.blueTag)} vs ${esc(nextMatch.redTag)} · ${esc(nextMatch.bo)}）` : '';
     if (!nextMatch && !app.activeCoachMatch) {
-      // 修复纯选手/兼任选手打完本赛段个人场次后 nextMatch===null 导致推进按钮消失的死锁！
+      const tour = world.tournament;
+      const advText = tour
+        ? (tour.finished
+            ? `🏆 ${esc(tour.shortLabel)}已决出冠军 ${esc(tour.championTag)} · 点此进入下一赛段 →`
+            : `📺 ${esc(tour.shortLabel)}进行中（点击推进本轮 AI 赛程，或前往「📅 赛程」观战二路详报）`)
+        : '⏩ 结算本赛段其余场次 → 进入季后赛 / 国际赛 / 休赛期';
       matchCtaHtml = `
         <div style="display:flex;flex-direction:column;gap:6px;">
           <button class="em-btn em-btn-gold" style="width:100%;padding:10px;font-weight:900;" data-act="coach-advance-day" ${pendingLock ? 'disabled' : ''}>
-            ${pendingLock ? '🔒 待酒馆同步剧情后解锁结算' : '⏩ 结算本赛段其余场次 → 进入下一阶段 / 休赛期'}
+            ${pendingLock ? '🔒 待酒馆同步剧情后解锁结算' : advText}
           </button>
-          <div class="em-v3-muted" style="font-size:11px;text-align:center;">本赛段你的个人赛程已全部打完，点上方按钮即可推进其余战队赛果并切入夏季赛或冬季转会窗。</div>
+          ${
+            tour
+              ? `<button class="em-btn em-btn-blue" style="width:100%;padding:7px;font-weight:800;" data-act="phone-tab" data-tab="schedule">🏆 打开 ${esc(tour.shortLabel)} 完整签表与观战面板</button>`
+              : `<div class="em-v3-muted" style="font-size:11px;text-align:center;">本赛段你的个人赛程已全部打完，点上方按钮即可推进其余战队赛果并切入季后赛或休赛期。</div>`
+          }
         </div>
       `;
     } else {
@@ -1063,6 +1079,8 @@ function renderScheduleTab(app) {
       </div>
     </div>
 
+    ${world.tournament ? renderActiveTournamentCard(app, world, { esc }) : renderTournamentPreferenceBar(world, { esc })}
+
     <div class="em-v3-card" style="margin-bottom:10px;">
       <div class="em-v3-card-hdr">
         <strong>⚔️ ${esc(userTag || '我方')} 本赛段待打赛程 (${ov.userUpcoming.length})</strong>
@@ -1127,11 +1145,16 @@ export function renderLeagueChronicleView(app) {
   const subTabsBar = `
     <div class="em-v3-subtabs">
       <button class="em-v3-subtab ${subTab === 'standings' ? 'active' : ''}" data-act="league-sub" data-sub="standings">🏆 积分榜</button>
+      <button class="em-v3-subtab ${subTab === 'hof' ? 'active' : ''}" data-act="league-sub" data-sub="hof">👑 名人堂</button>
       <button class="em-v3-subtab ${subTab === 'free_agents' ? 'active' : ''}" data-act="league-sub" data-sub="free_agents">🏪 自由市场 <span class="em-v3-sub-cnt">${faList.length}</span></button>
       <button class="em-v3-subtab ${subTab === 'retired' ? 'active' : ''}" data-act="league-sub" data-sub="retired">🏛️ 退役名宿 <span class="em-v3-sub-cnt">${retiredList.length}</span></button>
       <button class="em-v3-subtab ${subTab === 'chronicle' ? 'active' : ''}" data-act="league-sub" data-sub="chronicle">📜 编年史</button>
     </div>
   `;
+
+  if (subTab === 'hof') {
+    return `${subTabsBar}${renderHallOfFameSubtab(app, world, { esc })}`;
+  }
 
   if (subTab === 'free_agents') {
     const roleF = app.faRoleFilter || 'ALL';

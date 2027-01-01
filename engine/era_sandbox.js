@@ -11,6 +11,15 @@
 import { resolveClubKey, resolveManagementStatus } from './live_db.js';
 import { ROLES, resolveMatchFormat } from './match_rules.js';
 import { resolveTeamCoach } from './bp_engine.js';
+import {
+  ensureTournamentAndHofState,
+  startTournament,
+  recordTournamentMatchResult,
+  advanceTournamentOneRound,
+  completeCurrentTournamentAndTransition,
+  inductRetiredLegendToHallOfFame,
+  getNextTournamentUserMatch,
+} from './tournament_engine.js';
 
 export const ERA_STORAGE_PREFIX = 'st_esports_v3_era_world_v1::';
 export const MAJOR_REGIONS = ['LPL', 'LCK', 'LEC', 'LCS', 'PCS'];
@@ -938,6 +947,7 @@ export function createEraWorld({
   };
 
   world.schedule = buildSplitSchedule(world);
+  ensureTournamentAndHofState(world);
   return world;
 }
 
@@ -1164,7 +1174,8 @@ export function getRegionStandings(world, region = null) {
  */
 export function advanceLeagueToNextUserMatch(world, { bypassStoryGate = false } = {}) {
   if (!world) return { ok: false, reason: 'NO_WORLD' };
-  if (world.meta.splitIndex === 2) {
+  ensureTournamentAndHofState(world);
+  if (world.meta.splitIndex === 2 && !world.tournament) {
     return {
       ok: false,
       reason: 'ALREADY_IN_OFFSEASON',
@@ -1193,6 +1204,62 @@ export function advanceLeagueToNextUserMatch(world, { bypassStoryGate = false } 
       ok: false,
       reason: 'GM_UNEMPLOYED',
       message: '你已被原俱乐部董事会解雇，请先接手新俱乐部 Offer 后再推进赛程！',
+    };
+  }
+
+  // V3.1 Wave 2 (BP-08)：若当前处于季后赛 / 先锋赛 / MSI / 全球总决赛 / 德杯，优先按杯赛签表推进！
+  if (world.tournament) {
+    const tour = world.tournament;
+    if (!tour.finished) {
+      const step = advanceTournamentOneRound(world, { stopOnUserMatch: true });
+      if (step.nextMatch) {
+        return {
+          ok: true,
+          nextMatch: step.nextMatch,
+          simulatedCount: step.simulatedCount,
+          simulatedHighlights: (step.highlights || []).slice(-6),
+          standings: getRegionStandings(world, world.meta.userRegion),
+          tournament: world.tournament,
+          splitEnded: false,
+        };
+      }
+      if (step.finished) {
+        return {
+          ok: true,
+          nextMatch: null,
+          simulatedCount: step.simulatedCount,
+          simulatedHighlights: (step.highlights || []).slice(-6),
+          standings: getRegionStandings(world, world.meta.userRegion),
+          tournament: world.tournament,
+          tournamentFinished: true,
+          splitEnded: true,
+          splitSummary: `🏆 ${tour.name}决出最终冠军：${tour.championTag}（FMVP：${tour.fmvp?.ign || '核心'}）！`,
+        };
+      }
+      return {
+        ok: true,
+        nextMatch: null,
+        simulatedCount: step.simulatedCount,
+        simulatedHighlights: (step.highlights || []).slice(-6),
+        standings: getRegionStandings(world, world.meta.userRegion),
+        tournament: world.tournament,
+        spectatingRoundDone: true,
+        splitEnded: false,
+        splitSummary: `📺 ${tour.name}已完成本轮 AI 对决，可继续观战下一轮或任选强强对话推演详细赛况！`,
+      };
+    }
+    const trans = completeCurrentTournamentAndTransition(world, { buildScheduleFn: buildSplitSchedule });
+    return {
+      ok: true,
+      nextMatch: world.tournament ? getNextTournamentUserMatch(world) : null,
+      simulatedCount: 0,
+      simulatedHighlights: [],
+      standings: getRegionStandings(world, world.meta.userRegion),
+      tournament: world.tournament,
+      splitEnded: true,
+      enteredOffseason: Boolean(trans.enteredOffseason),
+      enteredTournament: Boolean(world.tournament),
+      splitSummary: trans.message,
     };
   }
 
@@ -1226,58 +1293,48 @@ export function advanceLeagueToNextUserMatch(world, { bypassStoryGate = false } 
     }
   }
 
-  // 本赛段所有赛程打完 → 结算赛段冠军并切入季后赛/下一赛段或休赛期
+  // 本赛段常规赛全部打完 → 结算常规赛第一并正式切入季后赛（后续接续先锋赛 / MSI / 全球总决赛完整闭环！）
   const regionRank = getRegionStandings(world, world.meta.userRegion);
   const champTag = regionRank[0]?.tag || world.meta.userClubTag;
-  const splitTitle = world.meta.splitIndex === 0 ? `${world.meta.currentYear} ${world.meta.userRegion} 春季常规赛第一` : `${world.meta.currentYear} ${world.meta.userRegion} 年度总冠军`;
-  if (world.clubs[champTag]) {
-    world.clubs[champTag].titles.push(splitTitle);
-  }
   world.chronicle.push({
     year: world.meta.currentYear,
     season: world.meta.currentSeason,
     type: 'SPLIT_END',
-    title: `${world.meta.currentYear} ${world.meta.splitName}收官 · ${champTag} 登顶积分榜`,
+    title: `${world.meta.currentYear} ${world.meta.splitName}常规赛收官 · ${champTag} 斩获常规赛第一`,
     detail: `前三名：${regionRank.slice(0, 3).map((x, idx) => `#${idx + 1} ${x.tag}(${x.wins}-${x.losses})`).join(' / ')}`,
   });
 
   if (world.meta.splitIndex === 0) {
-    world.meta.splitIndex = 1;
-    world.meta.splitName = '夏季常规赛与全球赛冲刺';
-    world.meta.week = 1;
-    for (const c of Object.values(world.clubs)) {
-      c.wins = 0;
-      c.losses = 0;
-      c.gameWins = 0;
-      c.gameLosses = 0;
-      c.streak = 0;
-    }
-    world.schedule = buildSplitSchedule(world);
-    world.currentMatchIndex = 0;
+    const tRes = startTournament(world, 'SPRING_PLAYOFFS');
+    const tour = tRes.tournament;
     return {
       ok: true,
-      nextMatch: null,
+      nextMatch: getNextTournamentUserMatch(world),
       simulatedCount,
       simulatedHighlights: simulatedHighlights.slice(-6),
       standings: regionRank,
+      tournament: tour,
       splitEnded: true,
+      enteredTournament: true,
       enteredOffseason: false,
-      splitSummary: `${world.meta.currentYear} 春季阶段收官，已进入夏季赛程！`,
+      splitSummary: `${world.meta.currentYear} 春季常规赛收官！已正式进入「${tour.name}」（${tour.userQualified ? '你已晋级，随时可切紧凑/完整双败赛制' : '未晋级 · 已开启赛外观战/二路推演模式'}）！`,
     };
   }
 
-  // 夏季收官 → 进入休赛期（转会窗）
-  world.meta.splitIndex = 2;
-  world.meta.splitName = '年度休赛期 · 冬季转会窗';
+  // 夏季常规赛收官 → 正式进入夏季季后赛（后续接续全球总决赛 Worlds！）
+  const tRes = startTournament(world, 'SUMMER_PLAYOFFS');
+  const tour = tRes.tournament;
   return {
     ok: true,
-    nextMatch: null,
+    nextMatch: getNextTournamentUserMatch(world),
     simulatedCount,
     simulatedHighlights: simulatedHighlights.slice(-6),
     standings: regionRank,
+    tournament: tour,
     splitEnded: true,
-    enteredOffseason: true,
-    splitSummary: `${world.meta.currentYear} 赛季全部收官！已进入冬季转会休赛期，可向经理递交心愿单并开启跨年演进。`,
+    enteredTournament: true,
+    enteredOffseason: false,
+    splitSummary: `${world.meta.currentYear} 夏季常规赛收官！已正式进入「${tour.name}」（${tour.userQualified ? '晋级冲击银龙杯与世界赛门票' : '未晋级 · 可观战季后赛与全球总决赛'}）！`,
   };
 }
 
@@ -1286,6 +1343,34 @@ export function advanceLeagueToNextUserMatch(world, { bypassStoryGate = false } 
  */
 export function recordUserMatchResult(world, { matchId, winnerTag, scoreText = '2:0', mvpIgn = '', summaryNote = '' } = {}) {
   if (!world) return { ok: false, reason: 'NO_WORLD' };
+  ensureTournamentAndHofState(world);
+  const tourMatch = world.tournament?.matches?.find((x) => x.id === matchId) || null;
+  if (tourMatch) {
+    const tRec = recordTournamentMatchResult(world, tourMatch.id, { winnerTag, scoreText, mvpIgn });
+    if (!tRec.ok) return tRec;
+    const userTag = String(world.meta.userClubTag || '').toUpperCase();
+    const userWon = String(tRec.match.winnerTag || '').toUpperCase() === userTag;
+    if (world.ownerState) {
+      world.ownerState.fanApproval = Math.max(5, Math.min(100, (world.ownerState.fanApproval || 72) + (userWon ? 4 : -3)));
+    }
+    if (world.userCoach && (world.meta.mode === 'coach' || Boolean(world.meta.activeHats?.coach))) {
+      if (userWon) {
+        world.userCoach.careerWins += 1;
+        world.userCoach.reputation = Math.min(99, (world.userCoach.reputation || 75) + 3);
+        world.userCoach.boardTrust = Math.min(100, (world.userCoach.boardTrust || 75) + 6);
+      } else {
+        world.userCoach.careerLosses += 1;
+        world.userCoach.boardTrust = Math.max(0, (world.userCoach.boardTrust || 75) - 5);
+      }
+      world.userCoach.trainingFocus = null;
+      world.userCoach.nextMatchPlan = null;
+      world.userCoach.activeLockerBuff = null;
+      world.userCoach.prevMatchPlan = null;
+    }
+    world.meta.pendingStorySync = true;
+    world.meta.lastStorySyncNote = summaryNote || `${tourMatch.eventName} ${tourMatch.roundName}：${tourMatch.blueTag} ${scoreText} ${tourMatch.redTag}`;
+    return { ok: true, match: tourMatch, userWon, fired: false, warningMsg: '', tournament: world.tournament, tournamentFinished: Boolean(tRec.finished) };
+  }
   const m = world.schedule.find((x) => x.id === matchId) || world.schedule[world.currentMatchIndex];
   if (!m) return { ok: false, reason: 'MATCH_NOT_FOUND' };
   if (m.played) return { ok: false, reason: 'ALREADY_PLAYED' };
@@ -1781,26 +1866,30 @@ export function runOffseasonEvolution(world, { db = null, seasons = {}, mileston
       p.clubTag = null;
       retiredList.push(`${p.id}(${p.age}岁, 巅峰${p.potential})`);
       if (p.potential >= 88) {
-        news.push(`🕊️ 【功勋退役】传奇老将 ${p.id}（${p.name}）于 ${prevYear} 赛季结束后正式宣布退役！`);
+        inductRetiredLegendToHallOfFame(world, { ...p, clubTag: oldClub || '自由身' }, prevYear);
+        news.push(`🕊️ 【功勋退役 · 名人堂】传奇老将 ${p.id}（${p.name}）于 ${prevYear} 赛季结束后正式宣布退役！`);
       }
       continue;
     }
 
     if (p.clubTag) {
       p.contractYears = Math.max(0, (p.contractYears || 1) - 1);
-      // 自由沙盒线：合同到期流出概率受「队魂忠诚锁」与「战队战绩」共同影响！
+      // 自由沙盒线：合同到期流出概率受「队魂忠诚锁」「战队战绩」与「本年世界赛表现连锁反应」共同影响！
       const isUserClub = p.clubTag === world.meta.userClubTag;
       const rInfo = clubRankInfo[p.clubTag] || { rank: 5, total: 10 };
       const isTopContender = rInfo.rank <= 3;
       const isBottomCollapse = rInfo.total >= 6 && rInfo.rank > Math.ceil(rInfo.total * 0.65);
       const isIcon = isFranchiseIconForClub(p, p.clubTag);
-      const leaveProb = isIcon
+      const worldsRes = world.lastWorldsPerformance?.[p.clubTag] || '';
+      let leaveProb = isIcon
         ? (isBottomCollapse ? 0.28 : 0.12)
         : isTopContender
           ? 0.28
           : isBottomCollapse
             ? 0.68
             : 0.50;
+      if (worldsRes === 'CHAMPION') leaveProb *= 0.45; // 夺冠阵容强烈倾向保核卫冕
+      else if (worldsRes === 'GROUP_OUT') leaveProb = Math.min(0.85, leaveProb + 0.22); // 世界赛止步十六强触发重建换血潮
       if (p.contractYears === 0 && !isUserClub && world.meta.worldlineMode === 'free' && rng() < leaveProb) {
         const c = world.clubs[p.clubTag];
         if (c) {
@@ -2164,6 +2253,10 @@ export function runOffseasonEvolution(world, { db = null, seasons = {}, mileston
     }
   }
 
+  world.tournament = null;
+  world.lastWorldsPerformance = {};
+  world.regionalSeeds = {};
+
   return {
     ok: true,
     nextSeason: nextSid,
@@ -2192,6 +2285,7 @@ export function deserializeEraWorld(raw) {
   if (!Array.isArray(parsed.freeAgents)) parsed.freeAgents = [];
   if (!Array.isArray(parsed.chronicle)) parsed.chronicle = [];
   if (!Array.isArray(parsed.schedule)) parsed.schedule = [];
+  ensureTournamentAndHofState(parsed);
   const isBoss = parsed.meta.mode === 'owner' || parsed.meta.mode === 'gm' || parsed.meta.activeHats?.owner || parsed.meta.activeHats?.gm;
   if (parsed.ownerState) {
     const os = parsed.ownerState;

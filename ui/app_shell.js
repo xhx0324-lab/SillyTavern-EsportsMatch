@@ -73,7 +73,24 @@ import {
   compileOwnerBusinessDirective,
   compileOwnerWeeklyDigestDirective,
   compileBatchSimDigestDirective,
+  compileTournamentDrawDirective,
+  compileSpectatorBroadcastDirective,
+  compileWorldsChampionSkinsDirective,
 } from '../engine/report_compiler.js';
+import {
+  setTournamentFormatMode,
+  startTournament,
+  simulateTournamentMatchQuick,
+  simulateTournamentMatchDetailed,
+  advanceTournamentOneRound,
+  completeCurrentTournamentAndTransition,
+  saveWorldsChampionSkins,
+  getNextTournamentUserMatch,
+} from '../engine/tournament_engine.js';
+import {
+  renderSpectatorBroadcastModal,
+  renderChampionSkinsModal,
+} from './tournament_view.js';
 import {
   initOwnerWorldState,
   toggleUserHat,
@@ -2150,6 +2167,7 @@ export class EsportsMatchApp {
       ? null
       : (targetMatch
           || (this.activeCoachMatch && !this.activeCoachMatch.played ? this.activeCoachMatch : null)
+          || (world.tournament ? getNextTournamentUserMatch(world) : null)
           || world.schedule?.find((x) => !x.played && x.isUserMatch)
           || null);
 
@@ -2752,7 +2770,9 @@ export class EsportsMatchApp {
     const historyReportModalHtml = this.renderSeriesHistoryReportModal();
     const seriesSubModalHtml = this.renderSeriesSubModal();
     const avatarLightboxHtml = this.renderAvatarLightbox();
-    this.shellEl.innerHTML = `${bpBgHtml}${this.renderTopBroadcast()}${settingsHtml}<div class="em-body" data-scroll-id="main-body">${bodyHtml}</div>${footerHtml}${dbModalHtml}${offseasonHtml}${shopModalHtml}${clashModalHtml}${stageSendModalHtml}${cinematicHtml}${clubModalHtml}${historyReportModalHtml}${seriesSubModalHtml}${avatarLightboxHtml}`;
+    const spectatorModalHtml = this.spectatorReportModal ? renderSpectatorBroadcastModal(this, { esc }) : '';
+    const skinsModalHtml = this.showChampionSkinsModal ? renderChampionSkinsModal(this, this.eraWorld, { esc }) : '';
+    this.shellEl.innerHTML = `${bpBgHtml}${this.renderTopBroadcast()}${settingsHtml}<div class="em-body" data-scroll-id="main-body">${bodyHtml}</div>${footerHtml}${dbModalHtml}${offseasonHtml}${shopModalHtml}${clashModalHtml}${stageSendModalHtml}${cinematicHtml}${clubModalHtml}${historyReportModalHtml}${seriesSubModalHtml}${avatarLightboxHtml}${spectatorModalHtml}${skinsModalHtml}`;
     this.shellEl.querySelectorAll('[data-scroll-id]').forEach((node) => {
       const sid = node.getAttribute('data-scroll-id');
       if (sid && this._scrollPositions[sid] > 0) {
@@ -5440,11 +5460,150 @@ export class EsportsMatchApp {
             this.toast(`❄️ ${res.splitSummary}`);
             this.offseasonDraft = { signKeys: [], releaseKeys: [], search: '', result: null, directive: '' };
             this.showOffseasonModal = true;
+          } else if (res.enteredTournament || res.tournamentFinished || res.spectatingRoundDone) {
+            if (res.nextMatch) this.activeCoachMatch = res.nextMatch;
+            this.phoneSubTab = 'schedule';
+            this.toast(res.splitSummary || '🏆 杯赛阶段已更新！');
           } else if (res.splitEnded) {
             this.toast(`🏆 ${res.splitSummary}`);
           } else if (res.nextMatch) {
             this.activeCoachMatch = res.nextMatch;
             this.toast(`⏩ 已后台结算 ${res.simulatedCount} 场 AI 比赛，下一战：${res.nextMatch.blueTag} vs ${res.nextMatch.redTag}！`);
+          }
+          return this.render();
+        }
+        // V3.1 Wave 2 (BP-08)：完整国际赛 / 季后赛 / 赛外观战 / 冠军皮肤动作处理
+        if (act === 'tour-set-format' && this.eraWorld) {
+          const fmt = el.getAttribute('data-fmt') === 'full' ? 'full' : 'compact';
+          setTournamentFormatMode(this.eraWorld, fmt);
+          this.persistEraWorld();
+          this.toast(fmt === 'full' ? '🏆 已切换为「完整全赛制」（双败季后赛 / 冒泡赛 / 小组赛或瑞士轮）' : '⚡ 已切换为「紧凑高燃赛制」（直入核心 BO5 淘汰赛）');
+          return this.render();
+        }
+        if (act === 'tour-send-draw' && this.eraWorld?.tournament) {
+          const dir = compileTournamentDrawDirective({ world: this.eraWorld, tournament: this.eraWorld.tournament });
+          this.eraWorld.tournament.drawBroadcasted = true;
+          this.persistEraWorld();
+          const r = await sendDirectiveToSillyTavern(dir, null);
+          this.toast(r.ok ? '🎲 已将大赛抽签签表发给酒馆正文 AI！' : (r.message || '已复制抽签签表'));
+          return this.render();
+        }
+        if (act === 'tour-advance-round' && this.eraWorld?.tournament) {
+          const step = advanceTournamentOneRound(this.eraWorld, { stopOnUserMatch: true });
+          this.persistEraWorld();
+          if (step.nextMatch) {
+            this.activeCoachMatch = step.nextMatch;
+            this.toast(`⚔️ 轮到我方出战：${step.nextMatch.roundName} ${step.nextMatch.blueTag} vs ${step.nextMatch.redTag}！`);
+          } else if (step.finished) {
+            this.toast(`🏆 ${this.eraWorld.tournament.name}决出冠军：${this.eraWorld.tournament.championTag}！`);
+          } else {
+            this.toast(`⏩ 本轮已推演 ${step.simulatedCount} 场 AI 对决，可继续观战下一轮！`);
+          }
+          return this.render();
+        }
+        if (act === 'tour-complete-next' && this.eraWorld?.tournament) {
+          const trans = completeCurrentTournamentAndTransition(this.eraWorld, { buildScheduleFn: (w) => { w.schedule = []; return w.schedule; } });
+          if (!trans.ok) {
+            this.toast(`⚠️ ${trans.message || '当前杯赛尚未结束'}`);
+            return this.render();
+          }
+          // 若进入夏季常规赛，通过标准 advance / buildSplitSchedule 重建完整夏季赛程
+          if (trans.nextStage === 'SUMMER_REGULAR') {
+            this.eraWorld.schedule = [];
+            const { buildSplitSchedule } = await import('../engine/era_sandbox.js');
+            this.eraWorld.schedule = buildSplitSchedule(this.eraWorld);
+          }
+          this.activeCoachMatch = this.eraWorld.tournament ? getNextTournamentUserMatch(this.eraWorld) : null;
+          this.persistEraWorld();
+          this.toast(trans.message || '✅ 已切入下一赛段！');
+          if (trans.enteredOffseason) {
+            this.offseasonDraft = { signKeys: [], releaseKeys: [], search: '', result: null, directive: '' };
+            this.showOffseasonModal = true;
+          }
+          return this.render();
+        }
+        if (act === 'tour-play-user-match' && this.eraWorld?.tournament) {
+          const mid = el.getAttribute('data-match-id');
+          const m = (this.eraWorld.tournament.matches || []).find((x) => x.id === mid && !x.played);
+          if (!m) return this.toast('该场比赛已结束');
+          if (!this.guardCanStartMatch({ checkStorySync: true })) return;
+          this.activeCoachMatch = m;
+          const ctrlMode = resolveMatchDayControlMode(this.eraWorld);
+          if (ctrlMode === 'player_micro') {
+            this.syncPlayerMatchFromEraWorld(m, { forceOfficial: true });
+            this.activeNavTab = 'MATCH';
+            this.shellMode = 'WIDE';
+            this.render();
+            return;
+          }
+          return this.startCoachMatchSession(m);
+        }
+        if (act === 'tour-sim-quick' && this.eraWorld?.tournament) {
+          const mid = el.getAttribute('data-match-id');
+          const r = simulateTournamentMatchQuick(this.eraWorld, mid);
+          if (r.ok) {
+            this.persistEraWorld();
+            this.toast(`⚡ ${r.match.blueTag} ${r.match.scoreText} ${r.match.redTag}（${r.match.winnerTag} 胜 · MVP ${r.match.mvpIgn}）`);
+          }
+          return this.render();
+        }
+        if (act === 'tour-sim-detailed' && this.eraWorld?.tournament) {
+          const mid = el.getAttribute('data-match-id');
+          const r = simulateTournamentMatchDetailed(this.eraWorld, mid, { db: this.esportsDb });
+          if (r.ok) {
+            this.spectatorReportModal = r.report;
+            this.persistEraWorld();
+            this.toast(`📺 已逐局推演 ${r.report.blueTag} ${r.report.scoreText} ${r.report.redTag} 完整观战详报！`);
+          }
+          return this.render();
+        }
+        if (act === 'tour-view-spectator' && this.eraWorld?.tournament) {
+          const mid = el.getAttribute('data-match-id');
+          const m = (this.eraWorld.tournament.matches || []).find((x) => x.id === mid);
+          if (m?.spectatorReport) this.spectatorReportModal = m.spectatorReport;
+          return this.render();
+        }
+        if (act === 'tour-close-spectator') {
+          this.spectatorReportModal = null;
+          return this.render();
+        }
+        if (act === 'tour-send-spectator' && this.spectatorReportModal) {
+          const dir = compileSpectatorBroadcastDirective({ world: this.eraWorld, report: this.spectatorReportModal });
+          const r = await sendDirectiveToSillyTavern(dir, null);
+          this.spectatorReportModal = null;
+          this.toast(r.ok ? '🚀 已将观战/二路解说详报发给酒馆正文 AI！' : (r.message || '已复制观战详报'));
+          return this.render();
+        }
+        if (act === 'tour-open-skins') {
+          this.showChampionSkinsModal = true;
+          return this.render();
+        }
+        if (act === 'tour-close-skins') {
+          this.showChampionSkinsModal = false;
+          return this.render();
+        }
+        if (act === 'tour-confirm-skins' && this.eraWorld) {
+          const inputs = [...this.shellEl.querySelectorAll('[data-skin-role]')];
+          const picks = inputs.map((inp) => ({
+            role: inp.getAttribute('data-skin-role'),
+            ign: inp.getAttribute('data-skin-ign'),
+            champName: (inp.value || '').trim() || '招牌英雄',
+          }));
+          const res = saveWorldsChampionSkins(this.eraWorld, picks);
+          this.showChampionSkinsModal = false;
+          this.persistEraWorld();
+          if (res.ok) {
+            const dir = compileWorldsChampionSkinsDirective({ world: this.eraWorld, skinEntry: res.entry });
+            await sendDirectiveToSillyTavern(dir, null);
+            this.toast('🏆 全球总决赛冠军皮肤已镌刻入名人堂并发送至酒馆正文！');
+          }
+          return this.render();
+        }
+        if (act === 'tour-start-demacia' && this.eraWorld) {
+          const r = startTournament(this.eraWorld, 'DEMACIA_CUP', { formatMode: 'compact' });
+          if (r.ok) {
+            this.persistEraWorld();
+            this.toast('❄️ 12 月德玛西亚杯已开赛！快带新阵容来一场冬季首秀吧！');
           }
           return this.render();
         }
