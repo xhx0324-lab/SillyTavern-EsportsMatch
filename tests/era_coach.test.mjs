@@ -3312,3 +3312,71 @@ test('BP-08: V3.1 Wave 2 完整国际赛/季后赛全赛制闭环 + 赛外观战
   const hofHtml = renderUnifiedTerminalView(mockApp);
   assert.ok(hofHtml.includes('全年大满贯（Golden Road）进度') && hofHtml.includes('历届大赛冠军与 FMVP 殿堂') && hofHtml.includes('青钢影'), '联盟→名人堂子页必须展示大满贯进度、冠军榜与冠军皮肤展柜');
 });
+
+test('BP-09: V3.1 Wave 3 职业转播级黑曜石鎏金视觉、四档赛事舞台换装、横向签表树与金色雨无障碍回归', async () => {
+  const { startTournament, advanceTournamentOneRound } = await import('../engine/tournament_engine.js');
+  const { EsportsMatchApp } = await import('../ui/app_shell.js');
+
+  // 1) style.css 令牌、四档舞台主题、等宽数字、横向签表树、金色雨与无障碍守卫
+  const cssText = fs.readFileSync(path.join(__dirname, '../style.css'), 'utf8');
+  assert.ok(cssText.includes('--em-obs-card') && cssText.includes('--em-gold-1'), '必须定义黑曜石与香槟金统一设计令牌');
+  assert.ok(cssText.includes('font-variant-numeric: tabular-nums'), '核心比分与数据必须启用等宽数字对齐');
+  assert.ok(
+    cssText.includes('data-stage-tier="playoffs"') &&
+      cssText.includes('data-stage-tier="msi"') &&
+      cssText.includes('data-stage-tier="worlds"'),
+    '必须完整提供季后赛 / MSI / 全球总决赛三档大赛视觉换装'
+  );
+  assert.ok(cssText.includes('.em-bracket-tree') && cssText.includes('.em-golden-rain-banner'), '必须提供横向签表树与夺冠金色雨样式');
+  assert.ok(cssText.includes(':focus-visible') && cssText.includes('prefers-reduced-motion: reduce'), '必须完整支持键盘焦点描边与减少动画无障碍降级');
+
+  // 2) 横向淘汰赛签表树 + 夺冠金色雨庆典渲染校验
+  const w15 = createEraWorld({
+    startSeason: 'S15', mode: 'player', userClubTag: 'BLG', userName: '星辰',
+    db, seasons, milestones, rookieClasses, regionalEraClubs, seed: 20270301,
+  });
+  startTournament(w15, 'WORLDS', { formatMode: 'compact' });
+  const mockApp = {
+    eraWorld: w15,
+    phoneSubTab: 'schedule',
+    config: { seasonId: 'S15' },
+    ctx: { teamTag: 'BLG', playerName: '星辰' },
+    esportsDb: db,
+    seasons,
+    clubThemes,
+    musicPlayer: new TerminalMusicPlayer(),
+    emAsset: (p) => `assets/em/${p}`,
+  };
+  const bracketHtml = renderUnifiedTerminalView(mockApp);
+  assert.ok(
+    bracketHtml.includes('em-bracket-tree') &&
+      bracketHtml.includes('em-bracket-node') &&
+      bracketHtml.includes('em-bracket-podium'),
+    '淘汰赛必须渲染职业转播级横向签表树与右侧奖杯殿堂列'
+  );
+  let g = 0;
+  while (!w15.tournament.finished && g < 15) {
+    advanceTournamentOneRound(w15, { stopOnUserMatch: false });
+    g++;
+  }
+  const champHtml = renderUnifiedTerminalView(mockApp);
+  assert.ok(
+    champHtml.includes('em-golden-rain-banner') &&
+      champHtml.includes('em-rain-confetti') &&
+      champHtml.includes('金色雨降落'),
+    '大赛决出冠军后必须渲染纯 CSS 金色雨庆典横幅与 FMVP 聚光灯'
+  );
+
+  // 3) 四档赛事氛围自动感知（getStagePrestigeTier: regular / playoffs / msi / worlds）
+  const fakeInst = Object.create(EsportsMatchApp.prototype);
+  fakeInst.config = { tournament: '2025 LPL 常规赛' };
+  fakeInst.eraWorld = { tournament: null };
+  assert.equal(fakeInst.getStagePrestigeTier(), 'regular');
+  fakeInst.eraWorld = { tournament: { type: 'SPRING_PLAYOFFS' } };
+  assert.equal(fakeInst.getStagePrestigeTier(), 'playoffs');
+  fakeInst.eraWorld = { tournament: { type: 'MSI' } };
+  assert.equal(fakeInst.getStagePrestigeTier(), 'msi');
+  fakeInst.eraWorld = { tournament: { type: 'WORLDS' } };
+  assert.equal(fakeInst.getStagePrestigeTier(), 'worlds');
+  assert.ok(fakeInst.getStagePrestigeBadgeHtml().includes('全球总决赛殿堂'));
+});

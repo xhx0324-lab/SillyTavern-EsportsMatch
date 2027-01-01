@@ -74,21 +74,81 @@ export function renderActiveTournamentCard(app, world, { esc }) {
     `;
   }
 
-  // 3) 按轮次分组渲染签表对阵卡
+  // 3) 横向职业转播级淘汰赛签表树（当存在淘汰赛/双败/冒泡赛轮次时启用）+ 紧凑列表兜底
   const byRound = [];
   const roundMap = new Map();
   for (const m of tour.matches || []) {
     const rk = `${m.phaseKey}::${m.roundKey}`;
     if (!roundMap.has(rk)) {
-      const bucket = { title: m.roundName.replace(/\s*#\d+$/, ''), matches: [] };
+      const bucket = { phaseKey: m.phaseKey, roundKey: m.roundKey, title: m.roundName.replace(/\s*#\d+$/, ''), matches: [] };
       roundMap.set(rk, bucket);
       byRound.push(bucket);
     }
     roundMap.get(rk).matches.push(m);
   }
 
-  const roundsHtml = byRound
-    .slice(-6)
+  const knockoutBuckets = byRound.filter((b) => b.phaseKey === 'KNOCKOUT' || b.phaseKey === 'DOUBLE_ELIM' || b.phaseKey === 'GAUNTLET');
+  const otherBuckets = byRound.filter((b) => b.phaseKey !== 'KNOCKOUT' && b.phaseKey !== 'DOUBLE_ELIM' && b.phaseKey !== 'GAUNTLET');
+
+  const renderMatchActionBtns = (m) => {
+    if (!m.played && m.isUserMatch) {
+      return `<button class="em-btn em-btn-gold" style="padding:3px 9px;font-size:11px;font-weight:900;" data-act="tour-play-user-match" data-match-id="${esc(m.id)}">⚔️ 开战</button>`;
+    }
+    if (!m.played) {
+      return `<button class="em-btn" style="padding:2px 7px;font-size:10.5px;" data-act="tour-sim-quick" data-match-id="${esc(m.id)}" title="一秒快速算出本场比分与MVP">⚡ 速算</button>
+              <button class="em-btn em-btn-blue" style="padding:2px 7px;font-size:10.5px;font-weight:800;" data-act="tour-sim-detailed" data-match-id="${esc(m.id)}" title="逐局跑出真实比分、10人KDA与关键转折，供正文现场观赛/直播二路解说">📺 观战详报</button>`;
+    }
+    if (m.spectatorReport) {
+      return `<button class="em-btn em-btn-blue" style="padding:2px 7px;font-size:10.5px;" data-act="tour-view-spectator" data-match-id="${esc(m.id)}">📺 看/发二路详报</button>`;
+    }
+    return `<span style="font-size:10.5px;color:#94a3b8;">MVP: ${esc(m.mvpIgn || '—')}</span>`;
+  };
+
+  const trophySvg = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 4h12v3a6 6 0 0 1-12 0V4Z" stroke="#f6e0a8" stroke-width="1.8" fill="rgba(212,175,99,0.22)"/><path d="M6 6H3.5a2 2 0 0 0 2 3.5H6M18 6h2.5a2 2 0 0 1-2 3.5H18M12 13v5M8.5 21h7M9.5 18h5" stroke="#d4af63" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+
+  const bracketTreeHtml = knockoutBuckets.length
+    ? `<div class="em-bracket-scroll" data-scroll-id="tour-bracket">
+         <div class="em-bracket-tree">
+           ${knockoutBuckets
+             .map(
+               (grp) => `<div class="em-bracket-col">
+                 <div class="em-bracket-col-hdr">${esc(grp.title)}</div>
+                 ${grp.matches
+                   .map((m) => {
+                     const [bSc, rSc] = m.played ? String(m.scoreText || '0:0').split(':') : ['—', '—'];
+                     const bWin = m.played && m.winnerTag === m.blueTag;
+                     const rWin = m.played && m.winnerTag === m.redTag;
+                     return `<div class="em-bracket-node ${m.isUserMatch ? 'mine' : ''}">
+                       <div class="em-bracket-team-row ${bWin ? 'winner' : ''}">
+                         <span>${esc(m.blueTag)}${m.blueTag === userClub ? ' ★' : ''}</span>
+                         <span class="em-bracket-score">${esc(bSc)}</span>
+                       </div>
+                       <div class="em-bracket-team-row ${rWin ? 'winner' : ''}">
+                         <span>${esc(m.redTag)}${m.redTag === userClub ? ' ★' : ''}</span>
+                         <span class="em-bracket-score">${esc(rSc)}</span>
+                       </div>
+                       <div class="em-bracket-actions">
+                         <span class="em-v3-pill" style="font-size:9.5px;padding:1px 5px;">${esc(m.bo)}</span>
+                         ${renderMatchActionBtns(m)}
+                       </div>
+                     </div>`;
+                   })
+                   .join('')}
+               </div>`
+             )
+             .join('')}
+           <div class="em-bracket-podium">
+             ${trophySvg}
+             <div style="font-size:10.5px;color:#94a3b8;">${esc(tour.shortLabel)} 冠军</div>
+             <div style="font-size:15px;font-weight:900;color:${tour.finished ? '#f6e0a8' : '#64748b'};">${tour.finished ? esc(tour.championTag) : '悬念待定'}</div>
+             ${tour.finished ? `<div style="font-size:10.5px;color:#cbd5e1;">FMVP · ${esc(tour.fmvp?.ign || '—')}</div>` : ''}
+           </div>
+         </div>
+       </div>`
+    : '';
+
+  const roundsHtml = otherBuckets
+    .slice(-4)
     .map(
       (grp) => `
         <div class="em-tour-round-block">
@@ -110,16 +170,7 @@ export function renderActiveTournamentCard(app, world, { esc }) {
                         ${isMine ? `<span class="em-v3-pill gold" style="font-size:10px;padding:1px 5px;">我方</span>` : ''}
                       </div>
                       <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                        ${
-                          !m.played && isMine
-                            ? `<button class="em-btn em-btn-gold" style="padding:3px 9px;font-size:11px;font-weight:900;" data-act="tour-play-user-match" data-match-id="${esc(m.id)}">⚔️ 开战</button>`
-                            : !m.played
-                              ? `<button class="em-btn" style="padding:2px 7px;font-size:10.5px;" data-act="tour-sim-quick" data-match-id="${esc(m.id)}" title="一秒快速算出本场比分与MVP">⚡ 速算</button>
-                                 <button class="em-btn em-btn-blue" style="padding:2px 7px;font-size:10.5px;font-weight:800;" data-act="tour-sim-detailed" data-match-id="${esc(m.id)}" title="逐局跑出真实比分、10人KDA与关键转折，供正文现场观赛/直播二路解说">📺 观战详报</button>`
-                              : m.spectatorReport
-                                ? `<button class="em-btn em-btn-blue" style="padding:2px 7px;font-size:10.5px;" data-act="tour-view-spectator" data-match-id="${esc(m.id)}">📺 看/发二路详报</button>`
-                                : `<span style="font-size:10.5px;color:#94a3b8;">MVP: ${esc(m.mvpIgn || '—')}</span>`
-                        }
+                        ${renderMatchActionBtns(m)}
                       </div>
                     </div>
                   </div>
@@ -132,11 +183,34 @@ export function renderActiveTournamentCard(app, world, { esc }) {
     )
     .join('');
 
+  const confettiPieces = Array.from({ length: 14 }, (_, idx) => {
+    const left = Math.round(((idx + 0.5) / 14) * 96);
+    const delay = ((idx * 0.37) % 2.6).toFixed(2);
+    const dur = (2.6 + (idx % 4) * 0.45).toFixed(2);
+    return `<span class="em-rain-confetti" style="left:${left}%;animation-delay:${delay}s;animation-duration:${dur}s;"></span>`;
+  }).join('');
+
+  const hofNow = world?.hallOfFame || {};
+  const isGoldenRoadChamp = Boolean(
+    tour.finished && (hofNow.goldenRoadCompleted || []).some((g) => g.year === tour.year && g.clubTag === tour.championTag)
+  );
+
   const championBanner = tour.finished
-    ? `<div style="margin:8px 0;padding:10px 12px;border-radius:8px;border:1.5px solid #ffd875;background:linear-gradient(135deg,rgba(245,158,11,0.2),rgba(14,165,233,0.14));">
-         <div style="font-size:13.5px;font-weight:900;color:#fde68a;">🏆 ${esc(tour.name)}冠军：${esc(tour.championTag)}！</div>
-         <div style="font-size:11.5px;color:#e2e8f0;margin-top:3px;">亚军：${esc(tour.runnerUpTag || '—')} ｜ 总决赛 FMVP：<strong>${esc(tour.fmvp?.ign || '—')}</strong></div>
-         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+    ? `<div class="em-golden-rain-banner">
+         <div class="em-rain-layer" aria-hidden="true">${confettiPieces}</div>
+         <div style="position:relative;z-index:2;display:flex;align-items:center;gap:10px;">
+           <div style="flex-shrink:0;">${trophySvg}</div>
+           <div style="min-width:0;flex:1;">
+             <div style="font-size:14px;font-weight:900;color:#f6e0a8;">
+               金色雨降落 · ${esc(tour.championTag)} 捧起 ${esc(tour.name)} 冠军奖杯！
+             </div>
+             <div style="font-size:11.5px;color:#e2e8f0;margin-top:3px;">
+               亚军：${esc(tour.runnerUpTag || '—')} ｜ 总决赛 FMVP：<strong style="color:#f6e0a8;">${esc(tour.fmvp?.ign || '—')}</strong>
+               ${isGoldenRoadChamp ? ' ｜ <strong style="color:#fde047;">👑 全年大满贯达成！</strong>' : ''}
+             </div>
+           </div>
+         </div>
+         <div style="position:relative;z-index:2;display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
            ${
              tour.pendingChampionSkins
                ? `<button class="em-btn em-btn-gold" style="flex:1;padding:7px;font-weight:900;" data-act="tour-open-skins">✨ 定制 S 赛冠军皮肤并发给正文 AI</button>`
@@ -169,6 +243,7 @@ export function renderActiveTournamentCard(app, world, { esc }) {
       </div>
       ${groupsHtml}
       ${swissHtml}
+      ${bracketTreeHtml}
       ${roundsHtml}
     </div>
   `;

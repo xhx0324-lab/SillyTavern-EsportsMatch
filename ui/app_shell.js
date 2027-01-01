@@ -2108,7 +2108,10 @@ export class EsportsMatchApp {
         </div>
 
         <div class="em-center-hdr">
-          <div class="em-meta-strip">📅 ${esc(mech.date)} · ${esc(this.config.tournament)} · ${esc(mech.seasonId)} · ${mech.banCountPerTeam * 2}-Ban</div>
+          <div class="em-meta-strip">
+            ${this.getStagePrestigeBadgeHtml()}
+            📅 ${esc(mech.date)} · ${esc(this.config.tournament)} · ${esc(mech.seasonId)} · ${mech.banCountPerTeam * 2}-Ban
+          </div>
           <div class="em-phase-title">${titles[this.stage] || ''}</div>
           <div class="em-toolbar-row" style="gap:5px;flex-wrap:wrap;justify-content:center;">
             <span class="em-score-pill">${esc(this.config.bo)} · 第 ${this.series.gameNum} 局｜${esc(this.config.blueTeamTag)} ${this.series.scoreBlue} : ${this.series.scoreRed} ${esc(this.config.redTeamTag)}${this.config.bo === 'BO5' && this.series.gameNum === 5 && (parseInt(String(this.config.seasonId || 'S15').replace(/\D/g, ''), 10) || 15) >= 2 ? ' · 🔥 战歌响起' : ''}</span>
@@ -2663,6 +2666,26 @@ export class EsportsMatchApp {
     `;
   }
 
+  getStagePrestigeTier() {
+    const tType = this.eraWorld?.tournament?.type || '';
+    if (tType === 'WORLDS') return 'worlds';
+    if (tType === 'MSI' || tType === 'FIRST_STAND') return 'msi';
+    if (tType === 'SPRING_PLAYOFFS' || tType === 'SUMMER_PLAYOFFS' || tType === 'DEMACIA_CUP') return 'playoffs';
+    const label = `${this.config?.tournament || ''} ${this.activeCoachMatch?.eventName || ''}`;
+    if (/全球总决赛|世界赛|Worlds|S\d+\s*决赛/i.test(label)) return 'worlds';
+    if (/MSI|季中冠军赛|先锋赛|First Stand|洲际赛/i.test(label)) return 'msi';
+    if (/季后赛|冒泡赛|德玛西亚杯|总决赛|半决赛/i.test(label)) return 'playoffs';
+    return 'regular';
+  }
+
+  getStagePrestigeBadgeHtml() {
+    const tier = this.getStagePrestigeTier();
+    if (tier === 'worlds') return `<span class="em-stage-prestige-pill">🏆 全球总决赛殿堂</span>`;
+    if (tier === 'msi') return `<span class="em-stage-prestige-pill">🌐 国际大赛舞台</span>`;
+    if (tier === 'playoffs') return `<span class="em-stage-prestige-pill">⚔️ 季后赛决战</span>`;
+    return '';
+  }
+
   render() {
     this.persistActiveMatchSnapshot();
     if (!this.shellEl) return;
@@ -2673,6 +2696,7 @@ export class EsportsMatchApp {
       this.overlayEl.classList.toggle('em-mode-wide', !isPhoneLayout);
     }
     this.shellEl.setAttribute('style', buildThemeCssVars(theme));
+    this.shellEl.setAttribute('data-stage-tier', this.getStagePrestigeTier());
     this.syncLegacyPhoneAvoidance();
 
     const isCoachMatchView = this.activeNavTab === 'MATCH' && Boolean(this.coachMatchSession) && !this.coachBpMode;

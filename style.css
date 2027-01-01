@@ -3732,3 +3732,283 @@
 .em-tour-road-chip.mine strong {
   color: #ffd875;
 }
+
+
+/* ===== V3.1 Wave 3 (BP-09)：全球总决赛官方转播「黑曜石 × 磨砂鎏金」视觉系统、横向签表树、金色雨与无障碍 ===== */
+.em-shell {
+  --em-obs-0: #060911;
+  --em-obs-1: #0b111e;
+  --em-obs-card: linear-gradient(180deg, rgba(14, 21, 36, 0.94) 0%, rgba(8, 13, 24, 0.96) 100%);
+  --em-gold-1: #f6e0a8;
+  --em-gold-2: #d4af63;
+  --em-gold-3: #8c6a2f;
+  --em-border-obs: rgba(212, 175, 99, 0.24);
+  --em-stage-accent: var(--em-theme-primary, #d4af63);
+  --em-stage-accent-2: var(--em-theme-secondary, #38bdf8);
+  font-feature-settings: "tnum" 1;
+}
+
+/* 等宽数据对齐（比分 / KDA / 经济差 / 积分榜 / 报价明细） */
+.em-score-pill,
+.em-v3-table,
+.em-v3-mini-stats,
+.em-tour-match-card,
+.em-tour-group-row,
+.em-tour-swiss-pill,
+.em-my5-cell,
+.em-bracket-score,
+.em-v3-bar-row {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 统一黑曜石磨砂卡片层次 + 俱乐部主题主色克制点睛 */
+.em-v3-card {
+  background: var(--em-obs-card);
+  border: 1px solid var(--em-border-obs);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(246, 224, 168, 0.08);
+  position: relative;
+}
+.em-v3-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--em-stage-accent, #d4af63), transparent);
+  opacity: 0.48;
+  pointer-events: none;
+}
+.em-v3-subtab.active,
+.em-v3-phone-dock-btn.active {
+  border-color: var(--em-stage-accent, #d4af63);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--em-stage-accent, #d4af63) 26%, transparent);
+}
+.em-btn-gold {
+  background: linear-gradient(135deg, #2d2312 0%, #4b3818 52%, #2c2110 100%);
+  border-color: var(--em-gold-2, #d4af63);
+  color: var(--em-gold-1, #f6e0a8);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(246, 224, 168, 0.25);
+}
+.em-btn-gold:hover:not(:disabled) {
+  border-color: var(--em-gold-1, #f6e0a8);
+  box-shadow: 0 4px 16px rgba(212, 175, 99, 0.32), inset 0 1px 0 rgba(255, 245, 214, 0.4);
+}
+
+/* 四档赛事舞台自动换装：常规赛 / 季后赛(银龙冰蓝) / MSI先锋赛(电光钴蓝) / 全球总决赛(黑曜石香槟金) */
+.em-shell[data-stage-tier="playoffs"] {
+  --em-stage-accent: #7dd3fc;
+  --em-stage-accent-2: #d4af63;
+}
+.em-shell[data-stage-tier="playoffs"] .em-v3-topbar,
+.em-shell[data-stage-tier="playoffs"] .em-top-broadcast {
+  background: linear-gradient(135deg, #091526 0%, #10243f 55%, #162033 100%);
+  border-bottom-color: rgba(125, 211, 252, 0.65);
+}
+.em-shell[data-stage-tier="msi"] {
+  --em-stage-accent: #38bdf8;
+  --em-stage-accent-2: #f6e0a8;
+}
+.em-shell[data-stage-tier="msi"] .em-v3-topbar,
+.em-shell[data-stage-tier="msi"] .em-top-broadcast {
+  background: linear-gradient(135deg, #071329 0%, #0d274d 50%, #1d2238 100%);
+  border-bottom-color: rgba(56, 189, 248, 0.78);
+}
+.em-shell[data-stage-tier="worlds"] {
+  --em-stage-accent: #f6e0a8;
+  --em-stage-accent-2: #d4af63;
+}
+.em-shell[data-stage-tier="worlds"] .em-v3-topbar,
+.em-shell[data-stage-tier="worlds"] .em-top-broadcast {
+  background: linear-gradient(135deg, #07080d 0%, #1b150b 48%, #0b0d14 100%);
+  border-bottom: 2px solid #d4af63;
+  box-shadow: 0 4px 22px rgba(212, 175, 99, 0.22);
+}
+.em-stage-prestige-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  border: 1px solid rgba(246, 224, 168, 0.65);
+  background: linear-gradient(135deg, rgba(212, 175, 99, 0.24), rgba(14, 21, 36, 0.9));
+  color: #f6e0a8;
+}
+.em-shell[data-stage-tier="playoffs"] .em-stage-prestige-pill {
+  border-color: rgba(125, 211, 252, 0.65);
+  color: #bae6fd;
+}
+.em-shell[data-stage-tier="msi"] .em-stage-prestige-pill {
+  border-color: rgba(56, 189, 248, 0.75);
+  color: #7dd3fc;
+}
+
+/* 横向职业转播级淘汰赛签表树（桌面端横向晋级，手机窄屏丝滑横滑） */
+.em-bracket-scroll {
+  overflow-x: auto;
+  padding: 6px 2px 8px;
+  margin-top: 6px;
+  -webkit-overflow-scrolling: touch;
+}
+.em-bracket-tree {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  min-width: max-content;
+}
+.em-bracket-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 8px;
+  min-width: 192px;
+  max-width: 224px;
+  position: relative;
+}
+.em-bracket-col-hdr {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #f6e0a8;
+  text-align: center;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(212, 175, 99, 0.12);
+  border: 1px solid rgba(212, 175, 99, 0.3);
+  margin-bottom: 2px;
+}
+.em-bracket-node {
+  position: relative;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(13, 21, 37, 0.96), rgba(8, 13, 24, 0.98));
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.em-bracket-node.mine {
+  border-color: rgba(246, 224, 168, 0.78);
+  box-shadow: 0 0 14px rgba(212, 175, 99, 0.22);
+}
+.em-bracket-col:not(:last-child) .em-bracket-node::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -14px;
+  width: 14px;
+  height: 1.5px;
+  background: linear-gradient(90deg, rgba(212, 175, 99, 0.55), rgba(212, 175, 99, 0.2));
+  pointer-events: none;
+}
+.em-bracket-team-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  color: #cbd5e1;
+}
+.em-bracket-team-row + .em-bracket-team-row {
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  margin-top: 2px;
+  padding-top: 3px;
+}
+.em-bracket-team-row.winner {
+  color: #f6e0a8;
+  font-weight: 900;
+  background: rgba(212, 175, 99, 0.12);
+}
+.em-bracket-score {
+  font-size: 11.5px;
+  font-weight: 900;
+  min-width: 14px;
+  text-align: right;
+}
+.em-bracket-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.18);
+  flex-wrap: wrap;
+}
+.em-bracket-podium {
+  min-width: 148px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(212, 175, 99, 0.45);
+  background: radial-gradient(circle at 50% 25%, rgba(212, 175, 99, 0.18), rgba(7, 11, 20, 0.96));
+  text-align: center;
+}
+
+/* 夺冠「金色雨」轻量纯 CSS 庆典横幅 */
+@keyframes emGoldRainFall {
+  0% { transform: translateY(-16px) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.95; }
+  85% { opacity: 0.85; }
+  100% { transform: translateY(115px) rotate(220deg); opacity: 0; }
+}
+.em-golden-rain-banner {
+  position: relative;
+  overflow: hidden;
+  margin: 8px 0;
+  padding: 13px 14px;
+  border-radius: 9px;
+  border: 1.5px solid #e6c677;
+  background: radial-gradient(circle at 18% 15%, rgba(246, 224, 168, 0.24), rgba(14, 18, 30, 0.96) 65%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 22px rgba(212, 175, 99, 0.24);
+}
+.em-rain-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.em-rain-confetti {
+  position: absolute;
+  top: -12px;
+  width: 5px;
+  height: 11px;
+  border-radius: 1.5px;
+  background: linear-gradient(180deg, #fff4d2, #d4af63);
+  opacity: 0.85;
+  animation: emGoldRainFall 3.2s linear infinite;
+}
+
+/* 键盘焦点无障碍描边 + 减少动画降级 + 手机触控高度 */
+.em-shell .em-btn:focus-visible,
+.em-shell .em-v3-nav-btn:focus-visible,
+.em-shell .em-v3-subtab:focus-visible,
+.em-shell .em-tactic-card:focus-visible,
+.em-shell select:focus-visible,
+.em-shell input:focus-visible {
+  outline: 2px solid #f6e0a8;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .em-rain-confetti,
+  .em-danmaku-fly,
+  .em-clash-modal,
+  .em-bt-hero,
+  .em-launcher {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 900px) {
+  .em-v3-phone-dock-btn,
+  .em-v3-subtab {
+    min-height: 36px;
+  }
+  .em-v3-card .em-btn-gold {
+    min-height: 40px;
+  }
+}
