@@ -127,6 +127,8 @@ import {
   simulateOwnerOrdinaryMatches,
   settleOwnerSeasonFinance,
   transitionToOwnerMode,
+  estimateClubAcquisitionPrice,
+  getMinOwnerThresholdForEra,
 } from '../engine/owner_engine.js';
 import {
   renderUnifiedTerminalView,
@@ -497,7 +499,7 @@ test('BP-03(1): 悬浮球小手机统一主页 + 共通子页合并 + 自动身�
 
   mockApp.phoneSubTab = 'career';
   const careerHtml = renderUnifiedTerminalView(mockApp);
-  assert.ok(careerHtml.includes('收购 / 自建俱乐部转老板') && careerHtml.includes('30 秒自建全新俱乐部'));
+  assert.ok(careerHtml.includes('收购 / 自建俱乐部转老板') && careerHtml.includes('owner-open-custom-club') && careerHtml.includes('严禁个人无门槛贷款买队'));
 
   // 2) 选手身份下：共通「战队页」仍可看首发替补，但教练操作按钮自动灰锁！
   const wPlayer = createEraWorld({
@@ -1295,7 +1297,11 @@ test('BP-05(2): 老板模式五收五支/赞助对赌/5人青训二队/115名帅
     startSeason: 'S14', mode: 'player', userClubTag: 'BLG', userName: '星辰',
     familyBackground: 'tycoon', db, seasons, milestones, rookieClasses, regionalEraClubs, seed: 1234,
   });
-  const transRes = transitionToOwnerMode(oldPlayerWorld, { action: 'acquire', targetClubTag: 'BLG', allowFinanceGap: true, db });
+  const blockedLoanRes = transitionToOwnerMode(oldPlayerWorld, { action: 'acquire', targetClubTag: 'BLG', allowFinanceGap: true, db });
+  assert.equal(blockedLoanRes.ok, false, '选手严禁靠个人贷款 0 首付买俱乐部');
+  assert.equal(blockedLoanRes.reason, 'INSUFFICIENT_WEALTH');
+  oldPlayerWorld.userCareer.personalWealth = estimateClubAcquisitionPrice(oldPlayerWorld, 'BLG', { action: 'acquire' }).totalPrice + 500;
+  const transRes = transitionToOwnerMode(oldPlayerWorld, { action: 'acquire', targetClubTag: 'BLG', db });
   assert.equal(transRes.ok, true);
   assert.equal(oldPlayerWorld.meta.mode, 'owner');
 
@@ -2156,7 +2162,8 @@ test('BP-05(10): 三轮全量架构复查 3 批收口门禁（45国籍/S16+S8+20
     userClubTag: 'BLG', userName: '转老板选手',
     seasons, db, milestones, rookieClasses: rookies, regionalEraClubs, seed: 20261004,
   });
-  plW.userCareer.personalWealth = 9000;
+  const tesPrice = estimateClubAcquisitionPrice(plW, 'TES', { action: 'acquire' }).totalPrice;
+  plW.userCareer.personalWealth = tesPrice + 4000;
   const trRes = transitionToOwnerMode(plW, { action: 'acquire', targetClubTag: 'TES', capitalBackground: 'industrial', db });
   assert.equal(trRes.ok, true);
   assert.ok(plW.schedule.some((m) => !m.played && m.isUserMatch && (m.blueTag === 'TES' || m.redTag === 'TES')), '转型收购 TES 后赛程归属必须切换至 TES');
@@ -2991,4 +2998,174 @@ test('BP-06: V3.1 Wave 1 体验与剧情双精修回归（独立模块 shop_pane
     globalThis.window = origWin;
     globalThis.localStorage = origLS;
   }
+});
+
+test('BP-07: 社区深度源码拆解与老板收购经济全套回归（选手死锁/35m非法远古龙/巨星光环/身份证崩盘/4换1假加时/禁贷买队动态估值/BP流程轴与克制/免费饰品/AI自动出装/自定义波次打法）', async () => {
+  const { createSimState, stepSimNode, canElderDragonSpawn, setProtagonistTrinket, TRINKET_OPTIONS } = await import('../engine/sim_engine.js');
+  const { detectTeamCombos, evaluateDraftMatchupCounters } = await import('../engine/tactics_engine.js');
+  const { createBpState, applyBpAction, swapPickRoles } = await import('../engine/bp_engine.js');
+  const { ROLES, resolveSeasonMechanics } = await import('../engine/match_rules.js');
+  const { compileBpDirective, compileStageDirective, compileMatchDirective } = await import('../engine/report_compiler.js');
+  const champsRaw = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/champions.json'), 'utf8'));
+  const champsById = Object.fromEntries(champsRaw.map((c) => [c.id, c]));
+
+  // 1) 纯选手模式打完本赛段个人场次（nextMatch === null）主页与赛程页必须提供结算推进按钮，彻底根治卡死！
+  const pWorld = createEraWorld({
+    startSeason: 'S15', mode: 'player', userClubTag: 'BLG', userName: '小飞',
+    db, seasons, milestones, rookieClasses, regionalEraClubs, seed: 20270101,
+  });
+  for (const m of pWorld.schedule) {
+    if (m.isUserMatch) m.played = true;
+  }
+  const fakeApp = {
+    eraWorld: pWorld,
+    phoneSubTab: 'profile',
+    config: { seasonId: 'S15' },
+    ctx: { teamTag: 'BLG', playerName: '小飞' },
+    esportsDb: db,
+    seasons,
+    clubThemes,
+    musicPlayer: new TerminalMusicPlayer(),
+    emAsset: (p) => `assets/em/${p}`,
+  };
+  const homeDeadlockHtml = renderUnifiedTerminalView(fakeApp);
+  assert.ok(homeDeadlockHtml.includes('data-act="coach-advance-day"'), '纯选手打完个人场次后主页必须显示结算推进按钮，绝不卡死！');
+  fakeApp.phoneSubTab = 'schedule';
+  const schedDeadlockHtml = renderUnifiedTerminalView(fakeApp);
+  assert.ok(schedDeadlockHtml.includes('data-act="coach-advance-day"'), '赛程页在待打赛程为 0 时也必须提供一键结算推进按钮');
+  fakeApp.phoneSubTab = 'club';
+  const clubSymmetryHtml = renderUnifiedTerminalView(fakeApp);
+  assert.ok(clubSymmetryHtml.includes('选手模式双方均无额外赛训差') && clubSymmetryHtml.includes('对方 AI 战队同样吃不到任何额外赛训加成'), '选手模式战队页必须明确澄清赛训对称公平');
+
+  // 2) 禁止选手/教练个人贷款买队 + S1–S16 年代 × 赛区 × 俱乐部体量动态估值
+  const wS2 = createEraWorld({ startSeason: 'S2', mode: 'player', userClubTag: 'WE', userName: '老兵', db, seasons, milestones, rookieClasses, regionalEraClubs, seed: 11 });
+  const wS5 = createEraWorld({ startSeason: 'S5', mode: 'player', userClubTag: 'EDG', userName: '老兵', db, seasons, milestones, rookieClasses, regionalEraClubs, seed: 12 });
+  const wS12 = createEraWorld({ startSeason: 'S12', mode: 'player', userClubTag: 'JDG', userName: '老兵', db, seasons, milestones, rookieClasses, regionalEraClubs, seed: 13 });
+  const wS15 = createEraWorld({ startSeason: 'S15', mode: 'player', userClubTag: 'BLG', userName: '老兵', db, seasons, milestones, rookieClasses, regionalEraClubs, seed: 14 });
+  const pS2 = estimateClubAcquisitionPrice(wS2, 'WE', { action: 'acquire' });
+  const pS5 = estimateClubAcquisitionPrice(wS5, 'EDG', { action: 'acquire' });
+  const pS12 = estimateClubAcquisitionPrice(wS12, 'JDG', { action: 'acquire' });
+  const pS15Top = estimateClubAcquisitionPrice(wS15, 'BLG', { action: 'acquire' });
+  const pS15Low = estimateClubAcquisitionPrice(wS15, 'UP', { action: 'acquire' });
+  assert.ok(pS2.totalPrice < 1200, `S2 网吧豪门收购价应远低于千万级，实得 ${pS2.totalPrice}万`);
+  assert.ok(pS5.totalPrice > pS2.totalPrice * 4, 'S5 直播烧钱期价格必须远高于 S2');
+  assert.ok(pS12.totalPrice > 15000, `S12 联盟化巅峰期顶级豪门收购价应达 1.5 亿以上，实得 ${pS12.totalPrice}万`);
+  assert.ok(pS15Top.totalPrice > pS15Low.totalPrice * 1.4, `S15 顶级豪门(${pS15Top.totalPrice}万)必须显著贵于下游队(${pS15Low.totalPrice}万)`);
+  assert.ok(getMinOwnerThresholdForEra(wS2) < 500 && getMinOwnerThresholdForEra(wS12) >= 7500, '时代门槛必须随年份动态变化，绝不写死 5000 万');
+  wS12.userCareer.personalWealth = 500;
+  const noLoanAcq = transitionToOwnerMode(wS12, { action: 'acquire', targetClubTag: 'JDG', allowFinanceGap: true, db });
+  assert.equal(noLoanAcq.ok, false, '选手/教练个人存款不足时严禁贷款收购俱乐部');
+  const noLoanFound = transitionToOwnerMode(wS12, { action: 'found', customClubPayload: { tag: 'STAR', name: '星耀' }, allowFinanceGap: true, db });
+  assert.equal(noLoanFound.ok, false, '选手/教练个人存款不足时严禁贷款自建俱乐部');
+
+  // 3) 35 分钟远古龙严格受龙魂前提约束（S10+ 2v2 小龙绝不刷非法远古龙；4 龙龙魂后才刷；S8 无龙魂时代允许 35m 刷）
+  const mkPl = (role, ign, champId, ovr, isProtag = false) => ({
+    role, ign, fullName: ign, champId, champName: champsById[champId]?.name || champId,
+    champArchetype: champsById[champId]?.archetype || 'balanced', ovr, condition: 95, morale: 0, proficiency: 90, isProtagonist: isProtag,
+    ability: { 操作: ovr, 意识: ovr, 团战: ovr, 对线: ovr, 发育: ovr, 反应: ovr, 进攻: ovr, 防守: ovr, 沟通: ovr, 适应: ovr },
+  });
+  const s14Sim = createSimState({
+    matchMeta: { tournament: '2024 S14 全球总决赛', round: '决赛', bo: 'BO5', blueTag: 'BLG', redTag: 'T1' },
+    mechanics: resolveSeasonMechanics('S14', '2024-11-02'),
+    userSide: 'BLUE', userRole: 'TOP', realismMode: 'REALISTIC',
+    bluePlayers: [mkPl('TOP', 'Bin', 'Gnar', 94, true), mkPl('JUG', 'Xun', 'Skarner', 91), mkPl('MID', 'knight', 'Sylas', 95), mkPl('ADC', 'Elk', 'Varus', 93), mkPl('SUP', 'ON', 'Rell', 91)],
+    redPlayers: [mkPl('TOP', 'Zeus', 'Gragas', 94), mkPl('JUG', 'Oner', 'Vi', 93), mkPl('MID', 'Faker', 'Orianna', 95), mkPl('ADC', 'Gumayusi', 'Ashe', 95), mkPl('SUP', 'Keria', 'Renata', 96)],
+    seed: 20270102,
+  });
+  s14Sim.teams.BLUE.dragons = 2;
+  s14Sim.teams.RED.dragons = 2;
+  assert.equal(canElderDragonSpawn(s14Sim), false, 'S14 双方各 2 条小龙未出龙魂时绝不允许刷新远古巨龙！');
+  s14Sim.nodeIndex = 10; // 直接定位 FINAL_2 (35m)
+  stepSimNode(s14Sim, 'ALL_IN_ENGAGE', {}, '这波我绕后TP切敌方双C并卡住河道地形');
+  assert.equal((s14Sim.teams.BLUE.elders || 0) + (s14Sim.teams.RED.elders || 0), 0, 'S14 2v2 小龙打完 35m FINAL_2 绝对不可凭空多出远古巨龙！');
+  assert.equal(s14Sim.events[0].customWaveNote, '这波我绕后TP切敌方双C并卡住河道地形', '自定义波次打法必须写入 eventRecord');
+  const stageReport = compileStageDirective({ sim: s14Sim, stageIndex: 0, promptStyle: 'realistic' });
+  assert.ok(stageReport.includes('这波我绕后TP切敌方双C并卡住河道地形'), '阶段战报必须原样带出玩家自定义波次打法');
+  s14Sim.teams.BLUE.dragons = 4;
+  assert.equal(canElderDragonSpawn(s14Sim), true, 'S14 集齐 4 条小龙锁龙魂后允许刷新远古巨龙');
+  const s8Sim = createSimState({
+    matchMeta: { tournament: '2018 S8', round: '决赛', bo: 'BO5', blueTag: 'IG', redTag: 'FNC' },
+    mechanics: resolveSeasonMechanics('S8', '2018-11-03'),
+    userSide: 'BLUE', userRole: 'TOP', realismMode: 'REALISTIC',
+    bluePlayers: ROLES.map((r) => mkPl(r, `IG_${r}`, 'Orianna', 90, r === 'TOP')),
+    redPlayers: ROLES.map((r) => mkPl(r, `FNC_${r}`, 'Ashe', 88)),
+    seed: 20270103,
+  });
+  assert.equal(canElderDragonSpawn(s8Sim), true, 'S8 龙魂机制前 35 分钟允许直接刷远古巨龙');
+
+  // 4) 严防「看身份证判崩盘」：Keria(96) vs ON(91) 和平 0/0/0 补刀 80G 差，绝不判 RED_CRUSH / BLUE_CRUSH！
+  const peaceSim = createSimState({
+    matchMeta: { tournament: '2024 S14', round: '决赛', bo: 'BO5', blueTag: 'T1', redTag: 'BLG' },
+    mechanics: resolveSeasonMechanics('S14', '2024-11-02'),
+    userSide: 'RED', userRole: 'SUP', realismMode: 'REALISTIC',
+    bluePlayers: [mkPl('TOP', 'Zeus', 'Gnar', 94), mkPl('JUG', 'Oner', 'Vi', 93), mkPl('MID', 'Faker', 'Orianna', 95), mkPl('ADC', 'Gumayusi', 'Ashe', 95), mkPl('SUP', 'Keria', 'Renata', 96)],
+    redPlayers: [mkPl('TOP', 'Bin', 'Gnar', 94), mkPl('JUG', 'Xun', 'Skarner', 91), mkPl('MID', 'knight', 'Sylas', 95), mkPl('ADC', 'Elk', 'Varus', 93), mkPl('SUP', 'ON', 'Rell', 91, true)],
+    seed: 20270104,
+  });
+  for (let w = 0; w < 2; w++) {
+    stepSimNode(peaceSim, 'SAFE_FARM');
+  }
+  const supBlue = peaceSim.teams.BLUE.players[4];
+  const supRed = peaceSim.teams.RED.players[4];
+  if (supBlue.k === 0 && supRed.d === 0 && Math.abs(supBlue.gold - supRed.gold) < 350) {
+    assert.notEqual(peaceSim.laneStates.SUP.status, 'BLUE_CRUSH', '双方辅助 0/0/0 经济差<350G 绝不能被系统凭身份证判成崩盘！');
+  }
+
+  // 5) 94+ 巨星光环防膨胀回归：S15 Gen.G(均分94.4) vs BLG(均分92.2) 实测 80 局，绝不再出现 96.5% 屠杀！
+  let gengWins = 0;
+  for (let i = 0; i < 80; i++) {
+    const gSim = createSimState({
+      matchMeta: { tournament: '2025 S15', round: 'MSI', bo: 'BO5', blueTag: 'GEN', redTag: 'BLG' },
+      mechanics: resolveSeasonMechanics('S15', '2025-07-10'),
+      userSide: 'RED', userRole: 'MID', realismMode: 'REALISTIC',
+      bluePlayers: [mkPl('TOP', 'Kiin', 'KSante', 94), mkPl('JUG', 'Canyon', 'Nidalee', 95), mkPl('MID', 'Chovy', 'Azir', 96), mkPl('ADC', 'Ruler', 'Varus', 95), mkPl('SUP', 'Duro', 'Rell', 92)],
+      redPlayers: [mkPl('TOP', 'Bin', 'Gnar', 94), mkPl('JUG', 'Wei', 'Skarner', 91), mkPl('MID', 'knight', 'Orianna', 94, true), mkPl('ADC', 'Elk', 'Ashe', 93), mkPl('SUP', 'ON', 'Rakan', 89)],
+      seed: 9000 + i * 37,
+    });
+    gSim.isCoachWatchMode = true;
+    while (!gSim.finished && gSim.nodeIndex < gSim.nodes.length) {
+      stepSimNode(gSim, gSim.nodes[gSim.nodeIndex].choices[0].id);
+    }
+    if (gSim.winner === 'BLUE') gengWins += 1;
+  }
+  assert.ok(gengWins < 70, `S15 Gen.G vs BLG 80局胜率应回归真实强强对话区间（<87.5%，而非旧版 96.5% 屠杀），实得 ${gengWins}/80 (${((gengWins / 80) * 100).toFixed(1)}%)`);
+
+  // 6) BP 羁绊升级（韦鲁斯+寒冰双射手、发条+芮尔带球进场）+ 对位克制（塞拉斯偷大、蔚锁发条）+ BP 逐手流程轴战报
+  const combos1 = detectTeamCombos([{ champId: 'Varus' }, { champId: 'Ashe' }, { champId: 'Gnar' }, { champId: 'Orianna' }, { champId: 'Rell' }]);
+  assert.ok(combos1.some((c) => c.id === 'double_marksman'), '韦鲁斯 + 寒冰必须被识别为双射手体系！');
+  assert.ok(combos1.some((c) => c.id === 'ball_delivery'), '发条 + 芮尔必须被识别为经典带球进场！');
+  const cntEval = evaluateDraftMatchupCounters(
+    [{ champId: 'Sylas' }, { champId: 'Vi' }],
+    [{ champId: 'Orianna' }, { champId: 'Rell' }],
+    champsById
+  );
+  assert.ok(cntEval.counters.some((c) => c.id === 'sylas_ult_feast'), '必须识别塞拉斯偷发条/芮尔大招');
+  assert.ok(cntEval.counters.some((c) => c.id === 'lock_immobile_carry'), '必须识别蔚强锁无位移法师发条');
+
+  const bp = createBpState({
+    banCountPerTeam: 5, seasonNum: 15, userSide: 'BLUE',
+    blueTeam: { tag: 'BLG', players: ROLES.map((r) => ({ role: r, ign: `BLG_${r}` })) },
+    redTeam: { tag: 'T1', players: ROLES.map((r) => ({ role: r, ign: `T1_${r}` })) },
+  });
+  const seqChamps = ['Aatrox', 'KSante', 'Azir', 'Maokai', 'Sejuani', 'Kalista', 'Jayce', 'Orianna', 'Rell', 'Varus', 'Ashe', 'Vi', 'Renata', 'Rakan', 'Nautilus', 'Gnar', 'Gragas', 'Sylas', 'Skarner', 'Jinx'];
+  for (const cid of seqChamps) applyBpAction(bp, cid, champsById);
+  swapPickRoles(bp, 'BLUE', 'TOP', 'MID'); // 制造摇摆换位
+  const bpText = compileBpDirective({
+    bp, loadouts: { BLUE: {}, RED: {} },
+    matchMeta: { tournament: '2025 MSI', round: '第 1 局', bo: 'BO5', blueTag: 'BLG', redTag: 'T1' },
+    mechanics: resolveSeasonMechanics('S15', '2025-07-10'),
+    championsById: champsById,
+    promptStyle: 'realistic',
+  });
+  assert.ok(bpText.includes('BP 逐手博弈流程') && bpText.includes('蓝色方一抢') && bpText.includes('摇摆落位'), 'BP 战报必须自动包含逐手流程轴、一抢与摇摆换位标注');
+  assert.ok(bpText.includes('经典带球进场') && bpText.includes('塞拉斯偷大天堂'), 'BP 战报必须自动输出阵容联动与对位克制看点');
+
+  // 7) 免费独立饰品格（黄眼/红扫/蓝眼）
+  assert.equal(s14Sim.shop.trinket, 'YELLOW_WARD', '开局默认免费携带黄饰品假眼');
+  const tkRes = setProtagonistTrinket(s14Sim, 'ORACLE_LENS');
+  assert.equal(tkRes.ok, true);
+  assert.equal(s14Sim.shop.trinket, 'ORACLE_LENS');
+  assert.ok(TRINKET_OPTIONS.FARSIGHT && TRINKET_OPTIONS.YELLOW_WARD);
+  const fullMatchText = compileMatchDirective({ sim: s14Sim, promptStyle: 'realistic' });
+  assert.ok(fullMatchText.includes('这波我绕后TP切敌方双C并卡住河道地形'), '终局完整战报也必须保留玩家波次自定义打法');
 });

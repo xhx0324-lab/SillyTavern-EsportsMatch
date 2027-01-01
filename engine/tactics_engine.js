@@ -24,22 +24,63 @@ export const STAT_MONSTER_IDS = new Set([
   'Ahri', 'Orianna', 'LeeSin', 'Smolder', 'Aurora', 'Mel', 'Yone', 'Akali', 'Jax', 'Rumble',
 ]);
 
-// 经典赛场搭配组合（Combo 羁绊）
+// 通用射手标签池（彻底修复“韦鲁斯+寒冰 / 卡莉斯塔+寒冰 / 女警+寒冰”不被识别为双射手体系的硬编码漏洞！）
+export const MARKSMAN_IDS = new Set([
+  'Ashe', 'Varus', 'Caitlyn', 'Kalista', 'Tristana', 'Corki', 'Lucian', 'Jinx',
+  'Aphelios', 'Kaisa', 'Xayah', 'Zeri', 'Ezreal', 'Jhin', 'Sivir', 'Draven',
+  'KogMaw', 'Smolder', 'Senna', 'Vayne', 'MissFortune', 'Kindred', 'Akshan',
+  'Twitch', 'Quinn', 'Yunara', 'Samira', 'Nilah', 'Graves',
+]);
+
+// 发条“带球进场”通用突进前排池（补齐芮尔、盲僧、猴子、青钢影、猪妹、纳尔、扎克、蝎子、泰坦等全部经典进场配合！）
+export const BALL_DELIVERY_IDS = new Set([
+  'JarvanIV', 'Nocturne', 'Malphite', 'Vi', 'Rakan', 'Rell', 'LeeSin', 'MonkeyKing',
+  'Wukong', 'Camille', 'Sejuani', 'Zac', 'Gnar', 'Alistar', 'Nautilus', 'Hecarim',
+  'Maokai', 'Skarner', 'Ambessa', 'Diana', 'XinZhao', 'Pantheon', 'Leona',
+]);
+
+// 塞拉斯“高价值偷大”目标池
+const SYLAS_PRIME_ULTS = new Set([
+  'Orianna', 'Rell', 'Malphite', 'Alistar', 'Gnar', 'Amumu', 'Maokai', 'Neeko',
+  'Swain', 'Ashe', 'Sejuani', 'Azir', 'Rumble', 'Leona', 'Rakan', 'Skarner',
+  'Kennen', 'Fiddlesticks', 'Bard', 'Renata', 'Taric', 'Diana', 'Ornn',
+]);
+
+// 强锁头突进点杀手 vs 无位移核心脆皮池
+const POINT_CLICK_LOCK_IDS = new Set(['Vi', 'Nocturne', 'Nautilus', 'Camille', 'Malzahar', 'Lissandra']);
+const IMMOBILE_CARRY_IDS = new Set([
+  'Orianna', 'Syndra', 'Viktor', 'Varus', 'Jinx', 'Aphelios', 'Ashe', 'KogMaw',
+  'Hwei', 'Cassiopeia', 'Taliyah', 'Jhin', 'MissFortune', 'Velkoz', 'Xerath', 'Anivia', 'Senna',
+]);
+const HEAVY_DASH_IDS = new Set([
+  'LeeSin', 'Rell', 'Rakan', 'Lucian', 'Tristana', 'Kaisa', 'Jax', 'Camille',
+  'Renekton', 'Akali', 'Ahri', 'Leblanc', 'Vi', 'Ambessa', 'KSante', 'Yone', 'Yasuo', 'Irelia', 'Zeri', 'Pyke',
+]);
+
+// 经典赛场搭配组合（标签驱动 + 专属体系双轨制）
 export const CLASSIC_COMBOS = [
   {
     id: 'xayah_rakan',
     name: '霞洛双飞',
     desc: '下路默契开团与反手拉扯拉满',
     match: (ids) => ids.has('Xayah') && ids.has('Rakan'),
-    bonus: 3.5,
+    bonus: 2.8,
     phase: 'ALL',
   },
   {
     id: 'lucian_nami',
     name: '卢娜组合',
     desc: '前中期下路极强对线压制与爆发',
-    match: (ids) => ids.has('Lucian') && ids.has('Nami'),
-    bonus: 3.5,
+    match: (ids) => ids.has('Lucian') && (ids.has('Nami') || ids.has('Milio')),
+    bonus: 2.8,
+    phase: 'EARLY',
+  },
+  {
+    id: 'caitlyn_lane_bully',
+    name: '女警长手压线组合',
+    desc: '超远射程配合控制/消耗软辅持续压塔吃镀层，牢牢锁死下半区线权',
+    match: (ids) => ids.has('Caitlyn') && (ids.has('Lux') || ids.has('Karma') || ids.has('Morgana') || ids.has('Ashe') || ids.has('Heimerdinger') || ids.has('Varus')),
+    bonus: 2.6,
     phase: 'EARLY',
   },
   {
@@ -47,15 +88,15 @@ export const CLASSIC_COMBOS = [
     name: '泽丽软辅体系',
     desc: '中后期团战无限拉扯接管收割',
     match: (ids) => ids.has('Zeri') && (ids.has('Yuumi') || ids.has('Lulu') || ids.has('Milio')),
-    bonus: 3.5,
+    bonus: 2.8,
     phase: 'LATE',
   },
   {
     id: 'ball_delivery',
     name: '经典带球进场',
-    desc: '发条大招配合突进前排毁天灭地',
-    match: (ids) => ids.has('Orianna') && (ids.has('JarvanIV') || ids.has('Nocturne') || ids.has('Malphite') || ids.has('Vi') || ids.has('Rakan')),
-    bonus: 4.0,
+    desc: '发条魔偶绑定突进前排强开进场，拉扯瞬间引爆毁天灭地团战',
+    match: (ids) => ids.has('Orianna') && [...ids].some((id) => BALL_DELIVERY_IDS.has(id)),
+    bonus: 3.0,
     phase: 'TEAMFIGHT',
   },
   {
@@ -63,15 +104,15 @@ export const CLASSIC_COMBOS = [
     name: '全球流双飞抓边',
     desc: '中期超远距离多打少瞬间形成包夹',
     match: (ids) => [ids.has('TwistedFate'), ids.has('Nocturne'), ids.has('Taliyah'), ids.has('Pantheon'), ids.has('Galio'), ids.has('Shen')].filter(Boolean).length >= 2,
-    bonus: 3.5,
+    bonus: 2.8,
     phase: 'MID',
   },
   {
     id: 'knockup_chain',
     name: '击飞接大毁灭链',
     desc: '多段击飞配合亚索/永恩瞬间蒸发后排',
-    match: (ids) => (ids.has('Yasuo') || ids.has('Yone')) && (ids.has('Malphite') || ids.has('Diana') || ids.has('Gragas') || ids.has('LeeSin') || ids.has('Rakan') || ids.has('Alistar')),
-    bonus: 3.5,
+    match: (ids) => (ids.has('Yasuo') || ids.has('Yone')) && (ids.has('Malphite') || ids.has('Diana') || ids.has('Gragas') || ids.has('LeeSin') || ids.has('Rakan') || ids.has('Alistar') || ids.has('Rell') || ids.has('Nautilus')),
+    bonus: 2.8,
     phase: 'TEAMFIGHT',
   },
   {
@@ -79,18 +120,86 @@ export const CLASSIC_COMBOS = [
     name: '四保一大核',
     desc: '后期团战极限保护超级大核输出',
     match: (ids) => (ids.has('Jinx') || ids.has('Aphelios') || ids.has('KogMaw') || ids.has('Smolder')) && (ids.has('Lulu') || ids.has('Milio') || ids.has('Braum') || ids.has('TahmKench')),
-    bonus: 3.5,
+    bonus: 2.8,
     phase: 'LATE',
   },
   {
     id: 'double_marksman',
     name: '双射手推塔推进',
-    desc: '前中期线权拉满，速推外塔滚雪球',
-    match: (ids) => (ids.has('Tristana') || ids.has('Corki') || ids.has('Lucian')) && (ids.has('Varus') || ids.has('Caitlyn') || ids.has('Ashe') || ids.has('Kalista')),
-    bonus: 3.0,
+    desc: '双射手体系提供超强线权、推塔与河道阵地拉扯压制力',
+    match: (ids) => [...ids].filter((id) => MARKSMAN_IDS.has(id)).length >= 2,
+    bonus: 2.6,
     phase: 'EARLY',
   },
+  {
+    id: 'river_zoning_frontline',
+    name: '河道阵地争夺体系',
+    desc: '纳尔/兰博/沙皇强地形控制护航长手核心，龙坑河道阵地拉扯优势明显',
+    match: (ids) => (ids.has('Gnar') || ids.has('Rumble') || ids.has('Azir')) && ([...ids].filter((id) => MARKSMAN_IDS.has(id)).length >= 2 || ids.has('Orianna') || ids.has('Varus') || ids.has('Jinx') || ids.has('Caitlyn')),
+    bonus: 2.2,
+    phase: 'MID',
+  },
 ];
+
+/**
+ * 细粒度 BP 对位克制与联动分析（塞拉斯偷大 / 蔚梦魇锁无位移核心 / 波比岩雀反突进 / 女警长手压线等）
+ */
+export function evaluateDraftMatchupCounters(myPlayers = [], enemyPlayers = [], championsById = null) {
+  const myIds = new Set((myPlayers || []).map((p) => (typeof p === 'string' ? p : p?.champId)).filter(Boolean));
+  const enIds = new Set((enemyPlayers || []).map((p) => (typeof p === 'string' ? p : p?.champId)).filter(Boolean));
+  if (!myIds.size || !enIds.size) return { bonus: 0, counters: [] };
+  const cName = (id) => championsById?.[id]?.name || id;
+  const counters = [];
+
+  if (myIds.has('Sylas')) {
+    const juicyUlts = [...enIds].filter((id) => SYLAS_PRIME_ULTS.has(id));
+    if (juicyUlts.length >= 2) {
+      counters.push({
+        id: 'sylas_ult_feast',
+        phase: 'TEAMFIGHT',
+        bonus: 1.4,
+        label: `塞拉斯偷大天堂（可针对性窃取 ${juicyUlts.slice(0, 3).map(cName).join('、')} 关键团战大招）`,
+      });
+    }
+  }
+
+  const myLockers = [...myIds].filter((id) => POINT_CLICK_LOCK_IDS.has(id));
+  const enImmobile = [...enIds].filter((id) => IMMOBILE_CARRY_IDS.has(id));
+  if (myLockers.length >= 1 && enImmobile.length >= 1) {
+    counters.push({
+      id: 'lock_immobile_carry',
+      phase: 'MID',
+      bonus: 1.2,
+      label: `${myLockers.slice(0, 2).map(cName).join('/')}强开锁头针对敌方无位移核心（${enImmobile.slice(0, 2).map(cName).join('、')}）`,
+    });
+  }
+
+  const myAntiDash = [...myIds].filter((id) => id === 'Poppy' || id === 'Taliyah' || id === 'Cassiopeia');
+  const enDashers = [...enIds].filter((id) => HEAVY_DASH_IDS.has(id));
+  if (myAntiDash.length >= 1 && enDashers.length >= 2) {
+    counters.push({
+      id: 'anti_dash_counter',
+      phase: 'TEAMFIGHT',
+      bonus: 1.2,
+      label: `${myAntiDash.map(cName).join('/')}天然反制敌方多位移突进（${enDashers.slice(0, 3).map(cName).join('、')}）`,
+    });
+  }
+
+  if (myIds.has('Caitlyn') && (myIds.has('Lux') || myIds.has('Karma') || myIds.has('Morgana') || myIds.has('Ashe'))) {
+    const enHasShortBot = enIds.has('Kaisa') || enIds.has('Lucian') || enIds.has('Samira') || enIds.has('Vayne') || enIds.has('Nilah') || enIds.has('Zeri');
+    if (enHasShortBot) {
+      counters.push({
+        id: 'cait_range_bully',
+        phase: 'EARLY',
+        bonus: 1.1,
+        label: '女警长手下路组合显著压制敌方短手下路前期线权与镀层',
+      });
+    }
+  }
+
+  const totalBonus = Math.min(3.0, counters.reduce((s, x) => s + x.bonus, 0));
+  return { bonus: Number(totalBonus.toFixed(2)), counters };
+}
 
 // Riot Data Dragon 真实官方装备池（按 10 种真实英雄出装流派：先出第一件核心大件，再补二级鞋，随后 2~5 件成装）
 export const ITEM_BUILDS = {
@@ -1036,6 +1145,7 @@ export function getChampionCombatRoleProfile(playerOrChampId, roleHint = '') {
  */
 export function evaluateTeamTacticalBonus({
   team,
+  enemyTeam = null,
   nodeIndex = 0,
   stageGroup = null,
   choiceId,
@@ -1099,7 +1209,7 @@ export function evaluateTeamTacticalBonus({
     bonus += Math.min(3, monsterCount * 0.8);
   }
 
-  // 2. 经典 Combo 羁绊（严格按 4 大阶段 stageGroup 激活，彻底修复 12 分钟误激活后期羁绊的旧 Bug！）
+  // 2. 经典 Combo 羁绊 + 对位克制联动（严格按 4 大阶段 stageGroup 激活）
   const combos = detectTeamCombos(players);
   for (const cb of combos) {
     const activeNow =
@@ -1111,6 +1221,19 @@ export function evaluateTeamTacticalBonus({
     if (activeNow) {
       bonus += cb.bonus;
       tags.push(`羁绊·${cb.name} (+${cb.bonus})`);
+    }
+  }
+  if (enemyTeam?.players?.length) {
+    const counterEval = evaluateDraftMatchupCounters(players, enemyTeam.players);
+    for (const ct of counterEval.counters) {
+      const activeNow =
+        (ct.phase === 'EARLY' && sg === 0) ||
+        (ct.phase === 'MID' && sg >= 1 && sg <= 2) ||
+        (ct.phase === 'TEAMFIGHT' && sg >= 1);
+      if (activeNow) {
+        bonus += ct.bonus;
+        tags.push(`对位克制·${ct.label} (+${ct.bonus})`);
+      }
     }
   }
 

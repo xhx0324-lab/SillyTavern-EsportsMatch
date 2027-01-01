@@ -37,6 +37,8 @@ import {
   estimateBuyoutFee,
   resolveMatchDayControlMode,
   getPlayableClubsForSeasonRegion,
+  estimateClubAcquisitionPrice,
+  getMinOwnerThresholdForEra,
 } from '../engine/owner_engine.js';
 import {
   renderIncompleteRosterBanner,
@@ -682,21 +684,33 @@ function renderProfileHomeTab(app, perms, theme) {
       ${pendingLock ? '🔒 待同步剧情解锁休赛期' : perms.isBossOrGm ? '❄️ 进入冬季转会窗与年度财务结算' : '❄️ 进入休赛期转会窗与跨年演进'}
     </button>`;
   } else if (world) {
-    const matchLabel = nextMatch ? `（${esc(nextMatch.blueTag)} vs ${esc(nextMatch.redTag)} · ${esc(nextMatch.bo)}）` : '（自动宽屏）';
-    matchCtaHtml = `
-      <div style="display:flex;flex-direction:column;gap:6px;">
-        <button class="em-btn em-btn-gold" style="width:100%;padding:10px;font-weight:900;" data-act="open-match-wide" ${pendingLock ? 'disabled' : ''}>
-          ${pendingLock ? '🔒 待酒馆同步剧情后解锁开赛' : `⚔️ ${perms.isBossOrGm || isCoach ? '亲自登台首发！进入赛场手操' : '进入选手比赛日 BP / 峡谷手操'}${matchLabel}`}
-        </button>
-        ${
-          !app.activeCoachMatch && nextMatch
-            ? `<button class="em-btn em-btn-blue" style="width:100%;padding:8px;font-weight:800;" data-act="coach-advance-day" ${pendingLock ? 'disabled' : ''}>
-                 ⏩ 推进至下一比赛日（后台结算期间全球 AI 赛果）
-               </button>`
-            : ''
-        }
-      </div>
-    `;
+    const matchLabel = nextMatch ? `（${esc(nextMatch.blueTag)} vs ${esc(nextMatch.redTag)} · ${esc(nextMatch.bo)}）` : '';
+    if (!nextMatch && !app.activeCoachMatch) {
+      // 修复纯选手/兼任选手打完本赛段个人场次后 nextMatch===null 导致推进按钮消失的死锁！
+      matchCtaHtml = `
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <button class="em-btn em-btn-gold" style="width:100%;padding:10px;font-weight:900;" data-act="coach-advance-day" ${pendingLock ? 'disabled' : ''}>
+            ${pendingLock ? '🔒 待酒馆同步剧情后解锁结算' : '⏩ 结算本赛段其余场次 → 进入下一阶段 / 休赛期'}
+          </button>
+          <div class="em-v3-muted" style="font-size:11px;text-align:center;">本赛段你的个人赛程已全部打完，点上方按钮即可推进其余战队赛果并切入夏季赛或冬季转会窗。</div>
+        </div>
+      `;
+    } else {
+      matchCtaHtml = `
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <button class="em-btn em-btn-gold" style="width:100%;padding:10px;font-weight:900;" data-act="open-match-wide" ${pendingLock ? 'disabled' : ''}>
+            ${pendingLock ? '🔒 待酒馆同步剧情后解锁开赛' : `⚔️ ${perms.isBossOrGm || isCoach ? '亲自登台首发！进入赛场手操' : '进入选手比赛日 BP / 峡谷手操'}${matchLabel}`}
+          </button>
+          ${
+            !app.activeCoachMatch
+              ? `<button class="em-btn em-btn-blue" style="width:100%;padding:8px;font-weight:800;" data-act="coach-advance-day" ${pendingLock ? 'disabled' : ''}>
+                   ⏩ 推进至下一比赛日（后台结算期间全球 AI 赛果）
+                 </button>`
+              : ''
+          }
+        </div>
+      `;
+    }
   } else {
     matchCtaHtml = `<button class="em-btn em-btn-gold" style="width:100%;padding:10px;font-weight:900;" data-act="open-match-wide">
       ⚔️ 进入选手赛场 BP / 峡谷比赛（自动宽屏）
@@ -921,9 +935,16 @@ function renderClubRosterTab(app, perms) {
 
     <div class="em-v3-card ${canEdit ? '' : 'em-v3-locked-panel'}">
       <div class="em-v3-card-hdr">
-        <strong>🧠 赛前赛训与战术板（真实生效 · 教练权限区）</strong>
-        ${canEdit ? `<span class="em-v3-pill good">✅ 已解锁</span>` : `<span class="em-v3-pill">🔒 ${esc(perms.locks.rosterEdit || lockTip)}</span>`}
+        <strong>🧠 赛前赛训与战术板（${canEdit ? '真实生效 · 教练权限区' : '主教练自动统筹 · 选手模式完全对称'}）</strong>
+        ${canEdit ? `<span class="em-v3-pill good">✅ 已解锁</span>` : `<span class="em-v3-pill blue">🔒 ${esc(perms.locks.rosterEdit || lockTip)} · ⚖️ 选手模式双方均无额外赛训差</span>`}
       </div>
+      ${
+        !canEdit
+          ? `<div class="em-v3-muted" style="font-size:11.5px;margin-bottom:8px;line-height:1.5;color:#93c5fd;">
+               💡 安心说明：选手模式下此板块由球队主教练自动统筹，<strong>对方 AI 战队同样吃不到任何额外赛训加成</strong>（仅在教练/VIP 观战模式下双方启用双帅赛训博弈），绝不会让你在数值上吃亏！
+             </div>`
+          : ''
+      }
       <div class="em-v3-choice-stack">
         ${Object.values(COACH_TRAINING_OPTIONS)
           .map(
@@ -1053,7 +1074,12 @@ function renderScheduleTab(app) {
       ${
         ov.userUpcoming.length
           ? `<div class="em-v3-sched-list">${ov.userUpcoming.map((m, idx) => renderMatchRow(m, idx === 0)).join('')}</div>`
-          : `<div class="em-v3-empty">本赛段常规赛已全部打完，可在主页推进进入下一阶段或休赛期！</div>`
+          : `<div class="em-v3-empty" style="display:flex;flex-direction:column;gap:8px;align-items:center;">
+               <span>本赛段常规赛已全部打完！</span>
+               <button class="em-btn em-btn-gold" style="padding:7px 14px;font-weight:900;" data-act="${world.meta.splitIndex >= 2 ? 'coach-open-offseason' : 'coach-advance-day'}">
+                 ${world.meta.splitIndex >= 2 ? '❄️ 进入冬季转会休赛期' : '⏩ 结算本赛段并进入下一阶段 / 休赛期'}
+               </button>
+             </div>`
       }
     </div>
 
@@ -1587,9 +1613,16 @@ function renderSocialLockerTab(app) {
 function renderCareerTransitionTab(app, perms) {
   const world = app.eraWorld;
   const wealth = world?.userCareer?.personalWealth ?? (app.ctx?.personalWealth || 18);
-  const threshold = world?.userCareer?.ownerThreshold ?? 5000;
-  const pct = Math.min(100, Math.round((wealth / threshold) * 100));
+  const foundValuation = world ? estimateClubAcquisitionPrice(world, world.meta.userClubTag, { action: 'found' }) : null;
+  const threshold = foundValuation?.totalPrice || (world ? getMinOwnerThresholdForEra(world) : 5400);
+  const pct = Math.min(100, Math.round((wealth / Math.max(1, threshold)) * 100));
   const clubs = world ? Object.keys(world.clubs || {}) : (app.seasons?.[app.config?.seasonId || 'S15']?.teams || []).map((t) => t.tag);
+  const acquireTargetTag = (app.careerAcquireTargetTag && world?.clubs?.[app.careerAcquireTargetTag])
+    ? app.careerAcquireTargetTag
+    : (world?.meta?.userClubTag || clubs[0] || 'BLG');
+  const acquireValuation = world ? estimateClubAcquisitionPrice(world, acquireTargetTag, { action: 'acquire' }) : null;
+  const canAffordAcquire = Boolean(acquireValuation && wealth >= acquireValuation.totalPrice);
+  const canAffordFound = Boolean(foundValuation && wealth >= foundValuation.totalPrice);
 
   const os = world?.ownerState || null;
 
@@ -1660,18 +1693,43 @@ function renderCareerTransitionTab(app, perms) {
         : `<div class="em-v3-card" style="border-color:rgba(250,204,21,0.4);">
              <div class="em-v3-card-hdr">
                <strong>🏢 收购 / 自建俱乐部转老板</strong>
-               <span class="em-v3-pill gold">✨ 已开放</span>
+               <span class="em-v3-pill ${canAffordFound || canAffordAcquire ? 'good' : 'warn'}">${canAffordFound || canAffordAcquire ? '✅ 资金达标' : '🔒 需全额实缴（禁个人贷款）'}</span>
              </div>
-             <p class="em-v3-muted" style="font-size:12px;margin:0 0 8px;">
-               用选手/教练生涯攒下的存款（资金不足可引入资方分期贷款），收购一家现役俱乐部股权，或 <strong>30 秒白手起家自建全新电竞俱乐部</strong>，立享专属终端皮肤与五收五支硬核经营！
+             <p class="em-v3-muted" style="font-size:12px;margin:0 0 8px;line-height:1.5;">
+               不同年份、不同赛区与豪门/垫底俱乐部的收购价差异巨大（S1–S3 百余万，S7–S12 联盟化豪门 2–3 亿+，S13+ 回调）。<strong>选手/教练严禁个人无门槛贷款买队</strong>，必须实打实攒够个人资产，或在酒馆正文谈判拉来投资财团！
              </p>
-             ${renderBar(`个人资产进度（${wealth} 万 / ${threshold} 万时代参考席位）`, pct, 100, '#fbbf24')}
+             ${renderBar(`个人存款 vs ${world?.meta?.currentYear || ''}年新建席位基准（${wealth} 万 / ${threshold} 万）`, pct, 100, '#fbbf24')}
              ${
-               world
-                 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-                      <button class="em-btn em-btn-gold" style="flex:1;padding:8px;font-weight:900;" data-act="owner-open-custom-club">✨ 30 秒自建全新俱乐部</button>
-                      <button class="em-btn em-btn-blue" style="flex:1;padding:8px;font-weight:900;" data-act="career-acquire-club">🏢 收购当前/现役战队转老板</button>
-                    </div>`
+               world && acquireValuation
+                 ? `<div style="margin-top:8px;padding:8px 10px;border-radius:7px;background:rgba(15,23,42,0.55);border:1px solid rgba(250,204,21,0.28);">
+                      <div class="em-v3-field" style="margin-bottom:6px;">
+                        <label style="font-size:11px;color:#fde68a;">选择目标收购战队（实时按年份/阵容/品牌估值）</label>
+                        <select id="em-acquire-club-select">
+                          ${clubs.map((c) => {
+                            const v = estimateClubAcquisitionPrice(world, c, { action: 'acquire' });
+                            return `<option value="${esc(c)}" ${c === acquireTargetTag ? 'selected' : ''}>${esc(c)} · ${esc(v.tierLabel)}（估值 ${v.totalPrice} 万）</option>`;
+                          }).join('')}
+                        </select>
+                      </div>
+                      <div style="font-size:11.5px;color:#e2e8f0;line-height:1.5;">
+                        <div>🏷️ <strong>${esc(acquireTargetTag)}</strong> 收购报价：<strong style="color:#ffd875;">${acquireValuation.totalPrice} 万 RMB</strong>（${esc(acquireValuation.eraTierNote)}）</div>
+                        <div style="color:#94a3b8;font-size:11px;">明细：${esc(acquireValuation.breakdownText)}</div>
+                        <div style="color:${canAffordAcquire ? '#6ee7b7' : '#fca5a5'};font-size:11px;margin-top:2px;">
+                          ${canAffordAcquire ? '✅ 你的个人存款足以全款收购该俱乐部！' : `⚠️ 个人存款还差 ${acquireValuation.totalPrice - wealth} 万（严禁个人贷款买队）`}
+                        </div>
+                      </div>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                      <button class="em-btn ${canAffordFound ? 'em-btn-gold' : 'em-btn-locked'}" style="flex:1;padding:8px;font-weight:900;" data-act="owner-open-custom-club" ${canAffordFound ? '' : 'disabled'}>
+                        ${canAffordFound ? `✨ 自建新队（${foundValuation.totalPrice}万）` : `🔒 自建需 ${foundValuation.totalPrice}万`}
+                      </button>
+                      <button class="em-btn ${canAffordAcquire ? 'em-btn-blue' : 'em-btn-locked'}" style="flex:1;padding:8px;font-weight:900;" data-act="career-acquire-club" ${canAffordAcquire ? '' : 'disabled'}>
+                        ${canAffordAcquire ? `🏢 全款收购 ${esc(acquireTargetTag)}` : `🔒 收购需 ${acquireValuation.totalPrice}万`}
+                      </button>
+                    </div>
+                    <button class="em-btn" style="width:100%;margin-top:6px;padding:7px;font-size:11.5px;border-color:rgba(125,211,252,0.45);color:#7dd3fc;font-weight:800;" data-act="career-pitch-investors">
+                      💬 资金不够？发给正文 AI 演「拉金主 / 联合财团入股」谈判剧情
+                    </button>`
                  : `<button class="em-btn em-btn-gold" style="width:100%;margin-top:8px;" data-act="era-open-wizard">🌍 开启年代沙盒并以老板身份建队</button>`
              }
            </div>`

@@ -31,6 +31,7 @@ import {
   protagonistBuyItem,
   protagonistSellItem,
   protagonistAutoBuy,
+  setProtagonistTrinket,
   isFeatsQuestUnlocked,
   formatPlayerFullName,
   RIFT_TOWERS,
@@ -97,6 +98,7 @@ import {
   simulateMatchesBatch,
   settleOwnerSeasonFinance,
   transitionToOwnerMode,
+  estimateClubAcquisitionPrice,
   resolveMatchDayControlMode,
   getPlayableClubsForSeasonRegion,
   getClubRosterMissingRoles,
@@ -3224,8 +3226,15 @@ export class EsportsMatchApp {
             <button class="em-btn em-btn-gold" data-act="start-sim">⚔️ 进入召唤师峡谷 · 开始比赛 →</button>
           </div>
         </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;align-items:center;">
+          <span style="font-size:11px;color:#94a3b8;">快捷 BP 剧情标签（点击直接追加）：</span>
+          <button class="em-btn" style="padding:2px 7px;font-size:10.5px;" data-act="bp-note-chip" data-text="我方故意放出假摇摆位迷惑对手，直至最后才揭晓真实分路！">🎭 假摇摆骗对面</button>
+          <button class="em-btn" style="padding:2px 7px;font-size:10.5px;" data-act="bp-note-chip" data-text="对手前三手及二轮重点针对我方核心英雄池，逼迫我方掏出底牌。">🎯 针对封锁英雄池</button>
+          <button class="em-btn" style="padding:2px 7px;font-size:10.5px;" data-act="bp-note-chip" data-text="一抢核心摇摆位奠定节奏，随后精准后手康特对位。">🔥 一抢+后手康特</button>
+          <button class="em-btn" style="padding:2px 7px;font-size:10.5px;" data-act="bp-note-chip" data-text="亮出一手全场沸腾的招牌绝活英雄，现场欢呼声炸裂！">🃏 绝活亮一手</button>
+        </div>
         <div style="display:flex;gap:8px;margin-bottom:8px;">
-          <input type="text" id="em-bp-extra" class="em-textarea" style="padding:6px 10px;" value="${esc(this.bpExtraNote)}" placeholder="可选：补充赛前剧情要求（如：赛前放狠话、解说调侃某手科研选人）" />
+          <input type="text" id="em-bp-extra" class="em-textarea" style="padding:6px 10px;" value="${esc(this.bpExtraNote)}" placeholder="可选：补充 BP 摇摆心思、针对意图、赛前放狠话（BP 逐手顺序与克制看点已自动写入下方战报！）" />
           <button class="em-btn" data-act="rebuild-bp-report">刷新战报</button>
         </div>
         <textarea class="em-textarea" id="em-bp-directive-box" rows="18" style="font-family:Consolas,monospace;line-height:1.55;">${esc(this.bpDirective)}</textarea>
@@ -3565,11 +3574,14 @@ export class EsportsMatchApp {
 
           ${
             curNode
-              ? `<div class="em-tactic-cards-row">
+              ? `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;">
+                   <input type="text" id="em-wave-custom-note" class="em-textarea" style="padding:5px 9px;font-size:11.5px;" value="${esc(this.waveCustomNote || '')}" placeholder="🎙️ 可选：补充你本波的专属打法/套路（如：绕后TP切双C、故意漏破绽钓鱼反打），点下方任意决策将原样写入战报！" />
+                   <div class="em-tactic-cards-row">
                    ${curNode.choices
                      .map((ch) => {
                        const prev = evaluateTeamTacticalBonus({
                          team: myTeam,
+                         enemyTeam: sim.teams[sim.userSide === 'BLUE' ? 'RED' : 'BLUE'],
                          nodeIndex: sim.nodeIndex,
                          stageGroup: curNode.stageGroup,
                          choiceId: ch.id,
@@ -3595,6 +3607,7 @@ export class EsportsMatchApp {
                        </button>`;
                      })
                      .join('')}
+                   </div>
                  </div>`
               : `<button class="em-btn em-btn-gold" style="font-size:15px;font-weight:900;" data-act="to-match-report">🏆 ${esc(sim.teams[sim.winner].tag)} 获胜！查看 MVP 并生成第 2 轮赛后战报 →</button>`
           }
@@ -3602,6 +3615,9 @@ export class EsportsMatchApp {
           <div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
             <button class="em-btn em-btn-gold" style="padding:6px 10px;font-size:11.5px;font-weight:800;" data-act="toggle-shop">
               🛒 装备商店 (💰${sim.shop?.unspentGold ?? 0}G)
+            </button>
+            <button class="em-btn ${sim.shop?.autoBuyEnabled ? 'em-btn-gold' : ''}" style="padding:4px 8px;font-size:10.5px;font-weight:800;" data-act="toggle-auto-buy" title="不会出装？打开后每波结算自动由 AI 帮你按版本最优推荐买装">
+              🤖 ${sim.shop?.autoBuyEnabled ? 'AI自动出装：开' : 'AI自动出装：关'}
             </button>
             <button class="em-btn" style="padding:5px 10px;font-size:11.5px;" data-act="toggle-stats">
               📊 ${this.showStatsDrawer ? '收起数据' : '详细KDA/装备'}
@@ -4085,6 +4101,14 @@ export class EsportsMatchApp {
       };
       el.addEventListener(el.tagName === 'INPUT' && el.type === 'text' ? 'input' : 'change', handler);
     });
+
+    const acquireSel = this.shellEl.querySelector('#em-acquire-club-select');
+    if (acquireSel) {
+      acquireSel.addEventListener('change', (e) => {
+        this.careerAcquireTargetTag = e.target.value;
+        this.render();
+      });
+    }
 
     const batchCountSel = this.shellEl.querySelector('#em-batch-sim-count');
     if (batchCountSel) {
@@ -5272,6 +5296,14 @@ export class EsportsMatchApp {
           return this.render();
         }
         if (act === 'owner-open-custom-club') {
+          if (this.eraWorld && !this.eraWorld.ownerState) {
+            const vFound = estimateClubAcquisitionPrice(this.eraWorld, this.eraWorld.meta.userClubTag, { action: 'found' });
+            const wealth = Number(this.eraWorld.userCareer?.personalWealth) || 0;
+            if (wealth < vFound.totalPrice) {
+              this.toast(`🔒 自建新俱乐部需实缴 ${vFound.totalPrice} 万（当前存款 ${wealth} 万，还差 ${vFound.totalPrice - wealth} 万），严禁个人贷款建队！`);
+              return this.render();
+            }
+          }
           this.customClubDraft = this.customClubDraft || {
             name: '星耀电竞俱乐部', tag: 'STAR', region: this.eraWorld?.meta?.userRegion || 'LPL',
             city: '上海', primaryColor: '#f59e0b', secondaryColor: '#38bdf8', crestId: 'dragon',
@@ -5313,10 +5345,10 @@ export class EsportsMatchApp {
           return this.render();
         }
         if (act === 'career-acquire-club' && this.eraWorld) {
+          const targetTag = this.shellEl.querySelector('#em-acquire-club-select')?.value || this.careerAcquireTargetTag || this.eraWorld.meta.userClubTag;
           const res = transitionToOwnerMode(this.eraWorld, {
             action: 'acquire',
-            targetClubTag: this.eraWorld.meta.userClubTag,
-            allowFinanceGap: true,
+            targetClubTag: targetTag,
             db: this.esportsDb,
           });
           if (res.ok) {
@@ -5324,8 +5356,25 @@ export class EsportsMatchApp {
             this.phoneSubTab = 'profile';
             this.persistEraWorld();
             this.refreshLiveDbInjection();
-            this.toast(`🏢 恭喜！你已正式收购 ${res.clubTag} 转型俱乐部老板${res.financedGap > 0 ? `（差额 ${res.financedGap} 万已办理分期席位贷）` : ''}！`);
-          } else this.toast(`⚠️ ${res.message || '收购失败'}`);
+            const dir = compileOwnerBusinessDirective({ world: this.eraWorld, actionType: 'CLUB_ACQUIRE' });
+            await sendDirectiveToSillyTavern(dir, null);
+            this.toast(`🏢 恭喜！你已全款实缴 ${res.needCost} 万正式收购 ${res.clubTag} 转型俱乐部老板！`);
+          } else this.toast(`🔒 ${res.message || '个人资产不足，收购失败'}`);
+          return this.render();
+        }
+        if (act === 'career-pitch-investors' && this.eraWorld) {
+          const targetTag = this.shellEl.querySelector('#em-acquire-club-select')?.value || this.careerAcquireTargetTag || this.eraWorld.meta.userClubTag;
+          const v = estimateClubAcquisitionPrice(this.eraWorld, targetTag, { action: 'acquire' });
+          const wealth = Number(this.eraWorld.userCareer?.personalWealth) || 0;
+          const gap = Math.max(0, v.totalPrice - wealth);
+          const dir = [
+            `[电竞生涯商业谈判 · 拉投资财团入局 · 剧情钩子]`,
+            `- **当前时间与身份**：${this.eraWorld.meta.currentYear}年（${this.eraWorld.meta.currentSeason}）｜主角 ${this.eraWorld.meta.userName}（现身份：${this.eraWorld.meta.mode === 'coach' ? '职业教练' : '职业选手'}，个人存款 ${wealth} 万 RMB）。`,
+            `- **意向收购目标**：${targetTag}（${v.tierLabel}），当年市场公开估值 **${v.totalPrice} 万 RMB**（${v.breakdownText}），资金缺口约 **${gap} 万 RMB**。`,
+            `- **剧情要求**：主角不走不切实际的个人无门槛贷款，而是准备在酒馆正文里接触潜在金主、实业老板或风险投资财团，展开真实的股份分配、业绩对赌、话语权博弈与商业路演拉扯！请围绕本次谈判的筹码、资方顾虑与人情脉络展开沉浸式商业剧情。`,
+          ].join('\n');
+          await sendDirectiveToSillyTavern(dir, null);
+          this.toast(`💬 已将「${targetTag} 估值 ${v.totalPrice} 万 · 拉财团谈判」剧情钩子发给酒馆正文！`);
           return this.render();
         }
 
@@ -5941,6 +5990,12 @@ export class EsportsMatchApp {
         }
         if (act === 'to-bp-report') return this.enterBpReportStage();
         if (act === 'back-to-bp') { this.stage = 'BP'; return this.render(); }
+        if (act === 'bp-note-chip') {
+          const snippet = el.getAttribute('data-text') || '';
+          const curVal = this.shellEl.querySelector('#em-bp-extra')?.value ?? this.bpExtraNote ?? '';
+          this.bpExtraNote = curVal.trim() ? `${curVal.trim()} ${snippet}` : snippet;
+          return this.enterBpReportStage();
+        }
         if (act === 'rebuild-bp-report') { this.bpExtraNote = this.shellEl.querySelector('#em-bp-extra')?.value || ''; return this.enterBpReportStage(); }
         if (act === 'copy-bp-report') {
           const r = await copyText(this.shellEl.querySelector('#em-bp-directive-box')?.value || this.bpDirective);
@@ -5955,8 +6010,16 @@ export class EsportsMatchApp {
         if (act === 'start-sim') return this.startSimStage();
         if (act === 'sim-choice') {
           const choiceId = el.getAttribute('data-choice');
-          const res = stepSimNode(this.sim, choiceId, this.spellsByChampId);
+          const waveCustomNote = (this.shellEl.querySelector('#em-wave-custom-note')?.value || this.waveCustomNote || '').trim();
+          this.waveCustomNote = '';
+          if (this.sim?.shop?.autoBuyEnabled) {
+            try { protagonistAutoBuy(this.sim); } catch (_) {}
+          }
+          const res = stepSimNode(this.sim, choiceId, this.spellsByChampId, waveCustomNote);
           if (res.ok) {
+            if (this.sim?.shop?.autoBuyEnabled) {
+              try { protagonistAutoBuy(this.sim); } catch (_) {}
+            }
             this.showStatsDrawer = false;
             this.simViewMode = 'SKIRMISH';
             const casters = pickSeasonCasters(this.seasons[this.config.seasonId]);
@@ -5977,6 +6040,26 @@ export class EsportsMatchApp {
             this.render();
           }
           return;
+        }
+        if (act === 'toggle-auto-buy' && this.sim?.shop) {
+          this.sim.shop.autoBuyEnabled = !this.sim.shop.autoBuyEnabled;
+          soundEngine.playClick();
+          if (this.sim.shop.autoBuyEnabled) {
+            const ab = protagonistAutoBuy(this.sim);
+            this.toast(ab.ok ? `🤖 全程自动出装已开启，已帮你购入：${ab.bought.join('、')}` : '🤖 全程自动出装已开启：之后每波结算自动按最优推荐帮你买装备！');
+          } else {
+            this.toast('🛒 已关闭自动出装托管，恢复手动进商店选购装备。');
+          }
+          return this.render();
+        }
+        if (act === 'shop-set-trinket' && this.sim?.shop) {
+          const tid = el.getAttribute('data-trinket');
+          const r = setProtagonistTrinket(this.sim, tid);
+          if (r.ok) {
+            soundEngine.playClick();
+            this.toast(`${r.trinket.icon} 已免费切换饰品：${r.trinket.name}（${r.trinket.desc}）`);
+          }
+          return this.render();
         }
         if (act === 'dismiss-clash-popup') {
           this.activeClashPopup = null;

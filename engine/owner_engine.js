@@ -3675,8 +3675,120 @@ export function acceptGmJobOffer(world, targetClubTag) {
   return { ok: true, clubTag: tag, region: club.region };
 }
 
+const POWERHOUSE_BRAND_TAGS = new Set([
+  'T1', 'SKT', 'GEN', 'GEN.G', 'SSG', 'SSW', 'SSB', 'DK', 'DWG', 'KT', 'HLE', 'ROX',
+  'EDG', 'RNG', 'IG', 'FPX', 'JDG', 'TES', 'BLG', 'WE', 'LNG', 'WBG', 'SN', 'OMG', 'G2', 'FNC',
+]);
+
 /**
- * 15. 老存档转型老板：选手/教练攒够钱（或融资）一键收购现役俱乐部 / 自建新俱乐部
+ * 按「年份时代 × 赛区 × 俱乐部体量（席位基准 + 现役阵容合同估值 + 豪门品牌底蕴）」动态估算俱乐部收购/自建价格（万 RMB）
+ */
+export function estimateClubAcquisitionPrice(world, clubTag = null, { action = 'acquire' } = {}) {
+  const sn = Math.max(1, Number(world?.meta?.currentSeasonNum) || 15);
+  const eco = getEraEconomyProfile(sn, 'auto');
+  const tag = String(clubTag || world?.meta?.userClubTag || '').toUpperCase();
+  const club = tag && world?.clubs?.[tag] ? world.clubs[tag] : null;
+  const region = String(club?.region || world?.meta?.userRegion || 'LPL').toUpperCase();
+
+  // 1) 时代联赛席位基准价（严格贴合 S1-S3 草创 / S4-S6 烧钱 / S7-S12 联盟化巅峰 / S13-S16 寒冬回调）
+  let rawSeatBase = 5400;
+  let eraTierNote = 'S13–S16 寒冬回调期（席位回落）';
+  if (sn <= 3) {
+    rawSeatBase = 110;
+    eraTierNote = 'S1–S3 草创网吧/小别墅时代';
+  } else if (sn <= 6) {
+    rawSeatBase = 1400;
+    eraTierNote = 'S4–S6 直播资本涌入期';
+  } else if (sn <= 12) {
+    rawSeatBase = 9000;
+    eraTierNote = 'S7–S12 联盟化天价席位巅峰期';
+  }
+  const regionMult = region === 'LPL' ? 1.0 : region === 'LCK' ? (sn >= 13 ? 0.94 : 0.88) : 0.68;
+  const seatBase = Math.max(60, Math.round(rawSeatBase * regionMult));
+
+  if (action === 'found') {
+    const foundPrice = Math.round(seatBase * (sn <= 3 ? 1.1 : 1.0));
+    return {
+      action: 'found',
+      clubTag: tag || 'NEW',
+      region,
+      seasonNum: sn,
+      eraName: eco.eraName,
+      eraTierNote,
+      seatBase,
+      rosterValue: 0,
+      brandPremium: 0,
+      tierLabel: '全新建队席位（空阵容）',
+      totalPrice: foundPrice,
+      breakdownText: `席位/建队准入 ${seatBase} 万（不含主力阵容，需另行签约/青训）`,
+    };
+  }
+
+  // 2) 现役阵容合同估值（主力 5 人 + 替补席，高 OVR 巨星拉高收购总价）
+  let rosterValue = 0;
+  let avgOvr = 78;
+  if (club) {
+    avgOvr = getClubAverageOvr(world, club.tag) || 78;
+    const starterKeys = ROLES.map((r) => club.roster?.[r]).filter(Boolean);
+    const benchKeys = Array.isArray(club.bench) ? club.bench : [];
+    for (const pk of starterKeys) {
+      const p = world?.players?.[pk];
+      if (!p) continue;
+      const sal = estimateEraPlayerSalary(p.ovr || 78, sn, { age: p.age || 21 });
+      rosterValue += Math.round(sal * 1.15);
+    }
+    for (const pk of benchKeys.slice(0, 4)) {
+      const p = world?.players?.[pk];
+      if (!p) continue;
+      const sal = estimateEraPlayerSalary(p.ovr || 74, sn, { age: p.age || 20 });
+      rosterValue += Math.round(sal * 0.45);
+    }
+  }
+
+  // 3) 俱乐部豪门底蕴、战力层级与荣誉溢价
+  const titleCount = Array.isArray(club?.titles) ? club.titles.length : 0;
+  const prestige = Number(club?.prestige) || 70;
+  const isLegacyPowerhouse = POWERHOUSE_BRAND_TAGS.has(tag);
+  let brandMult = 0.08;
+  let tierLabel = '重建 / 下游战队';
+  if (avgOvr >= 89 || (isLegacyPowerhouse && avgOvr >= 85) || titleCount >= 2) {
+    brandMult = 0.95 + Math.min(0.45, titleCount * 0.12 + (isLegacyPowerhouse ? 0.2 : 0));
+    tierLabel = '顶级豪门';
+  } else if (avgOvr >= 83 || isLegacyPowerhouse || prestige >= 80) {
+    brandMult = 0.42 + (isLegacyPowerhouse ? 0.16 : 0);
+    tierLabel = '季后赛劲旅';
+  } else if (avgOvr >= 79) {
+    brandMult = 0.20;
+    tierLabel = '中游战队';
+  }
+  const brandPremium = Math.round(seatBase * brandMult);
+  const totalPrice = Math.max(80, Math.round((seatBase + rosterValue + brandPremium) / 10) * 10);
+
+  return {
+    action: 'acquire',
+    clubTag: tag,
+    region,
+    seasonNum: sn,
+    eraName: eco.eraName,
+    eraTierNote,
+    seatBase,
+    rosterValue,
+    brandPremium,
+    tierLabel,
+    totalPrice,
+    breakdownText: `席位基准 ${seatBase} 万 + 现役阵容估值 ${rosterValue} 万 + ${tierLabel}品牌底蕴 ${brandPremium} 万`,
+  };
+}
+
+/**
+ * 获取当前时代选手/教练转型老板的最低门槛（自建席位基准，彻底取代写死的 5000 万）
+ */
+export function getMinOwnerThresholdForEra(world) {
+  return estimateClubAcquisitionPrice(world, world?.meta?.userClubTag, { action: 'found' }).totalPrice;
+}
+
+/**
+ * 15. 老存档转型老板：选手/教练攒够实打实个人存款（严禁个人无门槛贷款买队！）收购现役俱乐部或自建新俱乐部
  */
 export function transitionToOwnerMode(world, {
   action = 'acquire', // 'acquire' | 'found'
@@ -3685,20 +3797,33 @@ export function transitionToOwnerMode(world, {
   capitalBackground = 'industrial',
   concurrentCoach = false,
   concurrentPlayer = false,
-  allowFinanceGap = true,
+  storyInvestorApproved = false, // 仅当玩家在正文谈判拉到真实财团投资并明确落地时允许合资
+  investorEquityPct = 0,
   db = null,
 } = {}) {
   if (!world?.meta) return { ok: false, reason: 'NO_WORLD' };
-  const eco = getEraEconomyProfile(world.meta.currentSeasonNum || 15, 'auto');
+  const resolvedTag = action === 'found'
+    ? String(customClubPayload?.tag || world.meta.userClubTag || 'NEW').toUpperCase()
+    : String(targetClubTag || world.meta.userClubTag || 'BLG').toUpperCase();
+  const valuation = estimateClubAcquisitionPrice(world, resolvedTag, { action });
   const wealth = Number(world.userCareer?.personalWealth) || 0;
-  const needCost = Math.round(eco.seatCost * (action === 'found' ? 1.0 : 0.85));
+  const needCost = valuation.totalPrice;
   const gap = Math.max(0, needCost - wealth);
 
-  if (gap > 0 && !allowFinanceGap) {
+  if (world.userCareer) {
+    world.userCareer.ownerThreshold = getMinOwnerThresholdForEra(world);
+  }
+
+  // 严禁选手/教练直接靠个人贷款 0 首付空手套白狼买俱乐部！
+  if (gap > 0 && !storyInvestorApproved) {
     return {
       ok: false,
       reason: 'INSUFFICIENT_WEALTH',
-      message: `当前个人资产 ${wealth} 万，收购/建队需要 ${needCost} 万（差额 ${gap} 万），可选择「引入资方分期贷款」或继续攒钱！`,
+      needCost,
+      wealth,
+      gap,
+      valuation,
+      message: `个人资产不足！${world.meta.currentYear}年（${world.meta.currentSeason}）${action === 'found' ? '自建新俱乐部席位' : `收购 ${resolvedTag}（${valuation.tierLabel}）`}需实缴 ${needCost} 万 RMB（${valuation.breakdownText}），你当前个人存款仅 ${wealth} 万（还差 ${gap} 万）。选手/教练严禁个人无门槛贷款买队，请继续攒钱，或在酒馆正文谈判拉入投资财团合资！`,
     };
   }
 
@@ -3765,12 +3890,16 @@ export function transitionToOwnerMode(world, {
     concurrentCoach,
     concurrentPlayer,
     customClubInfo: customInfo,
-    seatCostFinanced: gap,
+    seatCostFinanced: 0,
     preservePersonalWealth: true,
     db,
   });
+  if (storyInvestorApproved && gap > 0 && os) {
+    const share = Math.max(15, Math.min(80, Number(investorEquityPct) || Math.round((gap / Math.max(1, needCost)) * 100)));
+    os.equityPct = Math.max(20, 100 - share);
+  }
 
-  return { ok: true, clubTag: world.meta.userClubTag, ownerState: os, financedGap: gap };
+  return { ok: true, clubTag: world.meta.userClubTag, ownerState: os, financedGap: 0, needCost, valuation };
 }
 
 /**

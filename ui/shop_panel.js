@@ -169,7 +169,8 @@ export function renderShopModalView(app, { esc }) {
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <input type="text" id="em-shop-search" class="em-textarea" style="width:140px;padding:4px 8px;font-size:11.5px;" value="${esc(app.shopSearchQuery)}" placeholder="🔍 搜索装备名..." />
-          <button class="em-btn em-btn-blue" style="padding:4px 8px;font-size:11px;font-weight:800;" data-act="shop-autobuy" title="按当前英雄与版本自动补齐最优推荐装备">⚡ 一键补装</button>
+          <button class="em-btn ${sim.shop?.autoBuyEnabled ? 'em-btn-gold' : ''}" style="padding:4px 8px;font-size:11px;font-weight:800;" data-act="toggle-auto-buy" title="开启后每波结算自动按当前英雄与版本由 AI 帮你智能出装，不用自己挑装备">${sim.shop?.autoBuyEnabled ? '🤖 自动出装：开' : '🤖 自动出装：关'}</button>
+          <button class="em-btn em-btn-blue" style="padding:4px 8px;font-size:11px;font-weight:800;" data-act="shop-autobuy" title="立即按当前英雄与版本补齐最优推荐装备">⚡ 一键补装</button>
           <span style="font-size:13px;font-weight:900;color:#ffd875;padding:3px 10px;border-radius:4px;background:rgba(200,170,110,0.18);border:1px solid #dfc184;">💰 ${gold} G</span>
           <button class="em-btn em-btn-close-hl" style="padding:4px 10px;font-size:11px;" data-act="toggle-shop">✕ 关闭</button>
         </div>
@@ -231,8 +232,16 @@ export function renderShopModalView(app, { esc }) {
           <div style="margin-top:auto;padding-top:9px;border-top:1px solid rgba(200,170,110,0.28);">
             <div style="font-size:11px;color:#dfc184;font-weight:800;margin-bottom:5px;">🎒 装备栏（点击查看升级路线 · 不会误卖）：</div>
             <div class="em-bag-grid">${invSlotsHtml}</div>
+            <div style="margin-top:7px;padding:6px 8px;border-radius:5px;background:rgba(15,23,42,0.55);border:1px solid rgba(250,204,21,0.25);">
+              <div style="font-size:10.5px;color:#fde68a;font-weight:800;margin-bottom:4px;">👁️ 免费独立饰品格（0G · 不占装备格 · 防抓不再硬吃真眼税）：</div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <button class="em-btn ${(sim.shop?.trinket || 'YELLOW_WARD') === 'YELLOW_WARD' ? 'em-btn-gold' : ''}" style="flex:1;padding:3px 6px;font-size:10.5px;" data-act="shop-set-trinket" data-trinket="YELLOW_WARD" title="免费假眼：稳保对线河道视野，没钱买真眼也不会轻易被抓">🟡 假眼</button>
+                <button class="em-btn ${sim.shop?.trinket === 'ORACLE_LENS' ? 'em-btn-gold' : ''}" style="flex:1;padding:3px 6px;font-size:10.5px;" data-act="shop-set-trinket" data-trinket="ORACLE_LENS" title="免费扫描：排空龙坑与河道视野，抢先手">🔴 扫描</button>
+                <button class="em-btn ${sim.shop?.trinket === 'FARSIGHT' ? 'em-btn-gold' : ''}" style="flex:1;padding:3px 6px;font-size:10.5px;" data-act="shop-set-trinket" data-trinket="FARSIGHT" title="免费蓝眼：中后期远距离照草防脸探">🔵 蓝眼</button>
+              </div>
+            </div>
             <div style="font-size:10.5px;color:#b2bfd0;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
-              <span style="color:${invState.hasControlWard ? '#6ee7b7' : '#fca5a5'};">${invState.hasControlWard ? '👁️ 已带真眼（本波生效后消耗）' : '⚠️ 未带真眼'}</span>
+              <span style="color:${invState.hasControlWard ? '#6ee7b7' : '#fde68a'};">${invState.hasControlWard ? '👁️ 已带真眼（主动抢视野加分）' : `👁️ 免费饰品护航（${sim.shop?.trinket === 'ORACLE_LENS' ? '🔴扫描' : sim.shop?.trinket === 'FARSIGHT' ? '🔵蓝眼' : '🟡假眼'}）`}</span>
               <span style="color:${invState.hasZhonya || invState.hasGA || invState.hasQss || invState.hasMaw ? '#6ee7b7' : '#9ba7b8'};">${invState.hasZhonya || invState.hasGA || invState.hasQss || invState.hasMaw ? '🛡️ 已有保命装' : '⚔️ 纯输出'}</span>
               <span style="color:${invState.hasFlash ? (invState.flashReady ? '#ffd875' : '#9ba7b8') : '#7ce6ff'};">${invState.hasFlash ? (invState.flashReady ? '⚡ 闪现就绪' : '⏳ 闪现冷却') : '✨ 自定义无闪现组合'}</span>
             </div>

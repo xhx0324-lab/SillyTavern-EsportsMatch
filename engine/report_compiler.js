@@ -7,7 +7,7 @@
 import { ROLE_CN } from './match_rules.js';
 import { formatPlayerFullName } from './sim_engine.js';
 import { SUMMONER_SPELLS, formatLoadoutSummary } from './loadout_data.js';
-import { detectTeamCombos } from './tactics_engine.js';
+import { detectTeamCombos, evaluateDraftMatchupCounters } from './tactics_engine.js';
 import { pickDailyBroadcastTeam } from './live_db.js';
 import { resolveActiveClubCoach } from './coach_engine.js';
 
@@ -53,6 +53,53 @@ export function compileBpDirective({
   const dailyCast = pickDailyBroadcastTeam(seasonInfo, mechanics?.date || '');
   const castHint = dailyCast.casters.join('、') + (dailyCast.host ? ` ｜ 赛后采访主持：${dailyCast.host}` : '');
 
+  // 自动提炼 BP 逐手博弈流程轴（一抢 / 针对禁选 / 摇摆落位，让玩家不用再手打一遍 BP 经过！）
+  const buildDraftTimelineLines = () => {
+    const hist = Array.isArray(bp?.history) ? bp.history : [];
+    if (!hist.length) return [];
+    const pickCounters = { BLUE: 0, RED: 0 };
+    const phaseBuckets = [];
+    const phaseMap = new Map();
+    const findFinalRole = (side, cid) => (bp.picks?.[side] || []).find((s) => s.champId === cid)?.role || null;
+    for (const h of hist) {
+      const phase = h.phase || (h.type === 'BAN' ? '禁用阶段' : '选用阶段');
+      if (!phaseMap.has(phase)) {
+        const bucket = { phase, items: [] };
+        phaseMap.set(phase, bucket);
+        phaseBuckets.push(bucket);
+      }
+      const tag = h.side === 'BLUE' ? blueTag : redTag;
+      const cObj = championsById?.[h.champId];
+      const cname = cObj?.name || h.champId;
+      if (h.type === 'BAN') {
+        phaseMap.get(phase).items.push(`${tag} Ban ${cname}`);
+      } else {
+        pickCounters[h.side] = (pickCounters[h.side] || 0) + 1;
+        const ord = `${h.side === 'BLUE' ? 'B' : 'R'}${pickCounters[h.side]}`;
+        const finalRole = findFinalRole(h.side, h.champId);
+        const primaryRole = Array.isArray(cObj?.roles) ? cObj.roles[0] : null;
+        const isFlexSwing = Boolean(finalRole && primaryRole && finalRole !== primaryRole && (cObj?.roles?.length || 0) >= 2);
+        const tagSuffix = ord === 'B1' ? '（蓝色方一抢）' : ord === 'R5' ? '（红方五楼康特位）' : '';
+        const roleNote = finalRole ? (isFlexSwing ? `→摇摆落位${ROLE_CN[finalRole]}` : `(${ROLE_CN[finalRole]})`) : '';
+        phaseMap.get(phase).items.push(`${ord} ${tag} 选 ${cname}${roleNote}${tagSuffix}`);
+      }
+    }
+    return phaseBuckets.map((b) => `- **${b.phase}**：${b.items.join(' → ')}`);
+  };
+
+  // 自动提炼双方阵容羁绊 + 细粒度英雄对位克制看点（发条芮尔带球 / 双射手 / 塞拉斯偷大 / 蔚锁无位移等）
+  const blueCombos = detectTeamCombos(bp.picks.BLUE || []);
+  const redCombos = detectTeamCombos(bp.picks.RED || []);
+  const blueCounters = evaluateDraftMatchupCounters(bp.picks.BLUE || [], bp.picks.RED || [], championsById).counters;
+  const redCounters = evaluateDraftMatchupCounters(bp.picks.RED || [], bp.picks.BLUE || [], championsById).counters;
+  const bpTacticalNotes = [
+    blueCombos.length ? `- **蓝方 ${blueTag} 体系联动**：${blueCombos.map((c) => `${c.name}（${c.desc}）`).join('；')}` : '',
+    redCombos.length ? `- **红方 ${redTag} 体系联动**：${redCombos.map((c) => `${c.name}（${c.desc}）`).join('；')}` : '',
+    blueCounters.length ? `- **蓝方 ${blueTag} 对位克制点**：${blueCounters.map((c) => c.label).join('；')}` : '',
+    redCounters.length ? `- **红方 ${redTag} 对位克制点**：${redCounters.map((c) => c.label).join('；')}` : '',
+  ].filter(Boolean);
+  const draftTimelineLines = buildDraftTimelineLines();
+
   const lines = [
     isScrim ? `[内部训练赛 BP 战报 · 严格保密 · 唯一事实源]` : `[前端 BP 战报 · 唯一事实源]`,
     isScrim
@@ -79,6 +126,8 @@ export function compileBpDirective({
     ``,
     `**红方 ${redTag} 首发阵容**：`,
     fmtSideLineup('RED', redTag),
+    ...(draftTimelineLines.length ? [``, `### 二之补充、BP 逐手博弈流程（请据此还原一抢、针对 Ban 与摇摆换位博弈）`, ...draftTimelineLines] : []),
+    ...(bpTacticalNotes.length ? [``, `### 二之补充、阵容联动与对位克制看点（供解说与教练分析）`, ...bpTacticalNotes] : []),
     ``,
     `### 三、正文描写与强制停笔要求（铁律）`,
     `- 正文叙事遵循角色卡原命名规则（直接写选手 ID 或对话中的真名/昵称，不必在正文里反复加战队前缀）。`,
@@ -264,6 +313,9 @@ export function compileMatchDirective({ sim, bp, championsById, seasonInfo = nul
   const timelineText = sim.events
     .map((ev, idx) => {
       const extraParts = [];
+      if (ev.customWaveNote) {
+        extraParts.push(`   · 【玩家本波自定义打法/细节（正文请重点演绎）】：${ev.customWaveNote}`);
+      }
       if (ev.dualTrack?.text) extraParts.push(`   · 双轨结果：${ev.dualTrack.text}`);
       if (ev.playerTraits?.length) {
         extraParts.push(
@@ -444,6 +496,7 @@ export function compileStageDirective({
       const sub = [
         `${i + 1}. **${ev.minute} 分钟 · ${ev.title}**`,
         `   · 双方决策对拼：我方「${ev.userChoice}」 vs 敌方「${ev.enemyChoice}」${ev.tacticDuel?.summary ? ` → ${ev.tacticDuel.summary}` : ''}`,
+        ev.customWaveNote ? `   · 【玩家本波自定义打法/细节（正文请重点演绎）】：${ev.customWaveNote}` : '',
         ev.dualTrack?.text ? `   · 双轨结果：${ev.dualTrack.text}` : '',
         ev.playerTraits?.length
           ? (isMemePrompt

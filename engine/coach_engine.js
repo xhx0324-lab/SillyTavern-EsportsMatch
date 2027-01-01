@@ -911,7 +911,11 @@ export function getIdentityPermissions(world) {
     ((coach.interimWins || 0) >= (coach.interimTargetWins || 3) || (coach.boardTrust || 0) >= 80)
   );
   const wealth = Number(career.personalWealth) || 0;
-  const threshold = Number(career.ownerThreshold) || 5000;
+  const sn = Number(world?.meta?.currentSeasonNum) || 15;
+  const eraThreshold = sn <= 3 ? 120 : sn <= 6 ? 1400 : sn <= 12 ? 9000 : 5400;
+  const threshold = Number(career.ownerThreshold) && Number(career.ownerThreshold) !== 5000
+    ? Number(career.ownerThreshold)
+    : eraThreshold;
 
   // 计算展示头衔
   let jobTitle = career.jobTitle || '职业选手';
@@ -970,7 +974,7 @@ export function getIdentityPermissions(world) {
             : '',
       acquireClub: isOwner
         ? '你已是俱乐部老板'
-        : `可收购现役战队或 30 秒自建全新俱乐部（当前个人资产 ${wealth} 万 / 时代参考席位 ${threshold} 万，差额支持分期融资）`,
+        : `需个人实缴存款达标才可收购现役战队或自建俱乐部（当前个人资产 ${wealth} 万 / ${world?.meta?.currentSeason || '当前时代'}席位基准约 ${threshold} 万；严禁选手/教练个人贷款买队）`,
     },
   };
 }

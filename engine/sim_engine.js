@@ -778,6 +778,8 @@ export function createSimState({
       unspentGold: protagonist ? protagonist.gold : 500,
       inventoryIds: [],
       manualShopUsed: false,
+      trinket: 'YELLOW_WARD', // 免费独立饰品格：YELLOW_WARD(监视图腾/假眼) | ORACLE_LENS(神谕透镜/扫描) | FARSIGHT(远见改造/蓝眼)
+      autoBuyEnabled: Boolean(matchMeta?.autoBuyEnabled),
       hasFlash: hasFlashSpell,
       flashReady: hasFlashSpell,
       itemEvents: [],
@@ -895,6 +897,21 @@ export function protagonistSellItem(sim, slotIdx) {
   sim.shop.manualShopUsed = true;
   syncProtagonistShopItemsToPlayer(sim);
   return { ...res, soldItem: res.item };
+}
+
+/**
+ * 免费切换独立饰品格（不占 6 格装备栏、0 金币：黄眼假眼 / 红扫描 / 蓝远见）
+ */
+export const TRINKET_OPTIONS = {
+  YELLOW_WARD: { id: 'YELLOW_WARD', name: '监视图腾（假眼）', icon: '🟡', desc: '免费插假眼保护对线与河道视野，大幅降低没买真眼被抓风险' },
+  ORACLE_LENS: { id: 'ORACLE_LENS', name: '神谕透镜（扫描）', icon: '🔴', desc: '免费排眼清视野，提升抢龙与游走先手成功率' },
+  FARSIGHT: { id: 'FARSIGHT', name: '远见改造（蓝眼）', icon: '🔵', desc: '中后期远距离照亮大龙/远古龙草丛，防脸探草丛被开' },
+};
+
+export function setProtagonistTrinket(sim, trinketId = 'YELLOW_WARD') {
+  if (!sim?.shop || !TRINKET_OPTIONS[trinketId]) return { ok: false, reason: 'INVALID_TRINKET' };
+  sim.shop.trinket = trinketId;
+  return { ok: true, trinket: TRINKET_OPTIONS[trinketId] };
 }
 
 /**
@@ -1112,6 +1129,22 @@ function calcPlayerEffectiveScore(p, mods = {}, stageGroup = 0, traitEval = null
 }
 
 /**
+ * 严格判定当前对局状态下 35 分钟+ 是否满足「远古巨龙」真实刷新条件：
+ * - S1–S5（2016.05 前）：无远古龙（false）
+ * - S6–S9（2016.05–2019.10，龙魂机制前）：35 分钟后直接刷新远古巨龙（true）
+ * - S10–S16（2019.11 起，元素龙魂时代）：必须已有任意一方率先集齐 4 条小龙锁定龙魂，才允许刷新远古巨龙！
+ */
+export function canElderDragonSpawn(sim) {
+  if (!sim?.mechanics?.hasElderDragon) return false;
+  if (sim.mechanics.hasDragonSoul) {
+    const bDrakes = Number(sim.teams?.BLUE?.dragons) || 0;
+    const rDrakes = Number(sim.teams?.RED?.dragons) || 0;
+    return bDrakes >= 4 || rDrakes >= 4;
+  }
+  return true;
+}
+
+/**
  * 结合五路对位与「团队木桶短板效应」评估全队团战综合战力
  */
 function evaluateTeamPowerWithBarrel({
@@ -1151,32 +1184,51 @@ function evaluateTeamPowerWithBarrel({
     sum += adjustedScore;
     teamAura += pTrait.teamAura || 0;
 
+    // 94+ 巨星溢价：真实 5v5 模式下严格按 5 人均值折算（除以 5 且温和线性封顶），彻底根治双 96 银河战舰凭空白嫖 +6.91 战力、96.5% 碾压全联盟的失真！
     if (p.ovr >= 94) {
-      const mult = realismMode === 'LEGEND' ? (p.isProtagonist ? 1.65 : 0.65) : 0.55;
-      superstarBonus += Math.pow(p.ovr - 93, 1.4) * mult;
+      if (realismMode === 'LEGEND') {
+        const mult = p.isProtagonist ? 1.5 : 0.45;
+        superstarBonus += Math.pow(p.ovr - 93, 1.4) * mult;
+      } else {
+        superstarBonus += Math.min(2.4, (p.ovr - 93) * 0.65) / 5;
+      }
     }
 
+    // 严禁“看身份证直接判崩盘”：必须有真实对位经济落后（≥950G）或多次阵亡伴随经济劣势（≥2死且落后≥500G）才算真正短板！
     const ls = laneStates?.[p.role];
     const cumLead = ls ? (side === 'BLUE' ? ls.blueLead : -ls.blueLead) : 0;
-    if (roleDiff <= -3.4 || cumLead <= -1.6) {
+    const myGold = Number(p.gold) || 500;
+    const oppGold = Number(opp?.gold) || 500;
+    const realGoldBehind = oppGold - myGold;
+    const realDeaths = Number(p.d) || 0;
+    const trulyCollapsing =
+      realGoldBehind >= 950 ||
+      (realDeaths >= 2 && realGoldBehind >= 500) ||
+      (cumLead <= -2.2 && realGoldBehind >= 600);
+    if (trulyCollapsing) {
       losingLanesCount += 1;
       collapsingRoles.push(`${p.roleCn}(${p.ign})`);
     }
   }
 
-  // 木桶短板拖累（真实 5v5 模式生效，温和封顶防单向滚雪球失控）
+  // 木桶短板拖累：因为经济差已通过 goldEdge 生效，此处只对真正被打爆的多路突破口施加温和协同扣分，杜绝双重重罚
   let barrelDrag = 0;
   if (realismMode === 'REALISTIC') {
-    if (losingLanesCount === 2) barrelDrag = -1.2;
-    else if (losingLanesCount === 3) barrelDrag = -2.4;
-    else if (losingLanesCount >= 4) barrelDrag = -3.6;
+    if (losingLanesCount === 2) barrelDrag = -0.6;
+    else if (losingLanesCount === 3) barrelDrag = -1.2;
+    else if (losingLanesCount >= 4) barrelDrag = -1.8;
   }
+
+  // 团队光环同样按 5v5 尺度收敛（REALISTIC 封顶 [-1.2, +1.5]，不再动辄 +4.5 盖过全队实力差）
+  const boundedAura = realismMode === 'LEGEND'
+    ? Math.max(-2.5, Math.min(3.2, teamAura * 0.75))
+    : Math.max(-1.2, Math.min(1.5, teamAura * 0.42));
 
   const coachMacro = coach?.coachStats?.macro ? (coach.coachStats.macro - 80) * 0.14 : 0;
   const coachAdapt = stageGroup >= 2 && coach?.coachStats?.adapt ? (coach.coachStats.adapt - 80) * 0.12 : 0;
 
   return {
-    power: sum / 5 + superstarBonus + Math.max(-3.5, Math.min(4.5, teamAura)) + barrelDrag + coachMacro + coachAdapt,
+    power: sum / 5 + superstarBonus + boundedAura + barrelDrag + coachMacro + coachAdapt,
     barrelDrag,
     losingLanesCount,
     collapsingRoles,
@@ -1430,7 +1482,7 @@ export function resolveSpecialChoice(sim, actionId) {
   return { ok: true, finished: sim.finished };
 }
 
-export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
+export function stepSimNode(sim, choiceId, spellsByChampId = {}, customWaveNote = '') {
   if (sim.finished || sim.nodeIndex >= sim.nodes.length) {
     return { ok: false, reason: '比赛已结束' };
   }
@@ -1457,6 +1509,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
 
   const userTactic = evaluateTeamTacticalBonus({
     team: userTeam,
+    enemyTeam,
     nodeIndex: sim.nodeIndex,
     stageGroup,
     choiceId: choice.id,
@@ -1468,6 +1521,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   });
   const enemyTactic = evaluateTeamTacticalBonus({
     team: enemyTeam,
+    enemyTeam: userTeam,
     nodeIndex: sim.nodeIndex,
     stageGroup,
     choiceId: enemyChoice.id,
@@ -1613,14 +1667,36 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     userTeamSaveHolderSet = userTeamEval.saveHolderSet;
     if (userTeamEval.logs.length) itemEventLogs.push(...userTeamEval.logs);
   } else if (stageGroup <= 1) {
+    const trinket = sim.shop?.trinket || 'YELLOW_WARD';
+    const curUnspent = Number(sim.shop?.unspentGold) || 0;
     if (invState.hasControlWard) {
       itemEventBonus += 1.4;
       itemEventLogs.push('👁️ 控制守卫立功：提前照出敌方打野绕后动向，反手化险为夷（+1.4 战力）');
-    } else if (sim.shop?.manualShopUsed && rng() < 0.30) {
-      itemEventBonus -= 1.3;
-      itemEventLogs.push('⚠️ 视野缺失被抓：身上未带控制守卫，河道草丛惨遭敌方打野盲视野 Gank（-1.3 战力）');
+    } else if (trinket === 'ORACLE_LENS') {
+      itemEventBonus += 0.7;
+      itemEventLogs.push('🔴 神谕透镜排空视野：提前扫清河道关键眼位，掌握资源区与绕后先手（+0.7 战力）');
+    } else if (trinket === 'YELLOW_WARD') {
+      // 拥有免费黄饰品假眼护航：刚合完大件买不起 75G 真眼时绝不强行按头扣分，有余钱买真眼改为加分项！
+      if (rng() < 0.30) {
+        itemEventBonus += 0.5;
+        itemEventLogs.push('🟡 监视图腾(假眼)发挥作用：免费饰品眼及时点亮河道草丛，稳健防住敌方打野 Gank（+0.5 战力）');
+      } else if (sim.shop?.manualShopUsed && curUnspent >= 75 && rng() < 0.08) {
+        itemEventBonus -= 0.7;
+        itemEventLogs.push('⚠️ 敌方真眼排空假眼：饰品眼被敌方反排，边路视野短暂出现空档（-0.7 战力）');
+      }
+    } else if (sim.shop?.manualShopUsed && curUnspent >= 75 && rng() < 0.14) {
+      itemEventBonus -= 0.9;
+      itemEventLogs.push('⚠️ 视野出现盲区：未带真眼且饰品在冷却，河道草丛险遭敌方打野绕后（-0.9 战力）');
     }
   } else if (stageGroup >= 2) {
+    const trinketLate = sim.shop?.trinket || 'YELLOW_WARD';
+    if (trinketLate === 'FARSIGHT') {
+      itemEventBonus += 0.7;
+      itemEventLogs.push('🔵 远见改造(蓝眼)探草立功：远距离照亮大龙与河道盲区，完美规避脸探草丛被开（+0.7 战力）');
+    } else if (trinketLate === 'ORACLE_LENS') {
+      itemEventBonus += 0.6;
+      itemEventLogs.push('🔴 神谕透镜排空龙区视野：提前清光敌方真假眼，迫使对手肉身探路（+0.6 战力）');
+    }
     if (invState.hasZhonya || invState.hasGA || invState.hasQss || invState.hasMaw) {
       const saveName = invState.hasZhonya ? '中娅沙漏' : invState.hasGA ? '守护天使' : invState.hasQss ? '水银饰带' : '饮魔刀';
       itemEventBonus += 1.6;
@@ -1651,7 +1727,7 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     sim.shop.flashReady = true;
   }
 
-  // 2.5 先独立结算五条路各自的线权与对位强弱（让 NPC 队友与敌方明星真正独立博弈！）
+  // 2.5 先独立结算五条路各自的线权与对位强弱（绑定真实经济差 + K/D 滚雪球，告别纯看身份证空转累加！）
   const laneRng = makeSeededRng(sim.rngState + sim.nodeIndex * 8819);
   const roleEdgeByPlayer = new Map();
   for (let i = 0; i < ROLES.length; i++) {
@@ -1661,6 +1737,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     if (!bp || !rp) continue;
     const bTr = traitMap.get(bp) || {};
     const rTr = traitMap.get(rp) || {};
+    const realGoldGap = (bp.gold || 500) - (rp.gold || 500);
+    const kdSwing = ((bp.k || 0) - (bp.d || 0)) - ((rp.k || 0) - (rp.d || 0));
     const bLaneRaw =
       bp.ovr * (0.88 + 0.12 * (bp.condition / 100)) * getProficiencyFactor(bp.proficiency) +
       (bTr.laneBonus || 0) +
@@ -1672,10 +1750,17 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
       getMoraleMeta(rp.morale).powerBonus +
       (rp.isProtagonist ? itemEventBonus * 0.45 : 0);
     const varMult = Math.max(bp.traitProfile?.varianceMult || 1, rp.traitProfile?.varianceMult || 1);
-    const laneDiff = bLaneRaw - rLaneRaw + (laneRng() - 0.5) * 9.5 * varMult;
-    const stepLead = Math.max(-1.8, Math.min(1.8, laneDiff / 6.5));
+    const laneDiff = bLaneRaw - rLaneRaw + (realGoldGap / 450) + kdSwing * 1.4 + (laneRng() - 0.5) * 9.5 * varMult;
+    const rawStepLead = Math.max(-1.6, Math.min(1.6, laneDiff / 7.2));
     const ls = sim.laneStates[r] || { role: r, roleCn: ROLE_CN[r], blueLead: 0, goldGap: 0, status: 'EVEN' };
-    ls.blueLead = Number(Math.max(-5, Math.min(5, (ls.blueLead || 0) * 0.78 + stepLead)).toFixed(2));
+    const snowballAnchor = Math.max(-3.6, Math.min(3.6, (realGoldGap / 650) + kdSwing * 0.45));
+    let nextLead = (ls.blueLead || 0) * 0.55 + rawStepLead * 0.45 + snowballAnchor * 0.35;
+    // 和平发育且无真实经济/人头差距时，线权压力严格封顶在 ±1.15，绝不会 0/0/0 差 80G 就凭身份证被判崩盘！
+    const isPeacefulEvenLane = (bp.k || 0) === 0 && (bp.d || 0) === 0 && (rp.k || 0) === 0 && (rp.d || 0) === 0 && Math.abs(realGoldGap) < 350;
+    if (isPeacefulEvenLane) {
+      nextLead = Math.max(-1.15, Math.min(1.15, nextLead));
+    }
+    ls.blueLead = Number(Math.max(-5, Math.min(5, nextLead)).toFixed(2));
     bp.laneLead = ls.blueLead;
     rp.laneLead = -ls.blueLead;
     roleEdgeByPlayer.set(bp, laneDiff);
@@ -1777,10 +1862,10 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   const fightDiff = userPower - enemyPower + roll;
 
   let barrelDragNote = '';
-  if (userEval.barrelDrag <= -3.5) {
-    barrelDragNote = `⚠️ 团队短板拖累：我方 ${userEval.collapsingRoles.join('、')} 多线失守（${userEval.barrelDrag.toFixed(1)} 团战容错），单点优势极难独自撑起正面 5v5！`;
-  } else if (enemyEval.barrelDrag <= -3.5) {
-    barrelDragNote = `🔥 撕开敌方突破口：敌方 ${enemyEval.collapsingRoles.join('、')} 多线崩盘（${enemyEval.barrelDrag.toFixed(1)} 团战容错），我方团战摧枯拉朽！`;
+  if (userEval.barrelDrag <= -1.2) {
+    barrelDragNote = `⚠️ 团队短板拖累：我方 ${userEval.collapsingRoles.join('、')} 多线实质落后（${userEval.barrelDrag.toFixed(1)} 团战容错），单点优势极难独自撑起正面 5v5！`;
+  } else if (enemyEval.barrelDrag <= -1.2) {
+    barrelDragNote = `🔥 撕开敌方突破口：敌方 ${enemyEval.collapsingRoles.join('、')} 多线实质落后（${enemyEval.barrelDrag.toFixed(1)} 团战容错），我方团战摧枯拉朽！`;
   }
 
   // 3. 双轨独立结算：Track A（资源控龙/拼惩）vs Track B（团战胜负）
@@ -2490,11 +2575,15 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
         addTeamGold(oTeam, 300);
         targetLabel = '纳什男爵（全队 +1500G，下 1 波获得大龙推进 Buff）';
       } else if (node.id === 'FINAL_2') {
-        if (sim.mechanics.hasElderDragon) {
+        if (canElderDragonSpawn(sim)) {
           oTeam.elders = (oTeam.elders || 0) + 1;
           oTeam.elderBuffWaves = 1;
           addTeamGold(oTeam, 240);
           targetLabel = '远古巨龙（下 1 波获得终极斩杀 Buff）';
+        } else if (sim.mechanics.hasDragonSoul) {
+          oTeam.dragons += 1;
+          addTeamGold(oTeam, 80);
+          targetLabel = oTeam.dragons >= 4 ? '第四条元素小龙（锁定四龙龙魂！）' : '关键元素小龙（推进龙魂听牌进度）';
         } else {
           oTeam.barons += 1;
           oTeam.baronBuffWaves = 1;
@@ -2579,7 +2668,19 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     } else {
       objLogs.push(`${wTeam.tag} 稳住对线节奏`);
     }
-  } else if (node.id === 'MID_1' || node.id === 'MID_3') {
+  } else if (node.id === 'MID_1') {
+    const tGain = (outcomeTier === 'CRUSH' ? 2 : 1) + grubExtraTower(wTeam);
+    wTeam.towers = Math.min(11, wTeam.towers + tGain);
+    addTeamGold(wTeam, tGain * 110);
+    // 修复 S10–S16 节点标题写着“第二条小龙”却未入账小龙的问题，保证 32m 前后自然形成听牌/龙魂节奏
+    const maxDrakes = Math.max(sim.teams.BLUE.dragons || 0, sim.teams.RED.dragons || 0);
+    if (!sim.mechanics.hasDragonSoul || maxDrakes < 4) {
+      objTeam.dragons += 1;
+      objLogs.push(`${objTeam.tag} 控下元素小龙，${wTeam.tag} 顺势推掉 ${tGain} 座防御塔${(wTeam.grubs || 0) >= 3 ? '（巢虫推塔加速）' : ''}`);
+    } else {
+      objLogs.push(`${wTeam.tag} 推掉 ${tGain} 座防御塔${(wTeam.grubs || 0) >= 3 ? '（巢虫推塔加速）' : ''}`);
+    }
+  } else if (node.id === 'MID_3') {
     const tGain = (outcomeTier === 'CRUSH' ? 2 : 1) + grubExtraTower(wTeam);
     wTeam.towers = Math.min(11, wTeam.towers + tGain);
     addTeamGold(wTeam, tGain * 110);
@@ -2601,7 +2702,13 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     if (sim.mechanics.hasAtakhan && objTeam.atakhan === 0) {
       objTeam.atakhan += 1;
       addTeamGold(objTeam, 200);
-      objLogs.push(`${objTeam.tag} 抢下厄塔汗全队增益（后续团战 +2.6 战力）`);
+      const maxDrakes = Math.max(sim.teams.BLUE.dragons || 0, sim.teams.RED.dragons || 0);
+      if (maxDrakes < 4) {
+        objTeam.dragons += 1;
+        objLogs.push(`${objTeam.tag} 抢下厄塔汗全队增益（后续团战 +2.6 战力）并顺势收下关键元素小龙`);
+      } else {
+        objLogs.push(`${objTeam.tag} 抢下厄塔汗全队增益（后续团战 +2.6 战力）`);
+      }
     } else {
       objTeam.dragons += 1;
       objLogs.push(`${objTeam.tag} 控下关键元素小龙`);
@@ -2617,16 +2724,25 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     addTeamGold(wTeam, tGain * 110);
     objLogs.push(`${wTeam.tag} ${wHadBaronBuff ? '借大龙 Buff 推进' : '借推进节奏'}拔掉 ${tGain} 座防御塔`);
   } else if (node.id === 'FINAL_1') {
-    objTeam.dragons += 1;
-    const soulTag = sim.mechanics.hasDragonSoul && objTeam.dragons >= 4 ? '（🐉 锁定四龙龙魂！后续团战 +6.2 永久战力！）' : '';
+    const maxDrakesBefore = Math.max(sim.teams.BLUE.dragons || 0, sim.teams.RED.dragons || 0);
+    if (!sim.mechanics.hasDragonSoul || maxDrakesBefore < 4) {
+      objTeam.dragons += 1;
+    }
+    const soulTag = sim.mechanics.hasDragonSoul && objTeam.dragons >= 4 ? '（🐉 锁定四龙龙魂！后续团战永久强势！）' : '';
     wTeam.towers = Math.min(11, wTeam.towers + 1 + (wHadBaronBuff ? 1 : 0));
     objLogs.push(`${objTeam.tag} 控下小龙${soulTag}，${wTeam.tag} 持续施压高地`);
   } else if (node.id === 'FINAL_2') {
-    if (sim.mechanics.hasElderDragon) {
+    if (canElderDragonSpawn(sim)) {
       objTeam.elders = (objTeam.elders || 0) + 1;
       objTeam.elderBuffWaves = 1;
       wTeam.towers = Math.min(11, wTeam.towers + (outcomeTier === 'CRUSH' ? 2 : 1));
       objLogs.push(`${objTeam.tag} 斩获远古巨龙（下 1 波获得终极斩杀 Buff +6.2 战力！），${wTeam.tag} 攻破高地塔`);
+    } else if (sim.mechanics.hasDragonSoul) {
+      // S10+ 尚未出龙魂前绝不非法刷新远古巨龙，改为继续争夺元素小龙（达成4龙即锁定龙魂）与高地塔！
+      objTeam.dragons += 1;
+      const soulNow = objTeam.dragons >= 4 ? '（🐉 锁定四龙龙魂！）' : '（推进至龙魂听牌节奏）';
+      wTeam.towers = Math.min(11, wTeam.towers + (outcomeTier === 'CRUSH' ? 2 : 1));
+      objLogs.push(`${objTeam.tag} 控下关键元素小龙${soulNow}，${wTeam.tag} 乘势攻破高地防御塔`);
     } else {
       objTeam.barons += 1;
       objTeam.baronBuffWaves = 1;
@@ -2637,15 +2753,29 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     const estBlueGold = sim.teams.BLUE.players.reduce((s, p) => s + p.gold, 0);
     const estRedGold = sim.teams.RED.players.reduce((s, p) => s + p.gold, 0);
     const estDiff = Math.abs(estBlueGold - estRedGold);
+    const loserWaveDeaths = winnerKills;
+    const winnerSurvivors = Math.max(0, 5 - loserKills);
+    const isDecisiveAcePush =
+      !isMacroExchange &&
+      ((loserWaveDeaths >= 4 && winnerSurvivors >= 3) ||
+        (loserWaveDeaths >= 5 && winnerSurvivors >= 2) ||
+        (outcomeTier === 'CRUSH' && (wTeam.towers || 0) >= 6));
     const likelyOvertime =
-      (node.id === 'FINAL_3' && sim.nodes.length === 12 && (estDiff <= 3400 || outcomeTier === 'EVEN')) ||
-      (node.id === 'BLADDER_OVERTIME_1' && sim.nodes.length === 13 && (estDiff <= 3000 || outcomeTier === 'EVEN'));
+      !isDecisiveAcePush &&
+      ((node.id === 'FINAL_3' && sim.nodes.length === 12 && (estDiff <= 3200 || outcomeTier === 'EVEN')) ||
+        (node.id === 'BLADDER_OVERTIME_1' && sim.nodes.length === 13 && (estDiff <= 2800 || outcomeTier === 'EVEN')));
     if (likelyOvertime) {
       wTeam.towers = Math.min(9, wTeam.towers + 1);
-      objLogs.push(`${wTeam.tag} 强冲高地逼出极限守家，双方丝血拉扯将比赛拖入加时决战！`);
+      objLogs.push(`${wTeam.tag} 强冲高地但己方残血难以为继，对手极限守家将比赛拖入加时决战！`);
     } else {
       wTeam.towers = Math.min(11, Math.max(wTeam.towers + 2, 9));
-      objLogs.push(sim.mechanics.hasElderDragon ? `${objTeam.tag} 掌控终极龙区，${wTeam.tag} 赢下决战直扑主水晶` : `${wTeam.tag} 赢下终极团战一波推平水晶`);
+      objLogs.push(
+        isDecisiveAcePush
+          ? `${wTeam.tag} 打出 ${winnerKills} 换 ${loserKills} 决定性团战（对手超长复活倒计时），顺势长驱直入推平高地与主水晶！`
+          : canElderDragonSpawn(sim)
+            ? `${objTeam.tag} 掌控终极龙区，${wTeam.tag} 赢下决战直扑主水晶`
+            : `${wTeam.tag} 赢下终极团战一波推平水晶`
+      );
     }
   }
 
@@ -2707,13 +2837,14 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     ls.goldGap = gap;
     ls.blueIgn = bp.ign;
     ls.redIgn = rp.ign;
-    ls.status = gap >= 1200 || ls.blueLead >= 2.0
+    // 更新五路真实对位经济差与状态标签：必须以真实对位经济差为硬门槛，杜绝 0/0/0 差 80G 就凭身份证显示“崩盘”！
+    ls.status = gap >= 1100 || (gap >= 650 && ls.blueLead >= 2.2)
       ? 'BLUE_CRUSH'
-      : gap >= 450 || ls.blueLead >= 0.9
+      : gap >= 400 || (gap >= 220 && ls.blueLead >= 1.1)
         ? 'BLUE_LEAD'
-        : gap <= -1200 || ls.blueLead <= -2.0
+        : gap <= -1100 || (gap <= -650 && ls.blueLead <= -2.2)
           ? 'RED_CRUSH'
-          : gap <= -450 || ls.blueLead <= -0.9
+          : gap <= -400 || (gap <= -220 && ls.blueLead <= -1.1)
             ? 'RED_LEAD'
             : 'EVEN';
     sim.laneStates[r] = ls;
@@ -3050,12 +3181,14 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
   };
   sim.lastBanner = sim.lastSkirmish;
 
+  const cleanCustomWaveNote = String(customWaveNote || '').trim();
   const eventRecord = {
     nodeIndex: sim.nodeIndex,
     minute: sim.minute,
     title: node.title,
     userChoice: choice.label,
     enemyChoice: enemyChoice.label,
+    customWaveNote: cleanCustomWaveNote,
     tacticDuel,
     processNote,
     soloKills,
@@ -3110,6 +3243,17 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     };
   }
 
+  // 在进入 FINAL_2 (35m) 前动态校准其标题与目标：S10+ 若尚未出龙魂则改为「元素龙魂/听牌龙争夺」，绝不预告非法远古龙！
+  if (node.id === 'FINAL_1' && sim.nodes[10]?.id === 'FINAL_2') {
+    if (canElderDragonSpawn(sim)) {
+      sim.nodes[10].title = '四阶段 ② · 远古巨龙视野决战';
+      sim.nodes[10].objective = '远古巨龙斩杀增益';
+    } else if (sim.mechanics?.hasDragonSoul) {
+      sim.nodes[10].title = '四阶段 ② · 听牌龙与龙魂决胜团';
+      sim.nodes[10].objective = '关键元素龙魂（未出龙魂前不刷新远古龙）';
+    }
+  }
+
   // (B) 第 3 阶段 29m 结束后超大优势，或第 4 阶段第 2 波（35m）碾压且领先方自身推塔≥7 且赢下该波团战：直接一波结束比赛！
   const leadSideNow = goldDiff >= 0 ? 'BLUE' : 'RED';
   const leadTowersNow = sim.teams[leadSideNow]?.towers || 0;
@@ -3117,8 +3261,17 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     (node.id === 'BARON_3' && Math.abs(goldDiff) >= 8500 && leadTowersNow >= 6 && fightWinnerSide === leadSideNow) ||
     (node.id === 'FINAL_2' && outcomeTier === 'CRUSH' && leadTowersNow >= 7 && fightWinnerSide === leadSideNow);
 
-  // (C) 第 4 阶段 38m 结束后：若依然胶着，动态追加 Stage 5（45 分钟膀胱加时）
-  if (node.id === 'FINAL_3' && sim.nodes.length === 12 && (Math.abs(goldDiff) <= 3200 || outcomeTier === 'EVEN')) {
+  // 决定性团灭/准团灭判定：38m+ 复活时间长达 50–65 秒，打出 4 换 1 及以上大胜直接一波终结，严禁强行拖入“连续守家加时”！
+  const loserWaveDeathsNow = winnerKills;
+  const winnerSurvivorsNow = Math.max(0, 5 - loserKills);
+  const isDecisiveAcePushNow =
+    !isMacroExchange &&
+    ((loserWaveDeathsNow >= 4 && winnerSurvivorsNow >= 3) ||
+      (loserWaveDeathsNow >= 5 && winnerSurvivorsNow >= 2) ||
+      (outcomeTier === 'CRUSH' && (wTeam.towers || 0) >= 6));
+
+  // (C) 第 4 阶段 38m 结束后：仅当未发生准团灭一波且局面胶着时，动态追加 Stage 5（45 分钟膀胱加时）
+  if (node.id === 'FINAL_3' && sim.nodes.length === 12 && !isDecisiveAcePushNow && (Math.abs(goldDiff) <= 3200 || outcomeTier === 'EVEN')) {
     const ot1 = buildOvertimeNode(1, sim.mechanics);
     ot1.stageGroup = 4; ot1.stageName = '第五阶段 · 45m 膀胱加时'; ot1.subIndex = 1; ot1.subTotal = 1; ot1.isStageEnd = true;
     sim.nodes.push(ot1);
@@ -3127,8 +3280,8 @@ export function stepSimNode(sim, choiceId, spellsByChampId = {}) {
     }
   }
 
-  // (D) 第 5 阶段 45m 结束后：若仍未分胜负，追加 Stage 6（52 分钟史诗大膀胱局）；只有当真正推到门牙塔（攻方推塔 ≥ 6 且双方胶着）才触发 50 滴血生死抉择，严禁“推了 4 座塔就爆 50 血水晶”的穿帮！
-  if (node.id === 'BLADDER_OVERTIME_1' && sim.nodes.length === 13 && (Math.abs(goldDiff) <= 2800 || outcomeTier === 'EVEN')) {
+  // (D) 第 5 阶段 45m 结束后：同样仅当未打出准团灭一波且仍未分胜负时，追加 Stage 6（52 分钟史诗大膀胱局）
+  if (node.id === 'BLADDER_OVERTIME_1' && sim.nodes.length === 13 && !isDecisiveAcePushNow && (Math.abs(goldDiff) <= 2800 || outcomeTier === 'EVEN')) {
     sim.isBladderGame = true;
     sim.specialEnding = 'BLADDER_50M';
     const ot2 = buildOvertimeNode(2, sim.mechanics);
@@ -3193,8 +3346,15 @@ function finalizeSim(sim, winnerSide) {
 
   // LOL 物理守恒法则：拆毁基地水晶前至少必须先推平 1 条线（外塔+二塔+高地塔）+ 双门牙塔 = 至少 5 座塔（常规 30 分钟+ 对局至少 ≥7 座塔）；
   // 同时非 50 滴血极限换家局时，败方推塔数上限为 10 座（防止出现败方 11 塔胜方 4 塔的荒诞穿帮！）
+  const prevWinTowers = Number(wTeam.towers) || 0;
   const minWinTowers = (sim.minute || 30) >= 30 ? 7 : 5;
-  wTeam.towers = Math.min(11, Math.max(wTeam.towers || 0, minWinTowers));
+  wTeam.towers = Math.min(11, Math.max(prevWinTowers, minWinTowers));
+  if (wTeam.towers > prevWinTowers && Array.isArray(sim.events) && sim.events.length) {
+    const lastEv = sim.events[sim.events.length - 1];
+    if (Array.isArray(lastEv.objLogs)) {
+      lastEv.objLogs.push(`🏰 借着对手大后期超长复活倒计时，${wTeam.tag} 顺势连拔剩余防线（共推平 ${wTeam.towers} 座防御塔）直取主水晶！`);
+    }
+  }
   if (sim.specialEnding !== 'NEXUS_50HP') {
     lTeam.towers = Math.min(10, lTeam.towers || 0);
   }
@@ -3243,9 +3403,10 @@ function finalizeSim(sim, winnerSide) {
       }
 
       const lolBase = side === winnerSide ? 5.6 : 3.6;
+      const isZeroDeathCarry = side !== winnerSide && p.d === 0 && (p.k + p.a) >= 2 && dmgShare >= 30;
       const heroicCarryBoost =
-        side !== winnerSide && (kda >= 3.0 || (kda >= 2.4 && p.d <= 2)) && (dmgShare >= 25 || (p.k >= 4 && p.d <= 2))
-          ? Math.min(1.75, Math.max(0.4, (kda - 1.9) * 0.30 + Math.max(0, dmgShare - 23) * 0.06))
+        side !== winnerSide && (kda >= 2.0 || isZeroDeathCarry || (dmgShare >= 28 && p.k >= 3 && p.d <= 4)) && (dmgShare >= 24 || (p.k >= 4 && p.d <= 3))
+          ? Math.min(1.75, Math.max(isZeroDeathCarry ? 1.25 : 0.35, (kda - 1.6) * 0.32 + Math.max(0, dmgShare - 22) * 0.06))
           : 0;
       const lolRating = Math.min(10.0, Math.max(2.0, Number((lolBase + rolePerf * 1.45 + decBonus + heroicCarryBoost - Math.max(0, p.d - 4) * 0.22).toFixed(1))));
       p.lolRating = lolRating;
